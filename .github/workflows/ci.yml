@@ -49,6 +49,7 @@ jobs:
             tests/native-trimmer-electrical.mjs \
             tests/native-logic-electrical.mjs \
             tests/native-sequential-electrical.mjs \
+            tests/native-digital-functions-electrical.mjs \
             tests/native-mixed-signal-electrical.mjs \
             tests/native-opamp-electrical.mjs \
             tests/native-power-electrical.mjs \
