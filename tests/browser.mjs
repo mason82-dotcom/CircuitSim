@@ -400,6 +400,16 @@ try {
   const fmRun=await child().evaluate(()=>{const s=window.CircuitJS1;s.setSimRunning(false);s.ontimestep=null;return {stats:window.__fmStats,types:s.getElements().map(e=>e.getType())};});
   assert.ok(fmRun.types.includes('FMElm')&&fmRun.stats.n>100&&fmRun.stats.rfMax>7&&fmRun.stats.rfMin<-7&&fmRun.stats.outMax>0,'FM candidate runtime: '+JSON.stringify(fmRun));
   report('Synthetic FM source and detector finite waveform',fmRun.stats,true,0);
+  const {barFixture}=await import('./fixtures/vsp-ledbar-synthetic.mjs');
+  const {convertLedBar}=await import('../web/vsp-ledbar.mjs');
+  const barTarget=convertLedBar(JSON.stringify(barFixture()));
+  await child().evaluate(async text=>{const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);s.setSimRunning(true);},barTarget.circuit);
+  await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>.01,null,{timeout:30000});
+  const barRun=await child().evaluate(()=>{const s=window.CircuitJS1;s.setSimRunning(false);const e=s.getElements();return {currents:e.filter(x=>x.getType()==='LEDElm').map(x=>x.getCurrent()),z:e.filter(x=>x.getType()==='ZenerElm').length,level:s.getNodeVoltage('BAR_LEVEL')};});
+  assert.equal(barRun.currents.length,6);assert.equal(barRun.z,5);
+  assert.ok(barRun.currents.every(Number.isFinite)&&barRun.currents.at(-1)>.001&&barRun.currents[0]<barRun.currents.at(-1),'LED level branches: '+JSON.stringify(barRun));
+  assert.ok(barRun.currents.every((i,k,a)=>k===0||i>=a[k-1]-1e-6),'LED level ordering '+JSON.stringify(barRun));
+  report('Synthetic six-channel LED bar currents',barRun,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

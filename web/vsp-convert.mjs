@@ -7,6 +7,7 @@ import {convertRelaxation} from './vsp-relaxation.mjs';
 import {convertJfet} from './vsp-jfet.mjs';
 import {convertTriode,convertOptocoupler} from './vsp-isolated.mjs';
 import {convertFrequencyMeter,convertFM} from './vsp-signals.mjs';
+import {convertLedBar} from './vsp-ledbar.mjs';
 import {scopeProperty} from './vsp-scope-property.mjs';
 
 export function convertProject(input){
@@ -17,7 +18,8 @@ export function convertProject(input){
  const frequency=types.has('IC555')&&types.has('Freqmeter'),fm=types.has('FMSource');
  if(types.has('TrimmerCapacitor')&&!fm)throw Error('Trimmer nur in geprüftem FM-Topologiekandidaten unterstützt');
  const pwm=!frequency&&['IC555','MosfetN','DCMotor'].some(t=>types.has(t));
- const regulator=['Opamp','NTransistor','ZenerDiode'].some(t=>types.has(t));
+ const bar=types.has('LEDBar');
+ const regulator=['Opamp','NTransistor'].some(t=>types.has(t))||(!bar&&types.has('ZenerDiode'));
  if(pwm&&regulator)throw Error('Gemischte Mehrpol-Topologie nicht unterstützt');
  const passive=types.has('Ground')||types.has('DCVoltage')||types.has('Rail');
  const relaxation=types.has('Diac')||types.has('SparkGap');
@@ -27,8 +29,9 @@ export function convertProject(input){
  const triode=types.has('Triode'),opto=types.has('OptoCoupler');
  if((triode&&opto)||((triode||opto)&&(pwm||regulator||relaxation||jfet)))throw Error('Gemischte Spezialtopologie nicht unterstützt');
  if((frequency||fm)&&(pwm||regulator||relaxation||jfet||triode||opto||frequency&&fm))throw Error('Gemischte Signaltopologie nicht unterstützt');
- const adapter=frequency?'555-frequency':fm?'fm-slope':pwm?'pwm-motor':regulator?'opv-regulator':relaxation?'relaxation':jfet?'jfet-comparison':triode?'triode-amplifier':opto?'isolated-switch':passive?'grounded-passive':'series-rlc';
- const result=frequency?convertFrequencyMeter(input):fm?convertFM(input):pwm?convertPWM(input):regulator?convertRegulator(input):relaxation?convertRelaxation(input):jfet?convertJfet(input):triode?convertTriode(input):opto?convertOptocoupler(input):passive?convertPassive(input):convertDecoded(input);
+ if(bar&&(frequency||fm||pwm||regulator||relaxation||jfet||triode||opto))throw Error('Gemischte LED-Bar-Topologie nicht unterstützt');
+ const adapter=bar?'led-bar':frequency?'555-frequency':fm?'fm-slope':pwm?'pwm-motor':regulator?'opv-regulator':relaxation?'relaxation':jfet?'jfet-comparison':triode?'triode-amplifier':opto?'isolated-switch':passive?'grounded-passive':'series-rlc';
+ const result=bar?convertLedBar(input):frequency?convertFrequencyMeter(input):fm?convertFM(input):pwm?convertPWM(input):regulator?convertRegulator(input):relaxation?convertRelaxation(input):jfet?convertJfet(input):triode?convertTriode(input):opto?convertOptocoupler(input):passive?convertPassive(input):convertDecoded(input);
  const byId=new Map();
  for(const e of content.elements){
   if(typeof e.uid!=='string'||!e.uid)continue;

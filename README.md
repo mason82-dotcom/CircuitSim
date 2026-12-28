@@ -96,3 +96,5 @@ Experimenteller JFET-Vergleichsadapter mit sieben Knoten, expliziter Gate-Source
 Experimentelle Trioden-/Optokoppler-Adapter: strikte sieben Knotengruppen, getrenntes Ausgangsnetz, dokumentierte Standardkennlinien, Pot-Endlagen und Lampenparameter. Keine physikalische Isolationsfreigabe.
 
 Experimentelle 555-Frequenzmess- und FM-Detektor-Adapter; Frequenzanzeige nach Scope-Aufnahme, HF-Zeitschritt begrenzt, statisch belegte Trimmer-Teilkapazitäten (fixierter Ersatz, invertierte Grenzen unverändert).
+
+Experimenteller LED-Bar-Konverter: sechs Einzel-LEDs mit separaten Widerständen und Zenerzweigen, übernommene Farbe/Helligkeit und dokumentiertes Ersatzmodell.
