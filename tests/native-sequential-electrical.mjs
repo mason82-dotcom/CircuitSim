@@ -31,11 +31,26 @@ for(const [i,bit] of [1,0,1,1,0,0,1,0,1].entries()){
  sipo.push(phase([bit,1],[...register],'shift '+i));
 }
 sipo.push(phase([0,1],[...register],'data changes while clock high'));
+// PISO original new-behavior default: parallel D7..D0, MSB first,
+// parallel LOAD on rising edge, rising CLK shifts, serial fill.
+const word=[1,0,1,1,0,0,1,0],piso=[];
+let q=[...word];
+const pi=(ld,clk,ser,parallel=word)=>[ld,clk,ser,...parallel];
+piso.push(phase(pi(0,0,0),[0],'initial'));
+piso.push(phase(pi(1,0,0),[q[0]],'parallel load'));
+piso.push(phase(pi(1,0,0,Array(8).fill(0)),[q[0]],'load held high does not reload'));
+piso.push(phase(pi(0,0,0),[q[0]],'load released'));
+for(const [i,serial] of [1,0,1,0,0,1,0,1,1].entries()){
+ piso.push(phase(pi(0,0,serial),[q[0]],'clock low '+i));
+ q=[...q.slice(1),serial];piso.push(phase(pi(0,1,serial),[q[0]],'shift '+i));
+}
+piso.push(phase(pi(1,0,0,Array(8).fill(0)),[0],'reload zero word'));
 const cases=[
  {id:'DFlipFlopElm',inputPins:[0,3],outputPins:[1,2],phases:d},
  {id:'JKFlipFlopElm',inputPins:[0,1,2],outputPins:[3,4],phases:jk},
  {id:'CounterElm',inputPins:[0,1],outputPins:[2,3,4,5],phases:count},
- {id:'SipoShiftElm',inputPins:[0,1],outputPins:[2,3,4,5,6,7,8,9],phases:sipo}
+ {id:'SipoShiftElm',inputPins:[0,1],outputPins:[2,3,4,5,6,7,8,9],phases:sipo},
+ {id:'PisoShiftElm',inputPins:[0,1,3,4,5,6,7,8,9,10,11],outputPins:[2],phases:piso}
 ];
 try{
  for(const c of cases){

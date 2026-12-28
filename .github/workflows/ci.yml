@@ -45,6 +45,7 @@ jobs:
             tests/native-ccii-electrical.mjs \
             tests/native-logic-electrical.mjs \
             tests/native-sequential-electrical.mjs \
+            tests/native-mixed-signal-electrical.mjs \
             tests/native-switch-electrical.mjs \
             tests/transistor-electrical.mjs \
             tests/transistor-curves-browser.mjs \
