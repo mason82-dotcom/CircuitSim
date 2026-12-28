@@ -42,6 +42,7 @@ export function convertDiscreteRegulator(input){
  const names=Object.fromEntries(g.namedGroups.map(n=>[n.name,n.target]));
  need(g.namedGroups.length===3&&['in','gnd','out'].every(n=>Object.hasOwn(names,n))&&new Set(Object.values(names)).size===3,'Regler-Netznamen abweichend');
  need(pn(rail)[0]===names.in&&pn(ground)[0]===names.gnd&&pn(probe)[0]===names.out,'Versorgung/Masse/Ausgang abweichend');
+ need(qs.some(q=>pn(q).slice(1).includes(names.out)),'Ausgang ohne Kollektor-/Emitteranschluss');
  for(let i=0;i<items.length;i++){
   const n=g.pinNets[i],e=items[i];
   if(passive.includes(e.name))need(n[0]!==n[1],'Kurzgeschlossenes Passivbauteil');

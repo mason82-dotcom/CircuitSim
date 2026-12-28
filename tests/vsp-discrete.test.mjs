@@ -23,7 +23,7 @@ test('explicit crossing policy leaves interior intersections unconnected',()=>{
  const g=resolveNamedNets(e,p,{explicitCrossings:true});assert.equal(g.nets.length,2);assert.equal(g.geometryEvidence.unconnectedCrossings,1);
  // A T contact to a separate network is not an allowed crossing.
  const f=[...e,{name:'Wire',x:25,y:50,x2:25,y2:0},{name:'Resistor'}],q=[...p,[],[[25,0]]];
- assert.throws(()=>resolveNamedNets(f,q,{explicitCrossings:true}),/Innenpunkt/);
+ assert.throws(()=>resolveNamedNets(f,q,{explicitCrossings:true}),/innenpunkt/i);
 });
 test('same-net overlap allowed only when already explicitly connected',()=>{
  const e=[{name:'Wire',x:0,y:0,x2:100,y2:0},{name:'Wire',x:0,y:0,x2:50,y2:0},{name:'Resistor'},{name:'Resistor'}],p=[[],[],[[50,0]],[[100,0]]];
