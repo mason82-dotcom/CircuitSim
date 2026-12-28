@@ -60,6 +60,30 @@ public class EngineSmokeTest {
         waitTrue(a,"window.__csTestLoad!=='pending'");
         assertEquals("Fixture import", "\"done\"",evaluate(a,"window.__csTestLoad"));
     }
+    @Test public void nativeCatalogAndModelLibraryOffline() throws Exception {
+        MainActivity a=launch();
+        try {
+            ready(a);
+            loadExample(a,"dc-divider",false);
+            ready(a);
+            evaluate(a,"(()=>{const s=document.querySelector('#frame').contentWindow.CircuitJS1;s.setSimRunning(false);window.__catalogBefore=s.exportCircuit();window.__catalogAudit='pending';s.csAuditComponents().then(rows=>{const c=s.csCatalog(),m=s.csModels();window.__catalogEvidence={registered:c.registered.length,placeable:c.components.length,loaded:rows.filter(r=>r.loaded).length,models:m.map(g=>({tag:g.tag,count:g.models.length}))};window.__catalogAudit=rows.length===153&&rows.every(r=>r.loaded)&&c.registered.length===153&&c.components.length===150&&['ccm','dm','tm','mm','rlm','clm','plm'].every(t=>m.some(g=>g.tag===t))&&m.reduce((n,g)=>n+g.models.length,0)>=46?'PASS':'FAIL';}).catch(e=>{window.__catalogAudit='ERROR:'+String(e)});return true;})()");
+            waitTrue(a,"window.__catalogAudit!=='pending'");
+            android.util.Log.i("CircuitSimTest","Native offline catalog: "+evaluate(a,"JSON.stringify(window.__catalogEvidence)"));
+            assertEquals("Native component registry", "\"PASS\"",evaluate(a,"window.__catalogAudit"));
+            evaluate(a,"document.querySelector('#native-catalog-jump').click();document.querySelector('#native-catalog-refresh').click();true");
+            waitTrue(a,"document.querySelector('#native-component-list').options.length===150");
+            evaluate(a,"(()=>{const q=document.querySelector('#native-component-query');q.value='resistor';q.dispatchEvent(new Event('input'));return true;})()");
+            waitTrue(a,"[...document.querySelector('#native-component-list').options].some(o=>o.value==='ResistorElm')");
+            evaluate(a,"(()=>{const l=document.querySelector('#native-component-list');l.value='ResistorElm';l.dispatchEvent(new Event('change'));document.querySelector('#native-component-preview').click();return true;})()");
+            waitTrue(a,"(()=>{const i=document.querySelector('#native-preview-image');return !i.hidden&&i.complete&&i.naturalWidth>0&&document.querySelector('#native-preview-fields').textContent.includes('1000')})()");
+            waitTrue(a,"document.querySelector('#frame').contentWindow.CircuitJS1.exportCircuit()===window.__catalogBefore");
+            // A unique synthetic model avoids a persistent-name collision on reruns.
+            evaluate(a,"(()=>{const n='AndroidCatalogAuditNPN'+Date.now();window.__catalogModel=n;document.querySelector('#native-model-text').value='<cir lib=\"1\"><tm nm=\"'+n+'\" f=\"0\" is=\"1e-14\" bf=\"123\"/></cir>';document.querySelector('#native-model-import').click();return true;})()");
+            waitTrue(a,"(()=>{const s=document.querySelector('#frame').contentWindow.CircuitJS1;return s.csModels().some(g=>g.tag==='tm'&&g.models.some(m=>m.name===window.__catalogModel&&m.user))&&s.csExportUserModels().includes(window.__catalogModel)})()");
+            waitTrue(a,"document.querySelector('#frame').contentWindow.CircuitJS1.exportCircuit()===window.__catalogBefore");
+        } finally { a.runOnUiThread(a::finish); }
+    }
+
     @Test public void instrumentsAndProjectPersistence() throws Exception {
         MainActivity a=launch();
         try {
