@@ -4,6 +4,7 @@ import {parseSpiceModel,readLibrary,saveLibraryEntry,deleteLibraryEntry,exportLi
 import {deriveFixedCapacitances} from './transistor-capacitance.mjs';
 import {makeSubcircuitBench} from './transistor-subckt.mjs';
 import {setupNonlinearCapacitance} from './nonlinear-capacitance-ui.mjs';
+import {setupRecovery} from './reverse-recovery-ui.mjs';
 import {setupCurveUI} from './transistor-curves-ui.mjs';
 export function setupTransistors({replaceCircuit,report,download}){
  const $=id=>document.getElementById(id),select=$('transistor-family'),fields=$('transistor-parameters'),body=$('transistor-body'),terminal=$('transistor-terminal'),status=$('transistor-status');
@@ -54,5 +55,6 @@ export function setupTransistors({replaceCircuit,report,download}){
  });
  setupCurveUI({getModel:()=>({id:select.value,parameters:values(),options:{bodyDiode:body.checked,bodyTerminal:terminal.checked}}),report,download});
  setupNonlinearCapacitance({download,report});
+ setupRecovery({download,report});
  refresh();guarded(refreshLibrary)();
 }
