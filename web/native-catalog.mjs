@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {auditVspNativeMappings} from './vsp-analysis.mjs';
-import {makeTrimmerCandidate} from './vsp-trimmer.mjs';
+import {makeTrimmerCandidate,makeDynamicTrimmerCandidate} from './vsp-trimmer.mjs';
 export function filterComponents(rows,query='',category=''){
  const terms=query.trim().toLocaleLowerCase('de-DE').split(/\s+/).filter(Boolean);
  return rows.filter(r=>(!category||r.category===category)&&terms.every(t=>[r.id,r.label,r.category,r.keywords].join(' ').toLocaleLowerCase('de-DE').includes(t)));
@@ -90,7 +90,32 @@ export function setupNativeCatalog({getSim,report,download,focusEditor,importLib
  for(const id of ['trimmer-max','trimmer-min','trimmer-position'])$(id).oninput=refreshTrimmer;
  $('trimmer-export').onclick=guarded(()=>download('trimmer-static-candidate.circuit',trimmerCandidate().xml,'application/xml'));
  refreshTrimmer();
- $('native-vsp-map-export').onclick=guarded(()=>{const s=getSim();if(!s?.csCatalog)throw Error('Engine nicht bereit');const report=auditVspNativeMappings(s.csCatalog());download('voltsim-native-component-map.json',JSON.stringify(report,null,2),'application/json');status.textContent=report.sourceTypes+' bekannte VoltSim-Typen · '+report.registeredCandidates+' registrierte Zielkandidaten · keine pauschale elektrische Gleichwertigkeit.';});
+ $('trimmer-dynamic-export').onclick=guarded(()=>{
+  const t=makeDynamicTrimmerCandidate(trimmerCandidate().parameters);
+  download('trimmer-dynamic-candidate.circuit',t.xml,'application/xml');
+ });
+ const activeGroup=$('trimmer-active-group'),liveStatus=$('trimmer-live-status');
+ const refreshActive=()=>{
+  const s=getSim();if(!s?.csTrimmers)throw Error('Engine nicht bereit');
+  const groups=new Map();
+  for(const a of s.csTrimmers()){if(!groups.has(a.group))groups.set(a.group,[]);groups.get(a.group).push(a);}
+  const prior=activeGroup.value;activeGroup.replaceChildren();
+  for(const [id,pair] of groups){const option=document.createElement('option');option.value=id;option.textContent=id+' ('+pair.length+' Sektionen)';activeGroup.append(option);}
+  if(groups.has(prior))activeGroup.value=prior;
+  const pair=groups.get(activeGroup.value)??[];
+  $('trimmer-live-apply').disabled=pair.length!==2;
+  if(pair.length===2){$('trimmer-live-position').value=String(100*(pair[0].pending??pair[0].position));liveStatus.textContent='Aktiv: '+(pair[0].position*100).toFixed(1)+' %'+(pair[0].pending!==null?' · vorgemerkt: '+(pair[0].pending*100).toFixed(1)+' %':'');}
+  else liveStatus.textContent='Kein eindeutiges dynamisches Trimmerpaar.';
+ };
+ $('trimmer-active-refresh').onclick=guarded(refreshActive);
+ activeGroup.onchange=guarded(refreshActive);
+ $('trimmer-live-apply').disabled=true;
+ $('trimmer-live-apply').onclick=guarded(()=>{
+  const s=getSim();if(!s?.csSetTrimmerPosition)throw Error('Engine nicht bereit');
+  s.csSetTrimmerPosition(activeGroup.value,Number($('trimmer-live-position').value)/100);
+  refreshActive();
+ });
+ $('native-vsp-map-export'.onclick=guarded(()=>{const s=getSim();if(!s?.csCatalog)throw Error('Engine nicht bereit');const report=auditVspNativeMappings(s.csCatalog());download('voltsim-native-component-map.json',JSON.stringify(report,null,2),'application/json');status.textContent=report.sourceTypes+' bekannte VoltSim-Typen · '+report.registeredCandidates+' registrierte Zielkandidaten · keine pauschale elektrische Gleichwertigkeit.';});
  $('native-inventory-export').onclick=guarded(()=>{const s=getSim();if(!s?.csCatalog)throw Error('Engine nicht bereit');download('circuitjs-native-inventory.json',JSON.stringify({catalog:s.csCatalog(),models:s.csModels()},null,2),'application/json');});
  $('native-catalog-section').addEventListener('toggle',()=>{if($('native-catalog-section').open)guarded(refresh)();});
 }

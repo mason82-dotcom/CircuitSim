@@ -23,3 +23,13 @@ export function makeTrimmerCandidate(e){
   reversedBounds:e.minCapacitance>e.maxCapacitance,adjustableDuringSimulation:false,originalPinMappingVerified:false,electricalEquivalent:false,
   xml:'<cir f="1" ts="0.000001" ic="10" cb="50" pb="50" vr="5">'+elements.join('')+'</cir>'};
 }
+
+// Opt-in CircuitSim extension, not portable to an unmodified CircuitJS engine.
+export function makeDynamicTrimmerCandidate(e,group='trimmer1'){
+ if(typeof group!=='string'||!/^[-A-Za-z0-9_]{1,48}$/.test(group)||!finite(e?.maxCapacitance,1e-15,1e-3)||!finite(e?.minCapacitance,1e-15,e.maxCapacitance))throw Error('Dynamischer Trimmer: 1 fF bis 1 mF, Cmin <= Cmax, gültige Gruppen-ID erforderlich');
+ const candidate=makeTrimmerCandidate(e);
+ let i=0;
+ const xml=candidate.xml.replace(/<c /g,()=>'<c csTrim="'+[group,i++,e.maxCapacitance,e.minCapacitance,e.turnPos].join(':')+'" ');
+ if(i!==2)throw Error('Expected two capacitor sections');
+ return {...candidate,format:'circuitsim-trimmer-dynamic-candidate',group,adjustableDuringSimulation:true,requiresPatchedEngine:true,xml};
+}
