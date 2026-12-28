@@ -27,7 +27,7 @@ PY
 test -f .engine/ts/dist/circuitjs.html
 mkdir -p dist
 cp -a .engine/ts/dist/. dist/
-install -m 0644 web/index.html web/measurements.mjs dist/
+install -m 0644 web/index.html web/*.mjs dist/
 mkdir -p dist/examples
 cp -a web/examples/. dist/examples/
 install -m 0644 .engine/COPYING.txt dist/COPYING.txt

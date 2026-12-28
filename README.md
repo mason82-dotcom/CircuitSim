@@ -17,7 +17,7 @@ Browser: http://127.0.0.1:8080/ . Der Server bindet standardmäßig nur an Loopb
 
 - Engine: CircuitJS1, festgeschrieben in `upstream.lock`; Quellcode wird in ein ignoriertes Arbeitsverzeichnis geladen.
 - Eigenes UI: `web/index.html`, mit Start/Stopp, Import/Export und Momentanwerten über die öffentliche JS-Schnittstelle.
-- Messwerte: vorzeichenbehaftete SI-Einheiten; keine RMS- oder Zeitreihenmessung im Zusatzpanel.
+- Messwerte: vorzeichenbehaftete SI-Einheiten; virtuelle zeitgewichtete RMS-, Mittelwert-, Leistungs- und Kurvenmessung für ausgewählte Zweipole.
 - Tests: `node --test tests/*.test.mjs`, zusätzlich Upstream-Unit-Tests und Produktionsbuild in CI.
 - Import: CircuitJS-Textformat, nicht das offizielle VoltSim-Format.
 
@@ -32,3 +32,7 @@ P0/P1 Repositoryanalyse und Engine-Auswahl abgeschlossen; P2/P3 Integrationsbasi
 ## Referenzschaltungen
 
 DC-Spannungsteiler, RC-Ladevorgang und 50-Hz-Sinus sind im Menü direkt ladbar. Die Browser-Testpipeline prüft Messwerte, Export, Import und responsives Layout; Ergebnisse werden als JSON-Artefakt gespeichert. Für lokale Browser-Tests: `cd .engine/ts && npx playwright install chromium`, danach am Repo-Root bei laufendem Server `node tests/browser.mjs`.
+
+## Messgeräte und Projekte
+
+Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Interpolation am Fensterende. Effektivwerte enthalten den Gleichanteil; Leistung folgt den Vorzeichen der Engine. Kein automatischer Frequenz- oder Periodendetektor. Lokale Projekte (maximal 30) liegen im Browserprofil; Speicherquota kann vorher erreicht sein. Exportdateien als unabhängige Backups verwenden. Vollständiger Offline-Kaltstart bleibt offen.

@@ -15,4 +15,6 @@ Initialer Build: PASS ([Run 52291178885](https://github.com/mason82-dotcom/Circu
 
 P3: CI-Build und Artefakte. P4: reale Engine-Integration, Referenzschaltungen, Toleranzen und Regressionen. P5: Touch-UI. P6–P8: Bauteile, Messgeräte, lokale Projekte. P9: Android-APK. P10: Desktop/Docker. P11: dokumentierte Freigabe.
 
-Automatische Browser-Abnahme: `node tests/browser.mjs` gegen den lokalen Build nach `npx playwright install chromium` im Engine-Verzeichnis `ts`. Die Toleranzen sind projektspezifische Testgrenzen, keine Herstellerangaben. Mobile Chromium-Viewport-Prüfung ersetzt keinen physischen Android-Test. RMS wird nur im Test berechnet, nicht als Messfunktion im UI angeboten.
+Automatische Browser-Abnahme: `node tests/browser.mjs` gegen den lokalen Build nach `npx playwright install chromium` im Engine-Verzeichnis `ts`. Die Toleranzen sind projektspezifische Testgrenzen, keine Herstellerangaben. Mobile Chromium-Viewport-Prüfung ersetzt keinen physischen Android-Test. RMS wird nun auch im Zusatzpanel angeboten; die neue UI-Funktion muss den erweiterten CI-Test bestehen.
+
+Run [52291804001](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52291804001): DC 5 V / 5 mA, RC 3.1605568084 V, AC 7.0715097939 V, Import/Export und mobile Darstellung bestanden; 3/3 ausgewählte Upstream-Regressionen bestanden. Neue Instrumenten- und Projekttests: ausstehend.
