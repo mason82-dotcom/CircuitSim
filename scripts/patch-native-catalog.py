@@ -67,9 +67,13 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
                     if(Date.now()>deadline)throw Error("Construction loading timeout: "+id);
                     await new Promise(resolve=>setTimeout(resolve,25));
                 }
-                const elm=CirSim.constructElement(id,96,96);
-                if(!elm)throw Error("Native constructor returned null");
+                // The native UJT setup enables adaptive stepping. A temporary
+                // construction must not leave that option changed in the host.
+                const oldAdjustTimeStep=that.app.sim.adjustTimeStep;
+                let elm: any=null;
                 try{
+                    elm=CirSim.constructElement(id,96,96);
+                    if(!elm)throw Error("Native constructor returned null");
                     elm.drag(160,96);
                     elm.setPoints();
                     ModelRegistry.clearAllDumpedFlags();
@@ -124,7 +128,13 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
                         png=crop.toDataURL("image/png");
                     }catch(e){drawError=String(e);}
                     return {...result,fields,fieldError,png,drawError};
-                }finally{elm.delete();ModelRegistry.clearAllDumpedFlags();}
+                }finally{
+                    try{if(elm)elm.delete();}
+                    finally{
+                        that.app.sim.adjustTimeStep=oldAdjustTimeStep;
+                        ModelRegistry.clearAllDumpedFlags();
+                    }
+                }
             },
             csAuditComponents: async () => {
                 const names = circuitSimRegisteredClasses;

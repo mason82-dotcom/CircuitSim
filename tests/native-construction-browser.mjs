@@ -24,7 +24,14 @@ try{
     await s.importCircuit(preview.xml,false);s.setSimRunning(false);
     const out=s.exportCircuit(),doc=new f.contentWindow.DOMParser().parseFromString(out,'application/xml');
     const tags=Array.from(doc.documentElement.children).map(e=>e.tagName);
-    return {tag:preview.tag,posts:preview.posts,untouched,roundtrip:tags.includes(preview.tag),types:s.getElements().map(e=>e.getType()),tags};
+    // Upstream CC2NegElm.getDumpClass() is CC2Elm. The canonical
+    // serialized tag is CC2 and ga=-1 must survive, not merely the class name.
+    const expectedTag=id==='CC2NegElm'?'CC2':preview.tag;
+    const raw=new f.contentWindow.DOMParser().parseFromString(preview.xml,'application/xml');
+    const beforeGain=raw.documentElement.querySelector(preview.tag)?.getAttribute('ga')??null;
+    const afterGain=doc.documentElement.querySelector(expectedTag)?.getAttribute('ga')??null;
+    const gainOK=id==='CC2NegElm'?beforeGain==='-1'&&afterGain==='-1':id==='CC2Elm'?beforeGain==='1'&&afterGain==='1':true;
+    return {tag:preview.tag,expectedTag,posts:preview.posts,untouched,roundtrip:tags.includes(expectedTag)&&gainOK,types:s.getElements().map(e=>e.getType()),tags,beforeGain,afterGain,gainOK};
    },id);
    const pass=result.untouched&&result.roundtrip&&result.types.length>0&&Number.isInteger(result.posts)&&result.posts>=0&&errors.length===0&&dialogs.length===0;
    rows.push({id,...result,errors:[...errors],dialogs:[...dialogs],pass});
