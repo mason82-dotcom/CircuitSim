@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {simulateRecovery,recoveryCSV} from './reverse-recovery.mjs';
+import {makeDiffusionDiodeCandidate} from './native-diffusion-reference.mjs';
 export function setupRecovery({download,report}){
  const $=id=>document.getElementById(id),status=$('rr-status'),canvas=$('rr-chart'),save=$('rr-save');
  let result=null;
@@ -25,4 +26,5 @@ export function setupRecovery({download,report}){
   }catch(e){status.textContent=String(e.message??e);report(e);}
  };
  save.onclick=()=>{if(result)download('reverse-recovery-reference.csv',recoveryCSV(result),'text/csv');};
+ $('rr-native-export').onclick=()=>{try{download('diffusion-diode.circuit',makeDiffusionDiodeCandidate(read('rr-tau')*1e-9),'application/xml');}catch(e){status.textContent=String(e.message??e);report(e);}};
 }

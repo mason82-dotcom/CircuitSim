@@ -102,6 +102,7 @@ jobs:
           cp .engine/ts/circuitjs.html source/upstream/ts/circuitjs.html
           cp .engine/ts/main.ts source/upstream/ts/main.ts
           cp .engine/ts/CapacitorElm.ts source/upstream/ts/CapacitorElm.ts
+          cp .engine/ts/DiodeElm.ts source/upstream/ts/DiodeElm.ts
           cp .engine/ts/JSInterface.ts source/upstream/ts/JSInterface.ts
           cp .engine/ts/AnalogSwitchElm.ts source/upstream/ts/AnalogSwitchElm.ts
           cp .engine/ts/{ProbeElm,AmmeterElm,CircuitSimMeterWindow}.ts source/upstream/ts/
