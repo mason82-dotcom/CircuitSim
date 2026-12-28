@@ -88,3 +88,5 @@ Synchrone AC-Auswertung am selben Zweipol: P/S/PF im Messfenster, Grundschwingun
 Relativer Phasenvergleich für beliebige synchron erfasste Kanäle mit wählbarer Referenz und Qualitätsprüfung (auch reine Stromaufnahmen). Keine Leistungsberechnung über unterschiedliche Messstellen.
 
 Erweitertes VSP-Modellinventar für 26 zusätzliche Datensatztypen, einschließlich JFET/DIAC/Triode, Optokoppler, LED-Matrix, Logikgatter und Netznamen. Netznamen werden als separate Kandidatengruppen dokumentiert, nicht automatisch elektrisch verbunden. Kein Kompatibilitätsversprechen für nicht konvertierte Bauteile.
+
+Experimenteller Relaxationsnetz-Konverter für DIAC- und Funkenstrecken-Originalfamilien. Strenge 6-Knoten-Prüfung, übernommene Schwellenschalter-/LED-Parameter, Modellannahmen und Messgerät-Ersatz dokumentiert. Nur Simulation.

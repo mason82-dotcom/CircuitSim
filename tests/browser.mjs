@@ -320,6 +320,22 @@ try {
   const relative=JSON.parse(await page.locator('#scope-phase').getAttribute('data-phases'));
   assert.equal(relative.length,2);assert.ok(relative.every(p=>p!==null&&Math.abs(p)<.3));
   report('Relative phase comparison with selectable reference',relative,true,0);
+  const {relaxationFixture}=await import('./fixtures/vsp-relaxation-synthetic.mjs');
+  const {convertRelaxation}=await import('../web/vsp-relaxation.mjs');
+  for(const diac of [true,false]){
+    const target=convertRelaxation(JSON.stringify(relaxationFixture(diac)));
+    await child().evaluate(async text=>{
+      const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);
+      window.__relax={min:Infinity,max:-Infinity,peak:0,n:0};
+      s.ontimestep=()=>{const cap=s.getElements().find(e=>e.getType()==='CapacitorElm'),sw=s.getElements().find(e=>['DiacElm','SparkGapElm'].includes(e.getType()));if(cap&&sw){const v=Math.abs(cap.getVoltageDiff()),i=Math.abs(sw.getCurrent());if(s.getTime()>.01){window.__relax.min=Math.min(window.__relax.min,v);window.__relax.max=Math.max(window.__relax.max,v);window.__relax.peak=Math.max(window.__relax.peak,i);window.__relax.n++;}}};
+      s.setSimRunning(true);
+    },target.circuit);
+    await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>.08,null,{timeout:60000});
+    const result=await child().evaluate(()=>{const s=window.CircuitJS1;s.setSimRunning(false);s.ontimestep=null;return {stats:window.__relax,types:s.getElements().map(e=>e.getType())};});
+    assert.ok(result.types.includes(diac?'DiacElm':'SparkGapElm')&&result.types.includes('LEDElm')&&result.types.includes('PotElm'));
+    assert.ok(result.stats.n>100&&result.stats.max>18&&result.stats.peak>.001&&result.stats.max-result.stats.min>1,'Relaxation waveform: '+JSON.stringify(result.stats));
+    report('Synthetic '+(diac?'DIAC':'spark gap')+' relaxation simulation',result.stats,true,0);
+  }
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

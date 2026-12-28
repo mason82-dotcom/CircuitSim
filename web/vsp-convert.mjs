@@ -3,6 +3,7 @@ import {parseDecoded,convertDecoded} from './vsp.mjs';
 import {convertRegulator} from './vsp-regulator.mjs';
 import {convertPWM} from './vsp-pwm.mjs';
 import {convertPassive} from './vsp-passive.mjs';
+import {convertRelaxation} from './vsp-relaxation.mjs';
 import {scopeProperty} from './vsp-scope-property.mjs';
 
 export function convertProject(input){
@@ -14,8 +15,10 @@ export function convertProject(input){
  const regulator=['Opamp','NTransistor','ZenerDiode'].some(t=>types.has(t));
  if(pwm&&regulator)throw Error('Gemischte Mehrpol-Topologie nicht unterstützt');
  const passive=types.has('Ground')||types.has('DCVoltage')||types.has('Rail');
- const adapter=pwm?'pwm-motor':regulator?'opv-regulator':passive?'grounded-passive':'series-rlc';
- const result=pwm?convertPWM(input):regulator?convertRegulator(input):passive?convertPassive(input):convertDecoded(input);
+ const relaxation=types.has('Diac')||types.has('SparkGap');
+ if(relaxation&&(pwm||regulator))throw Error('Gemischte Relaxations-Topologie nicht unterstützt');
+ const adapter=pwm?'pwm-motor':regulator?'opv-regulator':relaxation?'relaxation':passive?'grounded-passive':'series-rlc';
+ const result=pwm?convertPWM(input):regulator?convertRegulator(input):relaxation?convertRelaxation(input):passive?convertPassive(input):convertDecoded(input);
  const byId=new Map();
  for(const e of content.elements){
   if(typeof e.uid!=='string'||!e.uid)continue;
