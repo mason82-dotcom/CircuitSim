@@ -410,6 +410,26 @@ try {
   assert.ok(barRun.currents.every(Number.isFinite)&&barRun.currents.at(-1)>.001&&barRun.currents[0]<barRun.currents.at(-1),'LED level branches: '+JSON.stringify(barRun));
   assert.ok(barRun.currents.every((i,k,a)=>k===0||i>=a[k-1]-1e-6),'LED level ordering '+JSON.stringify(barRun));
   report('Synthetic six-channel LED bar currents',barRun,true,0);
+  const {matrixFixture}=await import('./fixtures/vsp-matrix-synthetic.mjs');
+  const {convertMatrix}=await import('../web/vsp-matrix.mjs');
+  const mx=convertMatrix(JSON.stringify(matrixFixture()));
+  const names=Object.fromEntries(mx.modelDetails.namedGroups.map(n=>[n.name,'MATRIX_'+n.target]));
+  await child().evaluate(async ({text,names})=>{
+   const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);
+   window.__mx={seen:{},invalid:0,n:0};
+   s.ontimestep=()=>{const v=n=>s.getNodeVoltage(names[n]),x=v('X'),y=v('Y'),a=window.__mx;if(!Number.isFinite(x)||!Number.isFinite(y))return;
+    if(x>4.99||x<.01){if(y>4.99||y<.01){const p=x>2.5,q=y>2.5,expected={NX:!p,NY:!q,U:!(p&&q),V:p||q,W:!(p&&!q),Z:!(!p&&q),T:p!==q,S:!(p||q),K:p&&q};
+      // Ignore transient propagation near edges; record a truth-table state only after all outputs settle.
+      if(Object.entries(expected).every(([n,b])=>Math.abs(v(n)-(b?5:0))<.05))a.seen[Number(p)+','+Number(q)]=true;
+      a.n++;
+    }}
+   };s.setSimRunning(true);
+  },{text:mx.circuit,names});
+  await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>.16,null,{timeout:60000});
+  const mxRun=await child().evaluate(()=>{const s=window.CircuitJS1;s.setSimRunning(false);s.ontimestep=null;return {stats:window.__mx,types:s.getElements().map(e=>e.getType()),posts:s.getElements().find(e=>e.getType()==='LEDArrayElm')?.getPostCount()};});
+  assert.equal(mxRun.posts,16);assert.ok(mxRun.types.includes('DPDTSwitchElm'));
+  assert.equal(Object.keys(mxRun.stats.seen).length,4,'Matrix logic states: '+JSON.stringify(mxRun));
+  report('Synthetic LED matrix four logic states and linked DPDT',mxRun.stats,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

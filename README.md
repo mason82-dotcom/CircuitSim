@@ -98,3 +98,5 @@ Experimentelle Trioden-/Optokoppler-Adapter: strikte sieben Knotengruppen, getre
 Experimentelle 555-Frequenzmess- und FM-Detektor-Adapter; Frequenzanzeige nach Scope-Aufnahme, HF-Zeitschritt begrenzt, statisch belegte Trimmer-Teilkapazitäten (fixierter Ersatz, invertierte Grenzen unverändert).
 
 Experimenteller LED-Bar-Konverter: sechs Einzel-LEDs mit separaten Widerständen und Zenerzweigen, übernommene Farbe/Helligkeit und dokumentiertes Ersatzmodell.
+
+Experimenteller Matrixadapter mit exakter Namensnetzauflösung, 8x8 LEDArray, gekoppeltem DPDT und neun Logikgattern. Modellannahmen und Originalnamen im Bericht.
