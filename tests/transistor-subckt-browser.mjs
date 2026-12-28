@@ -11,7 +11,9 @@ const cases=[
  {name:'npn-darlington',polarity:1,driveOn:3,driveOff:0,pins:['C','B','E'],type:'TransistorElm',count:2,text:'.SUBCKT DEMO C B E\nQ1 C B MID A\nQ2 C MID E B\nR1 MID E 100k\n.MODEL A NPN (BF=100 RB=10)\n.MODEL B NPN (BF=150 RC=2)\n.ENDS DEMO'},
  {name:'pnp-darlington',polarity:-1,driveOn:3,driveOff:0,pins:['C','B','E'],type:'TransistorElm',count:2,text:'.SUBCKT DEMO C B E\nQ1 C B MID A\nQ2 C MID E B\nR1 MID E 100k\n.MODEL A PNP (BF=100 RB=10)\n.MODEL B PNP (BF=150 RC=2)\n.ENDS DEMO'},
  {name:'nmos-macro',polarity:1,driveOn:4,driveOff:0,pins:['D','G','S'],type:'MosfetElm',count:1,text:'.SUBCKT DEMO D G S\nM1 D G S S A\n.MODEL A NMOS (VTO=2 KP=20m RD=10 RS=2)\n.ENDS DEMO'},
- {name:'pmos-macro',polarity:-1,driveOn:4,driveOff:0,pins:['D','G','S'],type:'MosfetElm',count:1,text:'.SUBCKT DEMO D G S\nM1 D G S S A\n.MODEL A PMOS (VTO=-2 KP=20m RD=10 RS=2)\n.ENDS DEMO'}
+ {name:'pmos-macro',polarity:-1,driveOn:4,driveOff:0,pins:['D','G','S'],type:'MosfetElm',count:1,text:'.SUBCKT DEMO D G S\nM1 D G S S A\n.MODEL A PMOS (VTO=-2 KP=20m RD=10 RS=2)\n.ENDS DEMO'},
+ {name:'nested-npn-rlcd',polarity:1,driveOn:3,driveOff:0,pins:['C','B','E'],type:'TransistorElm',count:2,extra:['CapacitorElm','InductorElm','DiodeElm'],text:'.SUBCKT TOP C B E\nX1 C B E CELL\nX2 C B E CELL\n.ENDS TOP\n.SUBCKT CELL C B E\nR1 B MID 100\nQ1 C MID E A\nC1 MID E 20p\nL1 C AUX 1u\nR2 AUX E 10meg\nD1 E C DD\n.ENDS CELL\n.MODEL A NPN (BF=100)\n.MODEL DD D (IS=1e-14 N=1 RS=1)'},
+ {name:'nested-nmos-rlcd',polarity:1,driveOn:4,driveOff:0,pins:['D','G','S'],type:'MosfetElm',count:1,extra:['CapacitorElm','InductorElm','DiodeElm'],text:'.SUBCKT TOP D G S\nX1 D G S CELL\n.ENDS TOP\n.SUBCKT CELL D G S\nM1 D G S S A\nC1 G S 20p\nL1 D AUX 1u\nR1 AUX S 10meg\nD1 S D DD\n.ENDS CELL\n.MODEL A NMOS (VTO=2 KP=20m)\n.MODEL DD D (IS=1e-14 N=1 RS=1)'}
 ];
 try{
  for(const c of cases)for(const state of ['off','on']){
@@ -23,7 +25,7 @@ try{
    await page.waitForFunction(()=>{const w=document.querySelector('#frame').contentWindow;return w.CircuitJS1.getTime()-w.__subStart>=.005;},null,{timeout:30000});
    const v=await page.locator('#frame').evaluate(frame=>{const s=frame.contentWindow.CircuitJS1;s.setSimRunning(false);return {out:s.getNodeVoltage('OUT'),sup:s.getNodeVoltage('SUP'),ref:s.getNodeVoltage('REF'),types:s.getElements().map(e=>e.getType()),dump:s.exportCircuit()};});
    const current=(v.sup-v.out)*c.polarity/1000;
-   const pass=[v.out,v.sup,v.ref,current].every(Number.isFinite)&&Math.abs(v.sup-5*c.polarity)<.001&&Math.abs(v.ref)<.001&&v.types.filter(x=>x===c.type).length===c.count&&v.dump.includes('cs_sub_0')&&(state==='on'?current>.0005:Math.abs(current)<1e-5);
+   const pass=[v.out,v.sup,v.ref,current].every(Number.isFinite)&&Math.abs(v.sup-5*c.polarity)<.001&&Math.abs(v.ref)<.001&&v.types.filter(x=>x===c.type).length===c.count&&v.dump.includes('cs_sub_0')&&(!c.extra||c.extra.every(t=>v.types.includes(t)))&&(state==='on'?current>.0005:Math.abs(current)<1e-5);
    rows.push({name:c.name,state,currentA:current,outputV:v.out,supplyV:v.sup,pass});console.log(JSON.stringify(rows.at(-1)));assert.ok(pass,JSON.stringify(rows.at(-1)));assert.deepEqual(errors,[]);
   }finally{await page.close();}
  }
