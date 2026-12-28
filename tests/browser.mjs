@@ -451,6 +451,15 @@ try {
     assert.ok(v.meanV>9&&v.meanV<11.5);
     const {samples,...summary}=v;report('Synthetic loaded regulator validation (measurement PASS, five-volt target FAIL)',summary,true,0);
   }finally{await validationPage.close();}
+  const {makeLoadStepCase,measureLoadStep}=await import('../scripts/regulator-load-step.mjs');
+  const dynamicCase=makeLoadStepCase(validationSource.circuit,conversionReport(validationSource,'synthetic'));
+  const dynamicPage=await context.newPage();
+  try{
+    const v=await measureLoadStep(dynamicPage,base+'/',dynamicCase);
+    const {samples,...summary}=v;
+    report('Synthetic dynamic regulator load step (measurement PASS, five-volt target FAIL)',summary,v.measurementStatus==='PASS'&&v.targetStatus==='FAIL',0);
+    assert.equal(v.measurementStatus,'PASS',JSON.stringify(v.checks));assert.equal(v.targetStatus,'FAIL');
+  }finally{await dynamicPage.close();}
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

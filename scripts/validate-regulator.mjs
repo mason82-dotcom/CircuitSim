@@ -8,10 +8,11 @@ import path from 'node:path';
 import {parseArgs} from 'node:util';
 import {sweepPlan,inspectCandidate,compareRefinement} from './regulator-validation.mjs';
 import {measureRegulator} from './measure-regulator.mjs';
-const {values:a}=parseArgs({options:{dist:{type:'string'},circuit:{type:'string'},report:{type:'string'},out:{type:'string'},help:{type:'boolean'}}});
-if(a.help||!a.dist||!a.circuit||!a.report||!a.out){console.log('node scripts/validate-regulator.mjs --dist DIST --circuit FILE.txt --report REPORT.json --out NEW_DIRECTORY');process.exit(a.help?0:1);}
+import {makeLoadStepCase,measureLoadStep,compareLoadStepRefinement} from './regulator-load-step.mjs';
+const {values:a}=parseArgs({options:{dist:{type:'string'},circuit:{type:'string'},report:{type:'string'},out:{type:'string'},dynamic:{type:'boolean'},help:{type:'boolean'}}});
+if(a.help||!a.dist||!a.circuit||!a.report||!a.out){console.log('node scripts/validate-regulator.mjs --dist DIST --circuit FILE.txt --report REPORT.json --out NEW_DIRECTORY [--dynamic]');process.exit(a.help?0:1);}
 const root=await realpath(a.dist),raw=await readFile(a.circuit),reportRaw=await readFile(a.report),report=JSON.parse(reportRaw.toString('utf8')),text=raw.toString('utf8');
-const candidate=inspectCandidate(text,report),cases=sweepPlan(text,report);
+const candidate=inspectCandidate(text,report),cases=a.dynamic?[1,.5].map(stepFactor=>makeLoadStepCase(text,report,{stepFactor})):sweepPlan(text,report);
 const engineCommit=(await readFile(path.join(root,'upstream-commit.txt'),'utf8')).trim();
 if(!/^[a-f0-9]{40}$/.test(engineCommit))throw Error('Fehlende Engine-Commitkennung');
 const digest=b=>createHash('sha256').update(b).digest('hex');
@@ -40,9 +41,9 @@ try{
   const page=await context.newPage();
   const {circuit,expected,...meta}=test;
   try{
-   const result=await measureRegulator(page,origin+'/',test);
+   const result=await (a.dynamic?measureLoadStep:measureRegulator)(page,origin+'/',test);
    const {samples,...summary}=result;
-   await writeFile(path.join(a.out,test.id+'.csv'),'time_s,input_V,output_V,ground_V,added_load_A\n'+samples.map(s=>s.map(v=>v??'').join(',')).join('\n')+'\n',{flag:'wx'});
+   await writeFile(path.join(a.out,test.id+'.csv'),('time_s,input_V,output_V,ground_V,added_load_A'+(a.dynamic?',control_V':'')+'\n')+samples.map(s=>s.map(v=>v??'').join(',')).join('\n')+'\n',{flag:'wx'});
    results.push({...meta,...summary});console.log(test.id,summary.measurementStatus,summary.targetStatus,summary.meanV);
   }catch(e){results.push({...meta,measurementStatus:'ERROR',targetStatus:'NOT_EVALUATED',error:String(e.message??e)});console.error(test.id,e.message);}
   finally{await page.close();}
@@ -50,10 +51,10 @@ try{
 }finally{
  await browser?.close();
  await new Promise(ok=>server.close(ok));
- const coarse=results.find(x=>x.inputV===candidate.originalV&&x.loadOhm===1000&&x.stepFactor===1),fine=results.find(x=>x.stepFactor===.5),refinement=compareRefinement(coarse,fine);
+ const coarse=results.find(x=>x.inputV===candidate.originalV&&x.loadOhm===1000&&x.stepFactor===1),fine=results.find(x=>x.stepFactor===.5),refinement=a.dynamic?compareLoadStepRefinement(results.find(x=>x.stepFactor===1),fine):compareRefinement(coarse,fine);
  const measurementComplete=results.length===cases.length&&results.every(x=>x.measurementStatus==='PASS');
  const targetStatus=!measurementComplete?'NOT_EVALUATED':results.every(x=>x.targetStatus==='PASS')&&refinement.status==='PASS'?'PASS':'FAIL';
- const output={format:'circuitsim-discrete-validation',version:1,createdAt:new Date().toISOString(),hash,criteria:{inputToleranceV:.01,outputRangeV:[4.75,5.25],maxPeakToPeakV:.05,maxDriftV:.01,maxRefinementMeanDeltaV:.01,maxRefinementRippleDeltaV:.02,settleS:.05,windowS:.02},originalSupplyV:candidate.originalV,blockedExternalRequests:blocked,measurementComplete,targetStatus,refinement,results,originalEquivalence:'NOT_TESTED'};
+ const output={format:a.dynamic?'circuitsim-load-step-validation':'circuitsim-discrete-validation',version:1,createdAt:new Date().toISOString(),hash,criteria:a.dynamic?{loadOhm:[1000,100,1000],onS:.06,offS:.08,transientRangeV:[4.5,5.5],steadyRangeV:[4.75,5.25],maxRecoveryS:.01,maxRefinementPeakDeltaV:.05,maxRefinementMeanDeltaV:.01,maxRefinementRecoveryDeltaS:.001}:{inputToleranceV:.01,outputRangeV:[4.75,5.25],maxPeakToPeakV:.05,maxDriftV:.01,maxRefinementMeanDeltaV:.01,maxRefinementRippleDeltaV:.02,settleS:.05,windowS:.02},originalSupplyV:candidate.originalV,blockedExternalRequests:blocked,measurementComplete,targetStatus,refinement,results,originalEquivalence:'NOT_TESTED'};
  await writeFile(path.join(a.out,'summary.json'),JSON.stringify(output,null,2)+'\n',{flag:'wx'});
  console.log('Report:',path.join(a.out,'summary.json'),targetStatus);
  if(!measurementComplete)process.exitCode=1;else if(targetStatus!=='PASS')process.exitCode=2;
