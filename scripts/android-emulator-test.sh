@@ -11,14 +11,18 @@ CHANNEL=0
 "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --list --channel="$CHANNEL" > android-test-results/sdk-packages.txt
 # Choose only an exact numeric API image, or the official named Android 18 preview if listed.
 IMAGE="$(awk -F'|' -v api="$API" '
- {gsub(/^[ \t]+|[ \t]+$/,"",$1); if($1=="system-images;android-"api";google_apis;x86_64") print $1}
+ {gsub(/^[ \t]+|[ \t]+$/,"",$1); if($1=="system-images;android-"api";google_apis;x86_64" || $1=="system-images;android-"api".0;google_apis;x86_64") print $1}
  ' android-test-results/sdk-packages.txt | head -n1)"
 if [[ -z "$IMAGE" && "$API" == 38 ]]; then
   IMAGE="$(awk -F'|' 'tolower($0) ~ /android 18/ {gsub(/^[ \t]+|[ \t]+$/,"",$1);if($1~/^system-images;[^;]+;google_apis;x86_64$/)print $1}' android-test-results/sdk-packages.txt | head -n1)"
 fi
 [[ -n "$IMAGE" ]] || { echo "No matching Android $API system image published in SDK repository"; exit 1; }
 printf '%s\n' "$IMAGE" > android-test-results/image.txt
-"$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install --channel="$CHANNEL" "platform-tools" "emulator" "$IMAGE"
+CLI_CHANNEL=()
+[[ "$API" != 38 ]] || CLI_CHANNEL=(--canary)
+if ! "$ANDROID_CLI" --sdk="$ANDROID_HOME" sdk install "${CLI_CHANNEL[@]}" platform-tools emulator "${IMAGE//;/\/}" 2>&1 | tee android-test-results/sdk/install.txt; then
+  "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install --channel="$CHANNEL" "platform-tools" "emulator" "$IMAGE" 2>&1 | tee -a android-test-results/sdk/install.txt
+fi
 ADB="$ANDROID_HOME/platform-tools/adb"
 EMULATOR="$ANDROID_HOME/emulator/emulator"
 AVD="circuitsim-api-$API"
@@ -56,5 +60,5 @@ TEST_APK="$(find apks/test -name '*.apk' -print -quit)"
 "$ADB" shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true
 "$ADB" shell dumpsys connectivity > android-test-results/connectivity.txt
 timeout 600 "$ADB" shell am instrument -w -r io.github.mason82dotcom.circuitsim.test/androidx.test.runner.AndroidJUnitRunner | tee android-test-results/instrumentation.txt
-grep -Eq '^OK \([1-9][0-9]* tests?\)' android-test-results/instrumentation.txt
+grep -Eq '^OK \(([2-9]|[1-9][0-9]+) tests?\)' android-test-results/instrumentation.txt
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' android-test-results/instrumentation.txt

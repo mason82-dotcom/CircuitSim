@@ -39,7 +39,7 @@ Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Int
 
 ## Android (Entwicklerversion)
 
-Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.0-dev. JDK 17, Gradle 9.6.0, Android SDK 37. Lokaler Build:
+Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.2-dev. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
 ```sh
 bash scripts/build.sh
 cd android

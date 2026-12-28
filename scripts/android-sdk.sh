@@ -21,14 +21,23 @@ SDKMANAGER="$TOOLS_DIR/bin/sdkmanager"
 AVDMANAGER="$TOOLS_DIR/bin/avdmanager"
 export SDKMANAGER AVDMANAGER
 "$SDKMANAGER" --version | tee "$SDK_EVIDENCE/sdkmanager-version.txt"
+ANDROID_CLI="$TOOLS_DIR/bin/android"
+[[ -x "$ANDROID_CLI" ]] || { echo "Pinned command-line tools lack Android CLI" >&2; exit 1; }
+export ANDROID_CLI
+"$ANDROID_CLI" --version | tee "$SDK_EVIDENCE/android-cli-version.txt"
 if [[ "${1:-}" == platform ]]; then
-  "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --list --channel=0 > "$SDK_EVIDENCE/packages-stable.txt" 2> "$SDK_EVIDENCE/sdkmanager-stderr.txt"
-  if ! awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/,"",$1); if($1=="platforms;android-37")found=1} END{exit !found}' "$SDK_EVIDENCE/packages-stable.txt"; then
-    "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --list --channel=3 > "$SDK_EVIDENCE/packages-all-channels.txt" 2>&1 || true
-    echo "Stable SDK 37 is not exposed by the SDK repository. No downgrade or preview substitution." >&2
-    exit 37
+  "$ANDROID_CLI" --sdk="$ANDROID_HOME" sdk list --all --all-versions > "$SDK_EVIDENCE/android-cli-packages.txt" 2>&1
+  "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --list --channel=0 > "$SDK_EVIDENCE/packages-stable.txt" 2> "$SDK_EVIDENCE/sdkmanager-stderr.txt" || true
+  # API 37 introduced minor-level SDK package names. Keep the requested 37.0,
+  # never silently select a different major/minor or a preview channel.
+  PLATFORM=platforms/android-37.0
+  BUILD_TOOLS=build-tools/37.0.0
+  if ! "$ANDROID_CLI" --sdk="$ANDROID_HOME" sdk install platform-tools "$PLATFORM" "$BUILD_TOOLS" 2>&1 | tee "$SDK_EVIDENCE/install.txt"; then
+    echo "Android CLI install failed; trying the identical stable package IDs with legacy sdkmanager" | tee -a "$SDK_EVIDENCE/install.txt"
+    "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install --channel=0 "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" 2>&1 | tee -a "$SDK_EVIDENCE/install.txt"
   fi
-  "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install --channel=0 "platform-tools" "platforms;android-37" "build-tools;36.0.0" 2>&1 | tee "$SDK_EVIDENCE/install.txt"
-  test -s "$ANDROID_HOME/platforms/android-37/android.jar"
-  cp "$ANDROID_HOME/platforms/android-37/source.properties" "$SDK_EVIDENCE/platform-source.properties"
+  test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
+  test -x "$ANDROID_HOME/build-tools/37.0.0/apksigner"
+  cp "$ANDROID_HOME/platforms/android-37.0/source.properties" "$SDK_EVIDENCE/platform-source.properties"
+  grep -E '^AndroidVersion.ApiLevel[[:space:]]*=[[:space:]]*37[[:space:]]*$' "$SDK_EVIDENCE/platform-source.properties"
 fi

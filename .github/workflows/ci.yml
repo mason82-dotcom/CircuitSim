@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '22'
       - name: Validate scripts
-        run: bash -n scripts/build.sh scripts/serve.sh scripts/android-sdk.sh scripts/android-emulator-test.sh
+        run: for script in scripts/*.sh; do bash -n "$script" || exit 1; done
       - name: Build and unit tests
         run: bash scripts/build.sh
       - name: Browser installation
@@ -74,7 +74,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install stable Android SDK 37
+      - name: Install Android SDK 37.0 using Android CLI
         run: bash scripts/android-sdk.sh platform
       - uses: actions/upload-artifact@v4
         if: always()
@@ -90,7 +90,7 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
       - name: Verify APK signature
         run: |
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -125,6 +125,10 @@ jobs:
         with:
           name: CircuitSim-Android-instrumentation
           path: apks/test
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Enable KVM
         run: |
           test -e /dev/kvm
