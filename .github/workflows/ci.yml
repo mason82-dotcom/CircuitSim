@@ -162,3 +162,36 @@ jobs:
           name: CircuitSim-Android-API-${{ matrix.api }}-evidence
           path: android-test-results/
           if-no-files-found: warn
+  catalog-audit:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: CircuitSim-web
+          path: dist
+      - name: Install pinned upstream Playwright
+        run: |
+          git clone --no-checkout https://github.com/pfalstad/circuitjs1.git .engine
+          git -C .engine checkout --detach "$(cat upstream.lock)"
+          cd .engine/ts
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Audit every packaged example import
+        run: |
+          bash scripts/serve.sh >/tmp/circuitsim-catalog-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          node tests/catalog-audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-example-catalog-audit
+          path: test-results/catalog-audit.json
+          if-no-files-found: warn

@@ -155,6 +155,20 @@ try {
   const tr=(await readFile(await trig.path(),'utf8')).trim().split(/\r?\n/);
   near(Number(tr[1].split(',')[1]),0,.001,'trigger voltage');assert.ok(Number(tr[2].split(',')[1])>0,'rising edge');
   report('Rising-edge triggered AC scope',true,true,0);
+  await page.locator('summary').filter({hasText:'Beispielschaltungen'}).click();
+  await page.waitForFunction(()=>document.querySelector('#catalog-status').textContent==='Offline-Katalog bereit');
+  const catalog=await page.evaluate(()=>fetch('./example-catalog.json').then(r=>r.json()));
+  assert.equal(catalog.upstreamFiles,373);assert.equal(catalog.upstreamListedFiles,366);
+  assert.equal(catalog.items.length,376);
+  await page.locator('#catalog-source').selectOption('voltsim');
+  assert.equal(await page.locator('#catalog-list option').count(),5);
+  await page.locator('#catalog-query').fill('Bandpassfilter');
+  assert.equal(await page.locator('#catalog-list option').count(),1);
+  await page.waitForFunction(()=>!document.querySelector('#catalog-open').disabled);
+  page.once('dialog',d=>d.accept());await page.locator('#catalog-open').click();
+  await page.waitForFunction(()=>document.querySelector('#catalog-status').textContent.startsWith('Geladen:'));
+  assert.ok(await child().evaluate(()=>window.CircuitJS1.getElements().some(e=>e.getType()==='InductorElm')));
+  report('Complete catalog and VoltSim analogue search/import',true,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

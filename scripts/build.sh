@@ -44,5 +44,6 @@ cp -a web/examples/. dist/examples/
 install -m 0644 .engine/COPYING.txt dist/COPYING.txt
 install -m 0644 COPYING dist/COPYING-CircuitSim.txt
 printf '%s\n' "$BASE" > dist/upstream-commit.txt
+python3 scripts/example-catalog.py
 python3 scripts/offline.py
 echo 'Build fertig: bash scripts/serve.sh'

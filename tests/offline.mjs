@@ -23,6 +23,14 @@ try{
  await p.waitForFunction(()=>!document.querySelector('#example').disabled&&!document.querySelector('#error').textContent);
  await p.locator('#run').click();
  await p.waitForFunction(()=>{const s=document.querySelector('#frame').contentWindow.CircuitJS1;const a=s.getElements().filter(e=>e.getType()==='ResistorElm');return a.length===2&&a.every(e=>Math.abs(Math.abs(e.getVoltageDiff())-5)<.005);},null,{timeout:30000});
+ await p.locator('summary').filter({hasText:'Beispielschaltungen'}).click();
+ await p.waitForFunction(()=>document.querySelector('#catalog-status').textContent==='Offline-Katalog bereit');
+ await p.locator('#catalog-source').selectOption('voltsim');
+ await p.locator('#catalog-query').fill('Bandpassfilter');
+ await p.waitForFunction(()=>!document.querySelector('#catalog-open').disabled);
+ p.once('dialog',d=>d.accept());await p.locator('#catalog-open').click();
+ await p.waitForFunction(()=>document.querySelector('#catalog-status').textContent.startsWith('Geladen:'));
+ console.log('PASS offline catalog and upstream example import');
  console.log('PASS offline cold navigation, cached example and simulation',n,'files');pass=true;
 }catch(e){console.error(e);process.exitCode=1;}
 finally{await mkdir('test-results',{recursive:true});await writeFile('test-results/offline.json',JSON.stringify({pass},null,2));await b.close();}

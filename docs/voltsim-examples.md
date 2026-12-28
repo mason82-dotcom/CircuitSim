@@ -1,0 +1,17 @@
+# Example libraries: source and coverage
+
+Pinned CircuitJS1 602b43ac2c3b17ca7afcd6a2649ead84bec6054f: 373 text files under ts/public/circuits, 367 menu entries, 366 unique listed files, no missing menu references. Seven unlisted files: analogrecip.txt, avr8js-analog.txt, avr8js-logic.txt, avr8js-strobe.txt, jsinterface.txt, motorprotect.txt, relays.txt. Regression fixtures in auto-tests/gen and auto-tests/src are not a user example library. Three original CircuitSim reference circuits bring the catalog to 376 entries.
+
+## VoltSim reference
+
+User-supplied XAPK 0.3.20.2 (base plus splits), SHA256 80fa0ab895e8295c3dc65dd8341ba75da8b41ab5ab99998f58b9722b17dc3711: no separate example circuit files/database found in assets; static DEX strings indicate Example/ExampleGroup tables, ExamplesRemoteMetadata and refreshExamples. This suggests an online-updated catalog; not a verified complete inventory. Official gallery https://www.voltsimulator.com/gallery/ renders a dynamic list. Terms of use dated 2026-10-22 https://www.voltsimulator.com/about/terms.html sections 4 and 7 restrict redistribution and automated collection. Do not copy their original example assets or scrape private/paid data. Publicly documented concepts (https://www.voltsimulator.com/ and https://www.voltsimulator.com/circuits/555-timer-astable/) are mapped to GPL upstream analogues:
+
+| Concept | CircuitJS1 file | Limitation |
+|---|---|---|
+| Digital counter with display | deccounter.txt | Independent decimal counter topology |
+| Bandpass filter | bandpass.txt | Independent RLC values/topology |
+| 555 pulse width modulation | 555pulsemod.txt | Signal PWM example, not exact motor-load circuit |
+| Sample and hold | samplenhold.txt | Independent transistor/opamp implementation |
+| 555 astable oscillator | 555square.txt | Independent square-wave generator; component values may differ |
+
+No VoltSim original example was republished; five documented concepts covered, full VoltSim online catalog count and file format unknown. For authorized user-owned exports, inspect the exact files first; a format converter is not implemented. Catalog static inventory checks and import smoke tests do not establish numerical equivalence, complete hardware behavior, or physical safety.
