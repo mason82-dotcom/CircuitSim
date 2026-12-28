@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {createCapacitanceLaw,depletionTable,simulateChargeRC,chargeCSV} from './nonlinear-capacitance.mjs';
 import {makeNonlinearMosBench,exampleMosCurves} from './mosfet-nonlinear-capacitance.mjs';
+import {makeBjtChargeBench,exampleBjtCharge} from './bjt-charge.mjs';
 export function setupNonlinearCapacitance({download,report}){
  const $=id=>document.getElementById(id),status=$('nlcap-status'),canvas=$('nlcap-chart'),save=$('nlcap-save');
  let result=null;
@@ -37,5 +38,15 @@ export function setupNonlinearCapacitance({download,report}){
   }catch(e){$('mos-cv-status').textContent=String(e.message??e);report(e);}
  };
  $('mos-cv-reset').onclick=()=>{curves.value=JSON.stringify(exampleMosCurves,null,2);$('mos-cv-status').textContent='Generisches Beispiel, keine Herstellerdaten.';};
+ const bjt=$('bjt-q-parameters');bjt.value=JSON.stringify(exampleBjtCharge,null,2);
+ $('bjt-q-reset').onclick=()=>{bjt.value=JSON.stringify(exampleBjtCharge,null,2);$('bjt-q-status').textContent='Generische Beispielparameter.';};
+ $('bjt-q-export').onclick=()=>{try{
+  if(bjt.value.length>10000)throw Error('BJT Parameter zu groß');
+  const id=$('bjt-q-type').value,reverse=$('bjt-q-direction').value==='reverse';
+  const b=makeBjtChargeBench(id,JSON.parse(bjt.value),{reverse});
+  download(id+'-charge-'+(reverse?'reverse':'forward')+'.circuit',b.circuit,'application/xml');
+  $('bjt-q-status').textContent='Zwei ladungsbasierte BE/BC-Kapazitäten exportiert; interne CJE/CJC/TF/TR deaktiviert.';
+ }catch(e){$('bjt-q-status').textContent=String(e.message??e);report(e);}};
+
 
 }
