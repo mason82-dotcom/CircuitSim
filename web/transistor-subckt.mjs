@@ -3,6 +3,7 @@
 // evaluation, external includes, dependent sources, or implicit pin guessing.
 import {parseSpiceModel,spiceNumber} from './transistor-library.mjs';
 import {nativeDefinition} from './transistor-models.mjs';
+import {compileBehavior} from './spice-behavior.mjs';
 import {flattenSubcircuits} from './spice-hierarchy.mjs';
 const need=(v,msg)=>{if(!v)throw Error(msg);};
 const token=/^[a-z0-9_.-]{1,48}$/i;
@@ -47,7 +48,12 @@ export function parseSubcircuit(text){
   }
   need(inside&&!ended,'Nicht unterstützte Direktive: '+head);
   need(token.test(head)&&!seen.has(head),'Ungültiger oder doppelter Elementname');seen.add(head);
-  const kind=head[0];need(['r','c','l','d','q','j','m','e','g','f','h','v'].includes(kind),'Nicht unterstütztes SUBCKT-Element '+head);
+  const kind=head[0];need(['r','c','l','d','q','j','m','e','g','f','h','v','b'].includes(kind),'Nicht unterstütztes SUBCKT-Element '+head);
+  if(kind==='b'){
+   const a=/^\S+\s+(\S+)\s+(\S+)\s+(.+)$/.exec(line);need(a&&a.slice(1,3).every(x=>token.test(x)),'Ungültige B-Quelle');
+   const b=compileBehavior(a[3]),out=a.slice(1,3).map(x=>x.toLowerCase());
+   elements.push({name:head,kind,nodes:[...out,...b.refs],behavior:b});continue;
+  }
   if(['e','g','f','h','v'].includes(kind)){
    const n=kind==='e'||kind==='g'?4:2;
    const expected=n+2+(kind==='f'||kind==='h'?1:0);
@@ -115,6 +121,13 @@ export function makeSubcircuitBench(text,{outputPin,controlPin,commonPin,polarit
  for(const e of sub.elements){
   if(e.kind==='r'){resistor(e.resistance,...e.nodes.map(net));continue;}
   if(e.kind==='v')continue;
+  if(e.kind==='b'){
+   const [x,y]=slot(),[outp,outn,inp,inn]=e.nodes.map(net),voltage=e.behavior.mode==='V';
+   // Current source orientation is the same as the calibrated G path.
+   const expression=voltage?e.behavior.expression:'-('+e.behavior.expression+')';
+   add(voltage?'VCVS':'VCCS',[x,y,x+48,y],{f:1,ic:2,ex:expression});
+   label(x,y,inp,-1);label(x,y+16,inn,-1);label(x+48,y,outp);label(x+48,y+16,outn);continue;
+  }
   if(['e','g','f','h'].includes(e.kind)){
    const [x,y]=slot(),[outp,outn]=e.nodes.map(net);
    const currentControlled=e.kind==='f'||e.kind==='h';

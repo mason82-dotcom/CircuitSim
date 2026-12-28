@@ -31,3 +31,6 @@ E (VCVS) and G (VCCS) use native two-input controlled sources, expression genera
 Six additional native-engine tests check output and control node voltages against independent DC calculations: E, G positive/negative, F positive/reversed sensor polarity, H. They capture a completed solver step and require actual source types and no additional VoltageElm sensor. Expected results are analytic, not measured evidence until CI completes.
 
 CI 52368488280: 112/112 unit tests, 12/12 macro cases passed. VCVS measured 1.5 V (PASS); VCCS measured 8 V vs 2 V (FAIL), subsequent controlled sources not executed. G gain sign inverted based on observed result; unchanged electrical reference values; subsequent cases now collected independently, failures still make CI fail. F/H signs remain unverified.
+
+## Experimental nonlinear B sources (flat only)
+V= and I= accept explicit V(node,node) references (two distinct nodes total), finite constants, + - *, parentheses, abs/min/max. A bounded tokenizer/parser emits only native expression variables a/b and validated operators/functions. No eval, division, power, arbitrary functions, current references, implicit ground or time. B inside hierarchy is intentionally rejected. No full behavioral SPICE compatibility; electrical acceptance pending.
