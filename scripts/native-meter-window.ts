@@ -54,7 +54,10 @@ export class CircuitSimMeterWindow {
         }
         // A stopped or genuinely constant signal must not retain an old AC
         // reading. Keep a multi-period grace interval for normal flat pulses.
-        if(t-this.lastChange>Math.max(.1,2.5*this.period)){
+        // Before the first complete cycle there is no justified period
+        // estimate. A long first plateau may be a slow pulse, so retain
+        // the acquisition state until a full cycle has been observed.
+        if(this.hasCycle&&t-this.lastChange>Math.max(.1,2.5*this.period)){
             this.rms=Math.abs(v);this.mean=this.min=this.max=v;
             this.period=this.frequency=this.pulseWidth=this.dutyCycle=0;
             this.hasCycle=false;this.direction=0;

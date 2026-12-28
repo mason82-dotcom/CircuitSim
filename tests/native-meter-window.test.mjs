@@ -21,3 +21,11 @@ test('unipolar 25 percent pulses, zero plateau and stale-frequency clearing',()=
  for(let i=5001;i<=20000;i++)m.sample(i*1e-5,0);
  assert.equal(m.frequency,0);assert.equal(m.rms,0);assert.equal(m.mean,0);
 });
+
+test('slow 1 Hz pulses can acquire across long plateaus and clear after a measured-period timeout',()=>{
+ const m=new CircuitSimMeterWindow();
+ for(let i=0;i<=6000;i++)m.sample(i*.001,i%1000<250?4:0);
+ near(m.mean,1,.005);near(m.rms,2,.005);near(m.frequency,1,.002);near(m.dutyCycle,.25,.002);
+ for(let i=6001;i<=9500;i++)m.sample(i*.001,0);
+ assert.equal(m.frequency,0);assert.equal(m.rms,0);assert.equal(m.mean,0);
+});
