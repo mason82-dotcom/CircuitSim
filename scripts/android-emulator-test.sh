@@ -59,24 +59,29 @@ TEST_APK="$(find apks/test -name '*.apk' -print -quit)"
 "$ADB" shell cmd connectivity airplane-mode enable
 "$ADB" shell svc wifi disable
 "$ADB" shell svc data disable
+# The mobile_data preference can remain 1 with the modem disabled.
+# Check the actual default network and routes, not only the saved preference.
 offline_ready=false
 for attempt in {1..30}; do
   AIRPLANE="$("$ADB" shell settings get global airplane_mode_on | tr -d '\r')"
   WIFI="$("$ADB" shell settings get global wifi_on | tr -d '\r')"
   DATA="$("$ADB" shell settings get global mobile_data | tr -d '\r')"
-  if [[ "$AIRPLANE" == 1 && "$WIFI" == 0 && "$DATA" == 0 ]]; then
+  "$ADB" shell dumpsys connectivity > android-test-results/connectivity.txt
+  "$ADB" shell ip -4 route show > android-test-results/ip-routes.txt
+  "$ADB" shell ip -6 route show > android-test-results/ip6-routes.txt
+  if [[ "$AIRPLANE" == 1 && "$WIFI" == 0 ]] &&
+      grep -Eq '^Active default network: (none|null)[[:space:]]*$' android-test-results/connectivity.txt &&
+      ! grep -Eq '^default[[:space:]]' android-test-results/ip-routes.txt android-test-results/ip6-routes.txt; then
     offline_ready=true
     break
   fi
   sleep 1
 done
-printf 'airplane_mode_on=%s\nwifi_on=%s\nmobile_data=%s\n' "$AIRPLANE" "$WIFI" "$DATA" | tee android-test-results/offline-state.txt
+printf 'airplane_mode_on=%s\nwifi_on=%s\nmobile_data_preference=%s\n' "$AIRPLANE" "$WIFI" "$DATA" | tee android-test-results/offline-state.txt
 "$ADB" shell cmd connectivity airplane-mode >> android-test-results/offline-state.txt
-"$ADB" shell dumpsys connectivity > android-test-results/connectivity.txt
-"$ADB" shell ip route show > android-test-results/ip-routes.txt
+grep '^Active default network:' android-test-results/connectivity.txt || true
 [[ "$offline_ready" == true ]] || { echo "Offline state not confirmed; refusing to run acceptance tests" >&2; exit 1; }
-# The application also has no INTERNET permission (verified in APK gate).
-echo "PASS emulator airplane mode, Wi-Fi off, mobile data off"
+echo "PASS airplane mode, Wi-Fi off, no active default network or default routes"
 "$ADB" logcat -c
 timeout 600 "$ADB" shell am instrument -w -r io.github.mason82dotcom.circuitsim.test/androidx.test.runner.AndroidJUnitRunner | tee android-test-results/instrumentation.txt
 grep -Eq '^OK \(([3-9]|[1-9][0-9]+) tests?\)' android-test-results/instrumentation.txt
