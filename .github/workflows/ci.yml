@@ -87,6 +87,7 @@ jobs:
           cp .engine/ts/CapacitorElm.ts source/upstream/ts/CapacitorElm.ts
           cp .engine/ts/JSInterface.ts source/upstream/ts/JSInterface.ts
           cp .engine/ts/AnalogSwitchElm.ts source/upstream/ts/AnalogSwitchElm.ts
+          cp .engine/ts/{ProbeElm,AmmeterElm,CircuitSimMeterWindow}.ts source/upstream/ts/
       - uses: actions/upload-artifact@v4
         with:
           name: CircuitSim-web

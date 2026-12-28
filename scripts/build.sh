@@ -35,6 +35,7 @@ PY
 python3 scripts/patch-nonlinear-capacitor.py
 python3 scripts/patch-native-catalog.py
 python3 scripts/patch-analog-switch.py
+python3 scripts/patch-native-meters.py
 (cd .engine/ts && npm ci && npm test && npm run build)
 test -f .engine/ts/dist/circuitjs.html
 # Avoid stale assets in the generated offline cache. dist is owned by this build.
