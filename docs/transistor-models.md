@@ -34,3 +34,5 @@ CI 52368488280: 112/112 unit tests, 12/12 macro cases passed. VCVS measured 1.5 
 
 ## Experimental nonlinear B sources (flat only)
 V= and I= accept explicit V(node,node) references (two distinct nodes total), finite constants, + - *, parentheses, abs/min/max. A bounded tokenizer/parser emits only native expression variables a/b and validated operators/functions. No eval, division, power, arbitrary functions, current references, implicit ground or time. B inside hierarchy is intentionally rejected. No full behavioral SPICE compatibility; electrical acceptance pending.
+
+Three additional native engine reference cases: nonlinear voltage square (4.5 V), clamped current (3 V), negative absolute-value current (6.5 V). All are analytic expectations, not measured evidence. Corrected the old rejection fixture to use unsupported division instead of now-supported B syntax.

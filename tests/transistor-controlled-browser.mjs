@@ -14,7 +14,10 @@ const cases=[
  {name:'vccs-negative',source:'G1 C E B E -0.5m',type:'VCCSElm',voltage:6.5,ctrl:3},
  {name:'cccs',source:'V1 B MID 0\nR1 MID E 10k\nF1 C E V1 10',type:'CCCSElm',voltage:3.5,ctrl:1.5},
  {name:'cccs-reversed-sense',source:'V1 MID B 0\nR1 MID E 10k\nF1 C E V1 10',type:'CCCSElm',voltage:6.5,ctrl:1.5},
- {name:'ccvs',source:'V1 B MID 0\nR1 MID E 10k\nH1 C E V1 10k',type:'CCVSElm',voltage:1.5,ctrl:1.5}
+ {name:'ccvs',source:'V1 B MID 0\nR1 MID E 10k\nH1 C E V1 10k',type:'CCVSElm',voltage:1.5,ctrl:1.5},
+ {name:'behavior-voltage-square',source:'B1 C E V={0.5*V(B,E)*V(B,E)}',type:'VCVSElm',voltage:4.5,ctrl:3},
+ {name:'behavior-current-clamped',source:'B1 C E I={1m*max(0,V(B,E)-1)}',type:'VCCSElm',voltage:3,ctrl:3},
+ {name:'behavior-current-negative',source:'B1 C E I={-0.5m*abs(V(E,B))}',type:'VCCSElm',voltage:6.5,ctrl:3}
 ];
 try{
  for(const c of cases){

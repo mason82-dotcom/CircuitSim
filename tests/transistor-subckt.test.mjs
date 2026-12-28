@@ -17,7 +17,7 @@ test('flat macro preserves two models, series resistors and named nodes',()=>{
  assert.throws(()=>makeSubcircuitBench(card,{...opts,controlPin:'C'}));
 });
 test('unsupported macros and body effect fail closed',()=>{
- for(const s of [card.replace('R1 MID E 100k','B1 MID E V=V(C,B)'),card.replace('R1 MID E 100k','X1 MID E UNKNOWN'),card.replace('Q1 C B MID A','Q1 C B MID MISSING'),card.replace('R1 MID E 100k','R1 X Y 100k'),card.replace('.ENDS DEMO','.ENDS OTHER'),'.SUBCKT M D G S\nM1 D G S D A\n.MODEL A NMOS (VTO=2 KP=1m)\n.ENDS'])assert.throws(()=>parseSubcircuit(s));
+ for(const s of [card.replace('R1 MID E 100k','B1 MID E V=V(C,B)/0'),card.replace('R1 MID E 100k','X1 MID E UNKNOWN'),card.replace('Q1 C B MID A','Q1 C B MID MISSING'),card.replace('R1 MID E 100k','R1 X Y 100k'),card.replace('.ENDS DEMO','.ENDS OTHER'),'.SUBCKT M D G S\nM1 D G S D A\n.MODEL A NMOS (VTO=2 KP=1m)\n.ENDS'])assert.throws(()=>parseSubcircuit(s));
 });
 test('same-source bulk MOS macro and physical pin mapping accepted',()=>{
  const b=makeSubcircuitBench('.SUBCKT M D G S\nM1 D G S S A\n.MODEL A NMOS (VTO=2 KP=1m)\n.ENDS',{outputPin:'D',controlPin:'G',commonPin:'S',polarity:1});
