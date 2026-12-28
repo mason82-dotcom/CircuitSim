@@ -9,6 +9,7 @@ export function detectFormat(bytes){
  if(new TextDecoder().decode(b.slice(0,16))==='SQLite format 3\0')return 'SQLite-Datenbank';
  let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b).trim();}catch{return 'Binär / unbekannt';}
  if(/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(t))return 'Binär / unbekannt';
+ if(/^\(kicad_sch(?:\s|\()/.test(t))return 'KiCad-Schaltplan (Verdacht)';
  if(/^\$\s+\d+\s+/.test(t))return 'CircuitJS-Text (Verdacht)';
  if(/^(?:<\?xml[^>]*\?>\s*)?<cir(?:\s|>)/.test(t))return 'CircuitJS-XML (Verdacht)';
  if(/^[{\[]/.test(t)){try{JSON.parse(t);return 'JSON';}catch{return 'Text / unbekannt';}}

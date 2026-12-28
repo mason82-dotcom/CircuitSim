@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {MAX_ORIGINAL,makeOriginal,addOriginal,listOriginals,removeOriginal,decodeBase64,encodeBase64,safeFilename} from './originals.mjs';
+import {inspectOriginal} from './original-inspect.mjs';
 export function setupOriginals({nativeHost,nativeRequest,report}){
  const $=id=>document.getElementById(id);
  let files=[],busy=false;
@@ -23,7 +24,17 @@ export function setupOriginals({nativeHost,nativeRequest,report}){
       }catch(e){report(e);}
     };
     const del=document.createElement('button');del.textContent='Löschen';del.onclick=async()=>{if(!confirm('Diese archivierte Datei löschen?'))return;try{await removeOriginal(x.hash);await refresh();status('Originaldatei gelöscht');}catch(e){report(e);}};
-    row.append(save,del);article.append(title,meta,hash,origin,note,row);return article;
+    const analysis=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Dateianalyse';analysis.append(summary);
+    const output=document.createElement('pre');output.style.whiteSpace='pre-wrap';output.style.overflowWrap='anywhere';output.style.fontSize='12px';analysis.append(output);
+    analysis.ontoggle=()=>{if(!analysis.open||output.textContent)return;try{
+      const data=inspectOriginal(x.data);
+      if(data.kind==='kicad'){
+        const lines=['KiCad-Version: '+(data.version||'unbekannt'),'Generator: '+(data.generator||'unbekannt'),'Symbole: '+data.symbols.length,'Leitungen: '+data.wires.length,'Knoten: '+data.junctions.length,'Labels: '+data.labels.length,'','Bauteile (max. 100 angezeigt):',...data.symbols.slice(0,100).map(s=>[s.reference,s.value,s.libId].filter(Boolean).join(' · ')),'',...data.warnings];
+        output.textContent=lines.join('\n');
+      }else if(data.kind==='json')output.textContent='JSON-Wurzel: '+data.root+'\n'+(data.root==='array'?'Einträge: '+data.length:'Felder: '+data.keys.join(', '))+'\nKeine Formatzuordnung oder Ausführung.';
+      else output.textContent='Dateikopf (Hex): '+data.header+'\nFormat nicht für Simulation freigegeben.';
+    }catch(e){output.textContent='Analyse fehlgeschlagen: '+e.message;}};
+    row.append(save,del);article.append(title,meta,hash,origin,note,analysis,row);return article;
   }));
  }
  async function refresh(){files=(await listOriginals()).sort((a,b)=>a.name.localeCompare(b.name));render();}

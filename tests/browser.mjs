@@ -204,6 +204,14 @@ try {
   await page.waitForFunction(()=>document.querySelector('#original-status').textContent==='Archivierung fehlgeschlagen');
   assert.ok((await page.locator('#error').textContent()).includes('identischer SHA-256'));
   report('Original archive binary preservation and duplicate detection',true,true,0);
+  const kicad='(kicad_sch (version 20250114) (generator "fixture") (symbol (lib_id "Device:R") (at 10 20 0) (property "Reference" "R1") (property "Value" "1k")) (wire (pts (xy 10 20) (xy 30 20))))';
+  await page.locator('#original-file').setInputFiles({name:'fixture.kicad_sch',mimeType:'application/octet-stream',buffer:Buffer.from(kicad)});
+  await page.waitForFunction(()=>document.querySelector('#original-status').textContent==='Originaldatei archiviert');
+  const card=page.locator('#original-list article').filter({hasText:'fixture.kicad_sch'});
+  await card.locator('summary').click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('#original-list pre')].some(p=>p.textContent.includes('R1 · 1k · Device:R')));
+  assert.ok((await card.locator('pre').textContent()).includes('Leitungen: 1'));
+  report('KiCad original read-only inventory',true,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

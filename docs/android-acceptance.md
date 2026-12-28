@@ -74,3 +74,7 @@ CI 52301563069: web scope, 23 JS tests, 12 Python tests, Android compile/signatu
 ## Android 17 native provider diagnosis
 
 0.2.8 CI 52303394053: API36 3/3 PASS, API37 2/3 (native export explicitly returned failure; no exception class recorded). Downloaded logcat does not establish the underlying provider exception. 0.2.10-dev records exception class without URI or document contents, reports export terminal errors immediately, and keeps the test-owned MediaStore fixture pending with an explicit write preflight to distinguish provider-fixture failures from app failures. This is diagnostic hardening, not proof of a fixed production export. No new storage permissions; real picker acceptance remains open.
+
+## Latest runtime evidence
+
+CI 52305326963 (0.2.10-dev): all 3 instrumentation tests on each API 36/37 PASS, including native document roundtrip. CI 52306153416 (0.2.11-dev): API37 PASS; API36 packagedEngineAndDC timed out despite the reported running simulation, other two tests PASS. Underlying cause not yet identified; do not claim a permanent fix or lower numeric tolerances. The subsequent original archive builds remain under acceptance.
