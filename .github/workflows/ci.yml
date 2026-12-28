@@ -10,6 +10,9 @@ on:
         default: false
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -97,6 +100,7 @@ jobs:
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK" | tee android-apk-results/signature.txt
           "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$APK" | tee android-apk-results/badging.txt
           python3 scripts/verify-apk.py "$APK" dist android-apk-results/badging.txt | tee android-apk-results/verification.json
+          test -s android-apk-results/verification.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

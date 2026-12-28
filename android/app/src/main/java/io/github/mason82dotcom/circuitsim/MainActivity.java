@@ -1,6 +1,7 @@
 package io.github.mason82dotcom.circuitsim;
 
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
@@ -25,7 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import org.json.JSONObject;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends ComponentActivity {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     static final String HOME = ORIGIN + "/assets/site/index.html";
     private static final int OPEN = 10, SAVE = 11, IMPORT = 12;
@@ -133,6 +134,9 @@ public final class MainActivity extends Activity {
                     } catch (Exception e) { if(pendingReply==reply)finishDocument("error","Dateivorgang fehlgeschlagen",null); else send(reply,"error","Ungültige Anfrage",null); }
                 });
         }
+        getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { handleBack(); }
+        });
         web.loadUrl(HOME);
     }
     private void toast(String text) { Toast.makeText(this,text,Toast.LENGTH_SHORT).show(); }
@@ -193,7 +197,7 @@ public final class MainActivity extends Activity {
             });
         }
     }
-    @Override public void onBackPressed() {
+    private void handleBack() {
         if(web.canGoBack())web.goBack();
         else new AlertDialog.Builder(this).setMessage("CircuitSim beenden? Ungespeicherte Schaltung geht verloren.")
             .setNegativeButton("Abbrechen",null).setPositiveButton("Beenden",(d,w)->finish()).show();

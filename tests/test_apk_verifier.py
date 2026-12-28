@@ -33,6 +33,12 @@ class ApkVerifier(unittest.TestCase):
     def test_exact_assets(self):
         self.pack()
         self.assertEqual(module.verify(self.apk,self.dist,self.badging)["assetCount"],7)
+    def test_modern_aapt2_min_sdk(self):
+        self.pack()
+        self.assertEqual(module.verify(self.apk,self.dist,self.badging.replace("sdkVersion:", "minSdkVersion:"))["minSdk"],26)
+    def test_wrong_min_sdk(self):
+        self.pack()
+        with self.assertRaises(ValueError):module.verify(self.apk,self.dist,self.badging.replace("sdkVersion:'26'","minSdkVersion:'27'"))
     def test_missing_asset(self):
         self.pack(omit="tools.mjs")
         with self.assertRaises(ValueError):module.verify(self.apk,self.dist,self.badging)

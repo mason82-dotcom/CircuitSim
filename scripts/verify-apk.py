@@ -32,7 +32,7 @@ def verify(apk, dist, badging):
         raise ValueError("Unexpected package ID")
     if not re.search(r"^targetSdkVersion:'37'$",badging,re.M):
         raise ValueError("Unexpected target SDK")
-    if not re.search(r"^sdkVersion:'26'$",badging,re.M):
+    if not re.search(r"^(?:sdkVersion|minSdkVersion):'26'$",badging,re.M):
         raise ValueError("Unexpected minimum SDK")
     forbidden = {"android.permission.INTERNET","android.permission.MANAGE_EXTERNAL_STORAGE","android.permission.READ_EXTERNAL_STORAGE","android.permission.WRITE_EXTERNAL_STORAGE"}
     permissions = set(re.findall(r"^uses-permission[^:]*: name='([^']+)'",badging,re.M))
