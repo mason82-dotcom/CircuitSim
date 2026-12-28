@@ -50,6 +50,8 @@ jobs:
             tests/native-logic-electrical.mjs \
             tests/native-sequential-electrical.mjs \
             tests/native-digital-functions-electrical.mjs \
+            tests/native-preset-counters.mjs \
+            tests/native-memory-electrical.mjs \
             tests/native-mixed-signal-electrical.mjs \
             tests/native-opamp-electrical.mjs \
             tests/native-power-electrical.mjs \
