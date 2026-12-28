@@ -2,6 +2,7 @@
 import {createCapacitanceLaw,depletionTable,simulateChargeRC,chargeCSV} from './nonlinear-capacitance.mjs';
 import {makeNonlinearMosBench,exampleMosCurves} from './mosfet-nonlinear-capacitance.mjs';
 import {makeBjtChargeBench,exampleBjtCharge} from './bjt-charge.mjs';
+import {simulateThermal,regulatorPoint,thermalCSV} from './thermal-reference.mjs';
 export function setupNonlinearCapacitance({download,report}){
  const $=id=>document.getElementById(id),status=$('nlcap-status'),canvas=$('nlcap-chart'),save=$('nlcap-save');
  let result=null;
@@ -48,5 +49,26 @@ export function setupNonlinearCapacitance({download,report}){
   $('bjt-q-status').textContent='Zwei ladungsbasierte BE/BC-Kapazitäten exportiert; interne CJE/CJC/TF/TR deaktiviert.';
  }catch(e){$('bjt-q-status').textContent=String(e.message??e);report(e);}};
 
+
+ const thermalInput=$('thermal-parameters'),thermalStatus=$('thermal-status'),thermalSave=$('thermal-save');
+ thermalInput.value=JSON.stringify({ambient:25,branches:[{R:2,tau:.1},{R:8,tau:5}],profile:[{power:2,duration:10},{power:0,duration:10}],limit:150},null,2);
+ let thermalResult=null;
+ $('thermal-run').onclick=()=>{
+  thermalResult=null;thermalSave.disabled=true;
+  try{
+   if(thermalInput.value.length>100000)throw Error('Thermische Parameter zu groß');
+   thermalResult=simulateThermal(JSON.parse(thermalInput.value));
+   thermalStatus.textContent='Referenz: Tj Ende '+thermalResult.finalC.toFixed(3)+' °C; größter abgetasteter Wert '+thermalResult.peakSampledC.toFixed(3)+' °C; Energie '+thermalResult.energyJ.toPrecision(5)+' J; '+(thermalResult.exceedsAtSample?'Grenzwert erreicht.':'Kein Grenzwert an Abtastpunkten erreicht.');
+   thermalSave.disabled=false;
+  }catch(e){thermalStatus.textContent=String(e.message??e);report(e);}
+ };
+ thermalSave.onclick=()=>{if(thermalResult)download('thermal-reference.csv',thermalCSV(thermalResult),'text/csv');};
+ $('regulator-reference-run').onclick=()=>{
+  try{
+   const p={vin:read('reg-ref-vin'),target:read('reg-ref-target'),dropout:read('reg-ref-dropout'),currentLimit:read('reg-ref-limit'),load:read('reg-ref-load')};
+   const r=regulatorPoint(p);
+   $('regulator-reference-status').textContent=r.mode+' · Uout '+r.voltage.toFixed(4)+' V · I '+r.current.toPrecision(5)+' A · Verlust '+r.loss.toPrecision(5)+' W. Analytisch, keine Engine-Messung.';
+  }catch(e){$('regulator-reference-status').textContent=String(e.message??e);report(e);}
+ };
 
 }
