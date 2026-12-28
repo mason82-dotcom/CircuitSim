@@ -50,6 +50,7 @@ jobs:
             tests/native-mixed-signal-electrical.mjs \
             tests/native-opamp-electrical.mjs \
             tests/native-power-electrical.mjs \
+            tests/native-opto-electrical.mjs \
             tests/native-diode-electrical.mjs \
             tests/native-electromechanical-electrical.mjs \
             tests/native-magnetic-electrical.mjs \

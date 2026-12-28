@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-opto-electrical.json',[['OptocouplerElm',18,'DC transfer, three CTR settings and two output reference potentials']]),
  ...direct('native-passive-controls-electrical.json',[['ResistorElm',3,'three DC resistances under load'],['PotElm',3,'three native slider positions with loaded wiper'],['SwitchElm',2,'finite contact resistance and open state']]),
  ...direct('native-logic-electrical.json',[
   ['InverterElm',2,'binary truth table'],...['AndGateElm','NandGateElm','OrGateElm','NorGateElm','XorGateElm','XnorGateElm'].map(id=>[id,4,'two-input truth table'])
