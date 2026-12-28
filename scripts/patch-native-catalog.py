@@ -18,6 +18,7 @@ if marker not in s:
     s=s.replace(anchor,'''import { CommandPaletteRegistry } from "./CommandPaletteRegistry";
 import { ElementFactory } from "./ElementFactory";
 import { CirSim } from "./CirSim";
+import { ModelRegistry } from "./ModelRegistry";
 import { allModelTypes, isUserModel, dumpModelLibrary, withDependencies } from "./ModelTypes";
 
 // CircuitSim native catalog bridge v1
@@ -51,6 +52,33 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
                 }
                 that.app.commands.menuPerformed("main", id);
                 return that.app.ui.mouseModeStr === id;
+            },
+            // Diagnostic construction in an isolated CI editor; never insert into the
+            // active circuit. Return native XML, with any model definitions dumped by
+            // the element itself. The test subsequently imports it in that editor.
+            csConstructPreview: async (id: string) => {
+                if (!CommandPaletteRegistry.componentCommands.some(c => c.item === id))
+                    throw Error("Unknown native component");
+                CirSim.preloadClass(id);
+                const deadline=Date.now()+10000;
+                while(!CirSim.isClassLoaded(id)){
+                    if(Date.now()>deadline)throw Error("Construction loading timeout: "+id);
+                    await new Promise(resolve=>setTimeout(resolve,25));
+                }
+                const elm=CirSim.constructElement(id,96,96);
+                if(!elm)throw Error("Native constructor returned null");
+                try{
+                    elm.drag(160,96);
+                    elm.setPoints();
+                    ModelRegistry.clearAllDumpedFlags();
+                    const doc=document.implementation.createDocument(null,"cir",null);
+                    doc.documentElement.setAttribute("f","1");
+                    doc.documentElement.setAttribute("ts","0.0000025");
+                    const tag=elm.getXmlDumpType(),node=doc.createElement(tag);
+                    elm.dumpXml(doc,node);
+                    doc.documentElement.appendChild(node);
+                    return {tag,xml:new XMLSerializer().serializeToString(doc),posts:elm.getPostCount()};
+                }finally{elm.delete();ModelRegistry.clearAllDumpedFlags();}
             },
             csAuditComponents: async () => {
                 const names = circuitSimRegisteredClasses;
