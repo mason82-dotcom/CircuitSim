@@ -19,7 +19,7 @@ if 'private csDiffusionTau' not in s:
     csDiffusionInfo() {
         return this.csDiffusionTau>0 ? {
             tau:this.csDiffusionTau,charge:this.csDiffusionQ,model:this.modelName,
-            junctionVoltage:this.nodes[0].v-this.nodes[this.diodeEndNode].v,
+            junctionVoltage:this.nodes[0]&&this.nodes[this.diodeEndNode]?this.nodes[0].v-this.nodes[this.diodeEndNode].v:null,
             current:this.current
         } : null;
     }
