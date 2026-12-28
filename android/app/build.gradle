@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'io.github.mason82dotcom.circuitsim'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.github.mason82dotcom.circuitsim'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0-dev'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/circuitAssets'))
+}
+def webDist = rootProject.file('../dist')
+tasks.register('syncCircuitAssets', Sync) {
+    from(webDist) { into 'site' }
+    into layout.buildDirectory.dir('generated/circuitAssets')
+    doFirst {
+        if (!new File(webDist,'index.html').isFile() || !new File(webDist,'circuitjs.html').isFile()) {
+            throw new GradleException('Build the CircuitSim web distribution first: bash scripts/build.sh')
+        }
+    }
+}
+tasks.named('preBuild').configure { dependsOn tasks.named('syncCircuitAssets') }
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}

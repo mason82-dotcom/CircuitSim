@@ -22,6 +22,15 @@ p=Path('.engine/ts/circuitjs.html')
 s=p.read_text()
 s='\n'.join(line for line in s.splitlines() if 'www.dropbox.com/static/api/2/dropins.js' not in line and 'href="/circuit/manifest.json"' not in line)+'\n'
 p.write_text(s)
+# Native Android loads bundled assets; avoid registering a redundant service worker.
+p=Path('.engine/ts/main.ts')
+s=p.read_text()
+old="} else if (import.meta.env.PROD && 'serviceWorker' in navigator) {"
+new="} else if (import.meta.env.PROD && 'serviceWorker' in navigator && location.hostname !== 'appassets.androidplatform.net') {"
+if old in s:
+    p.write_text(s.replace(old,new,1))
+elif new not in s:
+    raise SystemExit('Upstream service worker patch no longer matches')
 PY
 (cd .engine/ts && npm ci && npm test && npm run build)
 test -f .engine/ts/dist/circuitjs.html

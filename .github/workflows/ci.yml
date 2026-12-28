@@ -44,6 +44,7 @@ jobs:
           git -C .engine archive HEAD | tar -x -C source/upstream
           git archive HEAD | tar -x -C source/circuitsim
           cp .engine/ts/circuitjs.html source/upstream/ts/circuitjs.html
+          cp .engine/ts/main.ts source/upstream/ts/main.ts
       - uses: actions/upload-artifact@v4
         with:
           name: CircuitSim-web
@@ -53,4 +54,38 @@ jobs:
         with:
           name: CircuitSim-source
           path: source/
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: CircuitSim-web
+          path: dist
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build debug APK and instrumentation APK
+        working-directory: android
+        run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+      - name: Verify APK signature
+        run: "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CircuitSim-Android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CircuitSim-Android-instrumentation
+          path: android/app/build/outputs/apk/androidTest/debug/*.apk
           if-no-files-found: error

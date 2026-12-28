@@ -35,4 +35,14 @@ DC-Spannungsteiler, RC-Ladevorgang und 50-Hz-Sinus sind im Menü direkt ladbar. 
 
 ## Messgeräte und Projekte
 
-Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Interpolation am Fensterende. Effektivwerte enthalten den Gleichanteil; Leistung folgt den Vorzeichen der Engine. Kein automatischer Frequenz- oder Periodendetektor. Lokale Projekte (maximal 30) liegen im Browserprofil; Speicherquota kann vorher erreicht sein. Exportdateien als unabhängige Backups verwenden. Offline-Cache: nach vollständiger Erstinstallation über HTTPS oder localhost kann der Browser die statische Anwendung und Beispiele ohne Netzwerk erneut öffnen. Die UI zeigt die Cache-Bereitschaft; Browser können Cache und lokale Projekte bei Speicherbereinigung löschen. Noch kein nativer Android-Build. Offline-Kaltstart wird in CI geprüft.
+Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Interpolation am Fensterende. Effektivwerte enthalten den Gleichanteil; Leistung folgt den Vorzeichen der Engine. Kein automatischer Frequenz- oder Periodendetektor. Lokale Projekte (maximal 30) liegen im Browserprofil; Speicherquota kann vorher erreicht sein. Exportdateien als unabhängige Backups verwenden. Offline-Cache: nach vollständiger Erstinstallation über HTTPS oder localhost kann der Browser die statische Anwendung und Beispiele ohne Netzwerk erneut öffnen. Die UI zeigt die Cache-Bereitschaft; Browser können Cache und lokale Projekte bei Speicherbereinigung löschen. Android-Wrapper integriert; CI-Build und Geräteabnahme stehen aus. Offline-Kaltstart wird in CI geprüft.
+
+## Android (Entwicklerversion)
+
+Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 35, Version 0.1.0-dev. JDK 17, Gradle 8.9, Android SDK 35. Lokaler Build:
+```sh
+bash scripts/build.sh
+cd android
+gradle :app:assembleDebug :app:assembleDebugAndroidTest
+```
+APK: `android/app/build/outputs/apk/debug/app-debug.apk`. CI baut und prüft Debug-Signatur; kein veröffentlichter Release-Key. Dateiimport und Export im Zusatzpanel über Android Storage Access Framework. Upstream-interne Download-/Audio-Funktionen noch nicht auf Android validiert. Der Instrumentationstest ist vorbereitet, wird auf einem angeschlossenen Gerät mit `gradle :app:connectedDebugAndroidTest` ausgeführt.
