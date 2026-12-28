@@ -146,6 +146,18 @@ public class EngineSmokeTest {
             evaluate(screen,"document.querySelector('#load').click();true");
             waitTrue(screen,"document.querySelector('#native-file-status').textContent==='Dateivorgang fehlgeschlagen'");
             waitTrue(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===2");
+            // Archive the same binary data without decoding or modifying the active circuit.
+            waitTrue(screen,"document.querySelector('#original-status').textContent==='Originalarchiv bereit'");
+            evaluate(screen,"document.querySelector('#original-import').click();true");
+            waitTrue(screen,"document.querySelector('#native-file-status').textContent==='Originaldatei archiviert'");
+            waitTrue(screen,"document.querySelector('#original-count').textContent.startsWith('1 von 1')");
+            evaluate(screen,"document.querySelector('.original-export').click();true");
+            waitTrue(screen,"['Datei gespeichert','Dateivorgang fehlgeschlagen'].includes(document.querySelector('#native-file-status').textContent)");
+            assertEquals("Binary export status","\"Datei gespeichert\"",evaluate(screen,"document.querySelector('#native-file-status').textContent"));
+            try(InputStream in=resolver.openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                assertNotNull(in);byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+                assertArrayEquals(new byte[]{(byte)0xc3,0x28},out.toByteArray());
+            }
         } finally {
             if(a!=null){final MainActivity screen=a;screen.runOnUiThread(screen::finish);}
             Intents.release();resolver.delete(uri,null,null);

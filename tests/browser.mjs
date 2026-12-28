@@ -189,6 +189,21 @@ try {
   assert.equal(await page.locator('#voltsim-555-guide').getAttribute('href'),'https://www.voltsimulator.com/circuits/555-timer-astable/');
   assert.ok(!external.some(u=>u.includes('voltsimulator.com')),'external references must not be fetched automatically');
   report('Complete catalog and VoltSim analogue search/import',true,true,0);
+  // Synthetic bytes deliberately include invalid UTF-8. Never interpret as VoltSim data.
+  await page.locator('#original-section summary').click();
+  await page.waitForFunction(()=>document.querySelector('#original-status').textContent==='Originalarchiv bereit');
+  const raw=Buffer.from([0,255,195,40,10,13]);
+  await page.locator('#original-source').fill('https://www.voltsimulator.com/gallery/');
+  await page.locator('#original-file').setInputFiles({name:'fixture.bin',mimeType:'application/octet-stream',buffer:raw});
+  await page.waitForFunction(()=>document.querySelector('#original-status').textContent==='Originaldatei archiviert');
+  await page.reload();await simReady();await page.locator('#original-section summary').click();
+  await page.waitForFunction(()=>document.querySelector('#original-count').textContent.startsWith('1 von 1'));
+  const [original]=await Promise.all([page.waitForEvent('download'),page.locator('.original-export').click()]);
+  assert.deepEqual(await readFile(await original.path()),raw);
+  await page.locator('#original-file').setInputFiles({name:'duplicate.bin',mimeType:'application/octet-stream',buffer:raw});
+  await page.waitForFunction(()=>document.querySelector('#original-status').textContent==='Archivierung fehlgeschlagen');
+  assert.ok((await page.locator('#error').textContent()).includes('identischer SHA-256'));
+  report('Original archive binary preservation and duplicate detection',true,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

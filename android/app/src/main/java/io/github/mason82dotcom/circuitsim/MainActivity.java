@@ -33,7 +33,7 @@ import org.json.JSONObject;
 public final class MainActivity extends ComponentActivity {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     static final String HOME = ORIGIN + "/assets/site/index.html";
-    private static final int OPEN = 10, SAVE = 11, IMPORT = 12;
+    private static final int OPEN = 10, SAVE = 11, IMPORT = 12, ORIGINAL = 13;
     private static final int MAX_IMPORT = 2 * 1024 * 1024;
     private static final int MAX_EXPORT = 32 * 1024 * 1024;
     WebView web;
@@ -129,21 +129,25 @@ public final class MainActivity extends ComponentActivity {
                         if (pendingReply != null || chooser != null) {
                             send(reply,"error","Dateivorgang bereits aktiv",null); return;
                         }
-                        if ("import".equals(action)) {
+                        if ("import".equals(action) || "importOriginal".equals(action)) {
                             pendingReply=reply;
                             Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                                 .setType("*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                            try { startActivityForResult(i,IMPORT); }
+                            try { startActivityForResult(i,"importOriginal".equals(action)?ORIGINAL:IMPORT); }
                             catch(Exception e) { finishDocument("error","Dateiauswahl nicht verfügbar",null); }
                             return;
                         }
-                        if (!"export".equals(action)) { send(reply,"error","Unbekannter Dateivorgang",null); return; }
+                        boolean raw = "exportOriginal".equals(action);
+                        if (!raw && !"export".equals(action)) { send(reply,"error","Unbekannter Dateivorgang",null); return; }
                         String name = json.getString("name");
-                        String mime = json.getString("mime");
-                        if (!name.matches("[A-Za-z0-9._-]{1,100}") || !(mime.equals("text/plain") || mime.equals("text/csv"))) {
+                        String mime = raw?"application/octet-stream":json.getString("mime");
+                        if (!name.matches("[A-Za-z0-9._-]{1,100}") || (!raw && !(mime.equals("text/plain") || mime.equals("text/csv")))) {
                             send(reply,"error","Ungültiges Exportformat",null); return;
                         }
-                        byte[] bytes = json.getString("data").getBytes(StandardCharsets.UTF_8);
+                        String data=json.getString("data");
+                        if(raw && data.length()>((MAX_IMPORT+2)/3)*4){send(reply,"error","Originaldatei größer als 2 MiB",null);return;}
+                        byte[] bytes = raw?android.util.Base64.decode(data,android.util.Base64.NO_WRAP):data.getBytes(StandardCharsets.UTF_8);
+                        if(raw && (bytes.length==0 || bytes.length>MAX_IMPORT)){send(reply,"error","Originaldatei leer oder zu groß",null);return;}
                         if (bytes.length > MAX_EXPORT) { send(reply,"error","Export größer als 32 MiB",null); return; }
                         pendingReply=reply;
                         pendingExport = bytes;
@@ -173,7 +177,7 @@ public final class MainActivity extends ComponentActivity {
         pendingReply=null;pendingExport=null;
         if(reply!=null && !isDestroyed())send(reply,status,message,text);
     }
-    private String readDocument(Uri uri) throws Exception {
+    private byte[] readDocumentBytes(Uri uri) throws Exception {
         try(InputStream in=getContentResolver().openInputStream(uri);
             ByteArrayOutputStream out=new ByteArrayOutputStream()) {
             if(in==null)throw new IllegalStateException("no input");
@@ -182,13 +186,30 @@ public final class MainActivity extends ComponentActivity {
                 if(out.size()+n>MAX_IMPORT)throw new IllegalArgumentException("Datei größer als 2 MiB");
                 out.write(buf,0,n);
             }
-            String text=StandardCharsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(out.toByteArray())).toString();
-            if(text.startsWith("\uFEFF"))text=text.substring(1);
-            if(text.trim().isEmpty())throw new IllegalArgumentException("Datei ist leer");
-            return text;
+            if(out.size()==0)throw new IllegalArgumentException("Datei ist leer");
+            return out.toByteArray();
         }
+    }
+    private String readDocument(Uri uri) throws Exception {
+        String text=StandardCharsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(readDocumentBytes(uri))).toString();
+        if(text.startsWith("\uFEFF"))text=text.substring(1);
+        if(text.trim().isEmpty())throw new IllegalArgumentException("Datei ist leer");
+        return text;
+    }
+    private String readOriginal(Uri uri) throws Exception {
+        byte[] bytes=readDocumentBytes(uri);
+        String name="original.bin";
+        try(android.database.Cursor cursor=getContentResolver().query(uri,
+                new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)) {
+            if(cursor!=null && cursor.moveToFirst() && !cursor.isNull(0)) {
+                String candidate=cursor.getString(0);
+                if(candidate!=null && !candidate.trim().isEmpty())name=candidate.substring(0,Math.min(255,candidate.length()));
+            }
+        }
+        return new JSONObject().put("name",name)
+            .put("base64",android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)).toString();
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
@@ -196,13 +217,15 @@ public final class MainActivity extends ComponentActivity {
         if(uri!=null && !"content".equals(uri.getScheme()))uri=null;
         if(request==OPEN && chooser!=null) {
             chooser.onReceiveValue(uri==null?null:new Uri[]{uri});chooser=null;
-        } else if((request==SAVE || request==IMPORT) && pendingReply!=null) {
+        } else if((request==SAVE || request==IMPORT || request==ORIGINAL) && pendingReply!=null) {
             if(uri==null){finishDocument("cancelled","Dateivorgang abgebrochen",null);return;}
             final Uri selected=uri; final byte[] bytes=pendingExport;
             documentIO.execute(()->{
-                String status="ok",message=request==IMPORT?"Datei gelesen":"Datei gespeichert",text=null;
+                boolean reading=request==IMPORT||request==ORIGINAL;
+                String status="ok",message=reading?"Datei gelesen":"Datei gespeichert",text=null;
                 try {
                     if(request==IMPORT)text=readDocument(selected);
+                    else if(request==ORIGINAL)text=readOriginal(selected);
                     else {
                         if(bytes==null)throw new IllegalStateException("missing export");
                         try(OutputStream out=getContentResolver().openOutputStream(selected,"wt")) {
@@ -211,8 +234,8 @@ public final class MainActivity extends ComponentActivity {
                         }
                     }
                 } catch(Exception e) {
-                    android.util.Log.w("CircuitSimDocument","Document "+(request==IMPORT?"read":"write")+" failed: "+e.getClass().getSimpleName());
-                    status="error";message=e instanceof IllegalArgumentException?e.getMessage():"Datei konnte nicht "+(request==IMPORT?"gelesen":"gespeichert")+" werden ("+e.getClass().getSimpleName()+")";
+                    android.util.Log.w("CircuitSimDocument","Document "+(reading?"read":"write")+" failed: "+e.getClass().getSimpleName());
+                    status="error";message=e instanceof IllegalArgumentException?e.getMessage():"Datei konnte nicht "+(reading?"gelesen":"gespeichert")+" werden ("+e.getClass().getSimpleName()+")";
                 }
                 final String s=status,m=message,t=text;
                 runOnUiThread(()->finishDocument(s,m,t));

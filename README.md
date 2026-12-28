@@ -39,7 +39,7 @@ Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Int
 
 ## Android (Entwicklerversion)
 
-Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.11-dev. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
+Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.12-dev. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
 ```sh
 bash scripts/build.sh
 cd android
@@ -62,3 +62,5 @@ Offline-Galerie: Karten mit lokal erzeugten vereinfachten Layoutvorschauen, Such
 Galerievorschau mit vereinfachten Standardsymbolen für R/C/L/D/Spannungsquelle/Masse und originalen XML-Leitungsverläufen; komplexe Bauteile weiterhin generisch. Keine exakte Netzlistenvisualisierung.
 
 Technische Galerieinformationen: deutsche Kategorie für alle Beispiele, 15 individuell verfasste Erläuterungen mit theoretischen Sollwerten, sonst Kategoriehinweise; Datensatzinventar statt ungeprüfter Bauteilzählung. Numerische CI-Prüfung der Upstream-Schaltungen Ohmsches Gesetz, Spannungsteiler und Wheatstone-Brücke ergänzt.
+
+Originaldaten-Archiv: eigene/freigegebene Exportdateien lokal und bytegenau speichern, SHA-256, Quellangabe, Containererkennung und binärer Re-Export. Keine Originaldaten der VoltSim-Online-Galerie vorinstalliert; unbekannte Formate nicht simulierbar. Archiv separat sichern.
