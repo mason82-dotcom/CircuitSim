@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {setup,anchor,source,writer} from './vsp-isolated.mjs';
+import {trimmerParts} from './vsp-trimmer.mjs';
 const need=(v,msg)=>{if(!v)throw Error(msg);};
 const num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
 function diode(w,e,led=false){
@@ -55,10 +56,7 @@ export function convertFrequencyMeter(input){
  'Potentiometer-Position kann quantisiert werden; keine VoltSim-Laufzeitgleichheit nachgewiesen.']);
 }
 // Observed explicit formula from user-supplied APK 0.3.20.2, not a min/max interpolation.
-export function trimmerParts(e){
- need(num(e.maxCapacitance,1e-15,10)&&num(e.minCapacitance,1e-15,10)&&num(e.turnPos,0,1),'Trimmerparameter ungültig');
- return [Math.max(e.maxCapacitance*e.turnPos,e.minCapacitance),Math.max(e.maxCapacitance*(1-e.turnPos),e.minCapacitance)];
-}
+export {trimmerParts};
 export function convertFM(input){
  const g=setup(input,['Wire','Text','Ground','FMSource','Resistor','Inductor','TrimmerCapacitor','Diode','Probe','Capacitor','LED']);
  const {one,by,port,pair,either}=g,f=one('FMSource'),l=one('Inductor'),tr=one('TrimmerCapacitor'),d=one('Diode'),p=one('Probe'),c=one('Capacitor'),led=one('LED'),res=by('Resistor'),gs=g.ground(4);
