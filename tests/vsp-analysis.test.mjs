@@ -19,3 +19,28 @@ test('interior touch flagged rather than merged',()=>{
  assert.equal(a.candidateNets.length,2);assert.equal(a.ambiguousTouches,1);
 });
 test('invalid route rejected',()=>{for(const r of ['{}','[{"x":1.5,"y":0}]','[{"x":50,"y":50}]'])assert.throws(()=>wireVertices({name:'Wire',x:0,y:0,x2:100,y2:0,segmentPoints:r}));});
+
+test('named node candidates preserve exact name, anchors and distinct geometry',()=>{
+ const a=analyzeDecoded(project([
+  {name:'NamedNode',x:0,y:0,x2:0,y2:25,nameText:'A'},
+  {name:'NamedNode',x:100,y:0,x2:100,y2:25,nameText:'A'},
+  {name:'NamedNode',x:200,y:0,x2:200,y2:25,nameText:'a'},
+  {name:'NamedNode',x:300,y:0,x2:300,y2:25,nameText:''}
+ ]));
+ assert.equal(a.candidateNets.length,4);assert.equal(a.namedGroups.length,2);
+ assert.equal(a.namedGroups[0].instances.length,2);assert.equal(a.namedGroups[0].geometryGroupCount,2);
+ assert.deepEqual(a.invalidNamedNodes,[3]);assert.equal(a.records[0].code,'207');
+});
+test('new model candidates retain parameters without claiming pin compatibility',()=>{
+ const a=analyzeDecoded(project([
+  {name:'Diac',x:0,y:0,x2:100,y2:0,breakdown:30,hold_current:.001},
+  {name:'NJFet',x:0,y:100,x2:100,y2:100,thresholdVoltage:-2,Kn:.004},
+  {name:'LEDMatrix',x:0,y:200,x2:100,y2:200,rows:8,cols:8},
+  {name:'TrimmerCapacitor',x:0,y:300,x2:100,y2:300,maxCapacitance:1e-8},
+  {name:'NandGate',x:0,y:400,x2:100,y2:400,num_input:2,voltage:5}
+ ]));
+ assert.equal(a.records[0].code,'203');assert.equal(a.records[0].parameters.breakdown,30);
+ assert.equal(a.records[1].code,'j');assert.equal(a.records[2].parameters.rows,8);
+ assert.equal(a.records[3].engine,null);assert.equal(a.records[4].code,'151');
+ assert.equal(a.unresolved.length,4);assert.ok(a.records.every(r=>r.status!=='unknown'));
+});

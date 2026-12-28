@@ -86,3 +86,5 @@ Vierkanal-Scope: U/I-Auswahl, getrennte V-/A-Skalen, CSV mit Einheiten, automati
 Synchrone AC-Auswertung am selben Zweipol: P/S/PF im Messfenster, Grundschwingung f, φ, |Z|, R/X, P₁/Q₁/S₁ aus zeitgewichteter Sinusanpassung. Qualitätsgrenzen für Frequenz, Abtastung und Residuum; keine Blindleistungsbehauptung bei nichtstationären/verzerrten Signalen.
 
 Relativer Phasenvergleich für beliebige synchron erfasste Kanäle mit wählbarer Referenz und Qualitätsprüfung (auch reine Stromaufnahmen). Keine Leistungsberechnung über unterschiedliche Messstellen.
+
+Erweitertes VSP-Modellinventar für 26 zusätzliche Datensatztypen, einschließlich JFET/DIAC/Triode, Optokoppler, LED-Matrix, Logikgatter und Netznamen. Netznamen werden als separate Kandidatengruppen dokumentiert, nicht automatisch elektrisch verbunden. Kein Kompatibilitätsversprechen für nicht konvertierte Bauteile.

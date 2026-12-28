@@ -9,7 +9,7 @@ const types=new Map([
  ['ACVoltage',{engine:'VoltageElm',code:'v',terminals:2,status:'limited-converter',fields:['waveform','frequency','maxVoltage','bias','phaseShift','dutyCycle','internalResistance']}],
  ['TriangleSource',{engine:'RailElm',code:'R',terminals:1,status:'pin-model-candidate',fields:['waveform','frequency','maxVoltage','bias','phaseShift','dutyCycle','internalResistance']}],
  ['Opamp',{engine:'OpAmpElm',code:'a',terminals:null,status:'pin-model-unresolved',fields:['flags','Max_Output','Min_Output','Gain']}],
- ['NTransistor',{engine:'TransistorElm',code:'t',terminals:null,status:'pin-model-unresolved',fields:['flags','height','beta']}],
+ ['NTransistor',{engine:'TransistorElm',code:'t',terminals:null,status:'pin-model-unresolved',fields:['flags','height','beta','is_flipped']}],
  ['ZenerDiode',{engine:'ZenerElm',code:'z',terminals:2,status:'candidate',fields:['parameters','breakdown_voltage']}],
  ['DCVoltage',{engine:'VoltageElm',code:'v',terminals:2,status:'candidate',fields:['maxVoltage','bias','internalResistance']}],
  ['Rail',{engine:'RailElm',code:'R',terminals:1,status:'candidate',fields:['waveform','maxVoltage','bias','internalResistance']}],
@@ -20,6 +20,32 @@ const types=new Map([
  ['Pot',{engine:'PotElm',code:'174',terminals:null,status:'pin-model-unresolved',fields:['max_resistance','turn_pos','type']}],
  ['DCMotor',{engine:'DCMotorElm',code:'415',terminals:2,status:'candidate',fields:['gearRatio','torque_constant','armInd','armRes','I','mu']}],
  ['Probe',{engine:'ProbeElm',code:'p',terminals:null,status:'pin-model-unresolved',fields:['type','enable_display']}],
+ ["Diac",{"engine":"DiacElm","code":"203","terminals":2,"status":"candidate","fields":["on_resistance","off_resistance","breakdown","hold_current"]}],
+ ["LED",{"engine":"LEDElm","code":"162","terminals":2,"status":"candidate","fields":["parameters","R","G","B","maxBC"]}],
+ ["FMSource",{"engine":"FMElm","code":"201","terminals":1,"status":"candidate","fields":["max_voltage","carrier_freq","signal_freq","deviation"]}],
+ ["TrimmerCapacitor",{"engine":null,"code":null,"terminals":null,"status":"model-unresolved","fields":["maxCapacitance","minCapacitance","turnPos"]}],
+ ["Freqmeter",{"engine":"ProbeElm","code":"p","terminals":null,"status":"model-unresolved","fields":["type","historySize"]}],
+ ["PTransistor",{"engine":"TransistorElm","code":"t","terminals":null,"status":"pin-model-unresolved","fields":["flags","is_flipped","height","beta"]}],
+ ["NamedNode",{"engine":"LabeledNodeElm","code":"207","terminals":1,"status":"named-node-candidate","fields":["nameText"]}],
+ ["Ammeter",{"engine":"AmmeterElm","code":"370","terminals":2,"status":"candidate","fields":["flags","value_type","decimal_places"]}],
+ ["NJFet",{"engine":"JfetElm","code":"j","terminals":null,"status":"pin-model-unresolved","fields":["thresholdVoltage","Kn","hasBodyDiode","enableBodyTerminal","is_flipped"]}],
+ ["Voltmeter",{"engine":"ProbeElm","code":"p","terminals":null,"status":"model-unresolved","fields":["flags","value_type","decimal_places"]}],
+ ["LEDBar",{"engine":"LEDArrayElm","code":"405","terminals":null,"status":"model-unresolved","fields":["size","ledColor","maxBC"]}],
+ ["LEDMatrix",{"engine":"LEDArrayElm","code":"405","terminals":null,"status":"pin-model-unresolved","fields":["rows","cols"]}],
+ ["SwitchDPDT",{"engine":"DPDTSwitchElm","code":"429","terminals":null,"status":"pin-model-unresolved","fields":["position","momentary","poleCount"]}],
+ ["Clock",{"engine":"RailElm","code":"R","terminals":1,"status":"model-unresolved","fields":["flags","waveform","frequency","maxVoltage","bias","phaseShift","dutyCycle","internalResistance"]}],
+ ["NotGate",{"engine":"InverterElm","code":"I","terminals":null,"status":"pin-model-unresolved","fields":["voltage","slew_rate","ideal"]}],
+ ["NandGate",{"engine":"NandGateElm","code":"151","terminals":null,"status":"pin-model-unresolved","fields":["num_input","voltage"]}],
+ ["OrGate",{"engine":"OrGateElm","code":"152","terminals":null,"status":"pin-model-unresolved","fields":["num_input","voltage"]}],
+ ["XorGate",{"engine":"XorGateElm","code":"154","terminals":null,"status":"pin-model-unresolved","fields":["num_input","voltage"]}],
+ ["NorGate",{"engine":"NorGateElm","code":"153","terminals":null,"status":"pin-model-unresolved","fields":["num_input","voltage"]}],
+ ["AndGate",{"engine":"AndGateElm","code":"150","terminals":null,"status":"pin-model-unresolved","fields":["num_input","voltage"]}],
+ ["Switch",{"engine":"SwitchElm","code":"s","terminals":2,"status":"candidate","fields":["position","momentary"]}],
+ ["OptoCoupler",{"engine":"OptocouplerElm","code":"407","terminals":null,"status":"pin-model-unresolved","fields":[]}],
+ ["Bulb",{"engine":"LampElm","code":"181","terminals":2,"status":"candidate","fields":["rated_power","rated_volt","warmup_t","cooldown_t"]}],
+ ["SparkGap",{"engine":"SparkGapElm","code":"187","terminals":2,"status":"candidate","fields":["onResistance","offResistance","BVoltage","HoldingCurrent"]}],
+ ["ACRail",{"engine":"RailElm","code":"R","terminals":1,"status":"candidate","fields":["waveform","frequency","maxVoltage","bias","phaseShift","dutyCycle","internalResistance"]}],
+ ["Triode",{"engine":"TriodeElm","code":"173","terminals":null,"status":"pin-model-unresolved","fields":[]}],
  ['Post',{engine:null,code:null,terminals:1,status:'marker'}],
  ['Text',{engine:null,code:null,terminals:0,status:'annotation'}]
 ]);
@@ -67,6 +93,19 @@ export function analyzeDecoded(input){
    unresolved.push({index,name:e.name,label:rec.label,anchor:anchor(e),end:anchor(e,true),reason:'Pinbelegung/Modell nicht verifiziert'});
   }
  }
+ const named=new Map(),invalidNamedNodes=[];
+ // Preserve names and the candidate electrical anchor (first coordinate).
+ // Never silently merge geometric groups: name equivalence is a separate layer.
+ for(const rec of records.filter(r=>r.name==='NamedNode')){
+  const name=rec.parameters.nameText;
+  if(typeof name!=='string'||!name.length||name.length>256||/[\u0000-\u001f]/.test(name)){invalidNamedNodes.push(rec.index);continue;}
+  if(!named.has(name))named.set(name,[]);
+  const point=anchor(content.elements[rec.index]);
+  named.get(name).push({index:rec.index,uid:rec.uid,point,geometryRoot:find(key(point))});
+ }
+ const namedGroups=[...named].map(([name,instances])=>({name,instances,geometryGroupCount:new Set(instances.map(i=>i.geometryRoot)).size}));
+ if(namedGroups.length)warnings.push('Gleichnamige Netzkandidaten getrennt ausgewiesen; noch nicht elektrisch verbunden.');
+ if(invalidNamedNodes.length)warnings.push(invalidNamedNodes.length+' ungültige Netznamen.');
  const nets=new Map();
  for(const [k,p] of points){const root=find(k);if(!nets.has(root))nets.set(root,{vertices:[],attachments:[]});nets.get(root).vertices.push(p);}
  for(const a of attachments)nets.get(find(key(a.point))).attachments.push(a);
@@ -79,9 +118,9 @@ export function analyzeDecoded(input){
  if(ambiguousTouches)warnings.push(ambiguousTouches+' mögliche Innenpunkt-Berührungen; keine automatische Verbindung.');
  if(!geometryScanComplete)warnings.push('Innenpunktprüfung wegen Datenumfang übersprungen.');
  if(unresolved.length)warnings.push(unresolved.length+' Bauteile mit nicht verifizierten Anschlüssen.');
- warnings.push('Nur gemeinsame explizite Leitungskoordinaten gruppiert; keine vollständige elektrische Netzliste, keine automatische Konvertierungsfreigabe.');
+ warnings.push('Nur gemeinsame explizite Leitungskoordinaten gruppiert; Modellkandidaten sind keine Konvertierungsfreigabe; keine vollständige elektrische Netzliste, keine automatische Konvertierungsfreigabe.');
  const plotted=Array.isArray(content.plottedValues)?content.plottedValues:[];
  const ids=new Map(records.filter(r=>r.uid).map(r=>[r.uid,r]));
  return {name:root.name,counts,records,wires,segmentCount:segments.length,routedWires:wires.filter(w=>w.vertices.length>2).length,
-  candidateNets:[...nets.values()],unresolved,ambiguousTouches,geometryScanComplete,scope:plotted.map(p=>({channelId:p?.channelId??null,elementId:p?.elementId??null,property:p?.property??null,matchedRecord:ids.get(p?.elementId)?.index??null})),warnings};
+  candidateNets:[...nets.values()],namedGroups,invalidNamedNodes,unresolved,ambiguousTouches,geometryScanComplete,scope:plotted.map(p=>({channelId:p?.channelId??null,elementId:p?.elementId??null,property:p?.property??null,matchedRecord:ids.get(p?.elementId)?.index??null})),warnings};
 }
