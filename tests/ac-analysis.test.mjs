@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {analyzeAC} from '../web/ac-analysis.mjs';
+import {analyzeAC,relativePhases} from '../web/ac-analysis.mjs';
 function samples(phi,{f=80,end=.1,offsetV=0,offsetI=0,distortion=0,step=.00005}={}){
  const a=[];let t=0,k=0;
  while(t<end){a.push({t:3+t,v:[offsetV+5*Math.sin(2*Math.PI*f*t)+distortion*Math.sin(6*Math.PI*f*t),offsetI+.025*Math.sin(2*Math.PI*f*t-phi)]});t+=step*(k++%3===0?1.4:.8);}
@@ -26,4 +26,15 @@ test('DC, undersampled, short, distorted and invalid captures',()=>{
  for(const opts of [{end:.01},{step:.001},{distortion:1}])assert.equal(analyzeAC(samples(0,opts),0,1).fundamental,null);
  assert.throws(()=>analyzeAC([{t:0,v:[1,2]},{t:0,v:[1,2]}],0,1));
  assert.throws(()=>analyzeAC(samples(0),0,0));
+});
+
+test('three current channels relative to resistive current reference',()=>{
+ const a=samples(Math.PI/3).map(p=>{const t=p.t-3;return {t:p.t,v:[p.v[1],.025*Math.sin(2*Math.PI*80*t),.025*Math.sin(2*Math.PI*80*t+Math.PI/3)]};});
+ const r=relativePhases(a,1);near(r.hz,80,.01);near(r.channels[0].phaseDeg,-60,.05);near(r.channels[1].phaseDeg,0,.001);near(r.channels[2].phaseDeg,60,.05);
+ const other=relativePhases(a,0);near(other.channels[2].phaseDeg,120,.05);
+});
+test('phase comparison rejects missing frequency or nonstationary channel',()=>{
+ const a=samples(0).map(p=>({t:p.t,v:[p.v[0],.025*Math.sin(2*Math.PI*90*(p.t-3)),0]}));
+ const r=relativePhases(a,0);assert.equal(r.channels[1].phaseDeg,null);assert.equal(r.channels[2].phaseDeg,null);
+ assert.equal(relativePhases(a,2).hz,null);assert.throws(()=>relativePhases(a,3));
 });

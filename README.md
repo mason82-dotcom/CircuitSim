@@ -84,3 +84,5 @@ Scope-Eigenschaftscodes 0 = Spannung (V), 3 = Strom (A) anhand der bereitgestell
 Vierkanal-Scope: U/I-Auswahl, getrennte V-/A-Skalen, CSV mit Einheiten, automatische VSP-Kanalzuordnung nach Prüfung der geladenen Engine-Datensätze. Aufnahme wird nicht automatisch gestartet. Unbekannte Zuordnungen bleiben offen.
 
 Synchrone AC-Auswertung am selben Zweipol: P/S/PF im Messfenster, Grundschwingung f, φ, |Z|, R/X, P₁/Q₁/S₁ aus zeitgewichteter Sinusanpassung. Qualitätsgrenzen für Frequenz, Abtastung und Residuum; keine Blindleistungsbehauptung bei nichtstationären/verzerrten Signalen.
+
+Relativer Phasenvergleich für beliebige synchron erfasste Kanäle mit wählbarer Referenz und Qualitätsprüfung (auch reine Stromaufnahmen). Keine Leistungsberechnung über unterschiedliche Messstellen.

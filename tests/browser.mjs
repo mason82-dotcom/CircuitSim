@@ -316,6 +316,10 @@ try {
   assert.ok(await acResult.getAttribute('data-frequency'),'AC fit did not produce a frequency');
   assert.ok(Math.abs(z-1000)<2&&Math.abs(phi)<.3&&Math.abs(power-.05)<.0005,'AC reference: '+JSON.stringify({z,phi,power}));
   report('Synchronized AC impedance and power in real engine',{z,phi,power},true,0);
+  await page.locator('#scope-phase-ref').selectOption('1');
+  const relative=JSON.parse(await page.locator('#scope-phase').getAttribute('data-phases'));
+  assert.equal(relative.length,2);assert.ok(relative.every(p=>p!==null&&Math.abs(p)<.3));
+  report('Relative phase comparison with selectable reference',relative,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

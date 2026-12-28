@@ -2,7 +2,7 @@
 import {ScopeCapture,scopeCSV} from './scope.mjs';
 import {summarize} from './instruments.mjs';
 import {scopePlan} from './vsp-scope-plan.mjs';
-import {analyzeAC} from './ac-analysis.mjs';
+import {analyzeAC,relativePhases} from './ac-analysis.mjs';
 const colors=['#4ce0c4','#f3be58','#83acff','#ec8abd'];
 export function setupScope({getSim,canStart,report,download}){
  const $=id=>document.getElementById(id);
@@ -59,8 +59,20 @@ export function setupScope({getSim,canStart,report,download}){
      p.dataset.power=String(a.activePower);p.dataset.apparent=String(a.apparentPower);return p;
    }));
    if(!pairs.length)$('scope-ac').textContent='Für Leistungs-/Impedanzmessung U und I am selben Zweipol auswählen.';
+   $('scope-phase-ref').replaceChildren(...labels.map((l,i)=>new Option('CH'+(i+1)+' · '+l,String(i))));
+   $('scope-phase-ref').disabled=labels.length<2;renderPhases();
    $('scope-csv').disabled=false;
  }
+ function renderPhases(){
+   const out=$('scope-phase');
+   if(!last||last.labels.length<2){out.textContent='Mindestens zwei Kanäle für Phasenvergleich.';return;}
+   const p=relativePhases(last.samples,Number($('scope-phase-ref').value));
+   out.textContent=p.reason||('f '+fmt(p.hz)+' Hz · '+p.channels.map(c=>'CH'+(c.index+1)+': '+(c.phaseDeg===null?'— ('+c.reason+')':fmt(c.phaseDeg)+'°')).join(' · '));
+   out.dataset.hz=p.hz===null?'':String(p.hz);
+   out.dataset.phases=JSON.stringify(p.channels.map(c=>c.phaseDeg));
+ }
+ function clearPhases(){$('scope-phase-ref').replaceChildren();$('scope-phase-ref').disabled=true;$('scope-phase').textContent='';delete $('scope-phase').dataset.hz;delete $('scope-phase').dataset.phases;}
+ $('scope-phase-ref').onchange=renderPhases;
  function refresh(){
    const sim=getSim();if(current&&current.sim!==sim){stop('Engine gewechselt');return;}
    if(current){$('scope-start').disabled=true;$('scope-stop').disabled=false;return;}
@@ -97,7 +109,7 @@ export function setupScope({getSim,canStart,report,download}){
      c.step=s=>{if(typeof c.oldStep==='function')c.oldStep(s);if(current!==c)return;
        try{const was=capture.triggered;if(capture.add(sim.getTime(),probes.map(p=>p.quantity==='current'?p.e.getCurrent():p.e.getVoltageDiff())))stop('Oszilloskopaufnahme abgeschlossen',true);else if(!was&&capture.triggered)$('scope-status').textContent='Trigger erkannt · Aufnahme läuft';}catch(e){stop(e.message);}
      };
-     current=c;last=null;$('scope-csv').disabled=true;$('scope-meta').textContent='';$('scope-legend').replaceChildren();$('scope-ac').replaceChildren();$('scope-plot').getContext('2d').clearRect(0,0,$('scope-plot').width,$('scope-plot').height);
+     current=c;last=null;$('scope-csv').disabled=true;$('scope-meta').textContent='';$('scope-legend').replaceChildren();$('scope-ac').replaceChildren();clearPhases();$('scope-plot').getContext('2d').clearRect(0,0,$('scope-plot').width,$('scope-plot').height);
      $('scope-status').textContent=capture.mode==='immediate'?'Aufnahme läuft':'Warte auf Trigger CH1';
      sim.ontimestep=c.step;sim.onanalyze=c.analyze;timer=setTimeout(()=>stop('Zeitlimit erreicht'),60000);refresh();sim.setSimRunning(true);
    }catch(e){stop('Aufnahme fehlgeschlagen');report(e);}
@@ -116,7 +128,7 @@ export function setupScope({getSim,canStart,report,download}){
      if(k<0)continue;
      selects[i].value=String(k);quantities[i].value=c.quantity;
    }
-   last=null;$('scope-csv').disabled=true;$('scope-meta').textContent='';$('scope-legend').replaceChildren();$('scope-ac').replaceChildren();
+   last=null;$('scope-csv').disabled=true;$('scope-meta').textContent='';$('scope-legend').replaceChildren();$('scope-ac').replaceChildren();clearPhases();
    $('scope-plot').getContext('2d').clearRect(0,0,$('scope-plot').width,$('scope-plot').height);
    $('scope-mode').value='immediate';$('scope-level').value='0';
    $('scope-status').textContent='VSP: '+plan.channels.length+' Kanäle zugeordnet · '+plan.skipped.length+' offen · Aufnahme aus';

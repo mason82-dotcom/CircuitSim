@@ -39,7 +39,7 @@ export function analyzeAC(samples,voltageChannel,currentChannel){
  const total={rmsV:s.rmsV,rmsI:s.rmsI,meanV:s.meanV,meanI:s.meanI,activePower:s.power,apparentPower:apparent,powerFactor:apparent>1e-18?Math.max(-1,Math.min(1,s.power/apparent)):null};
  const rejected=reason=>({total,fundamental:null,reason});
  const fv=frequency(a),fi=frequency(a.map(p=>({t:p.t,v:p.i})));
- if(!fv||!fi||Math.abs(fv.hz-fi.hz)/fv.hz>.005)return rejected('Keine übereinstimmende stabile Frequenz (mindestens drei steigende Nulldurchgänge je Signal erforderlich).');
+ if(!fv||!fi||Math.abs(fv.hz-fi.hz)/fv.hz>.005)return rejected('Keine übereinstimmende stabile Frequenz (mindestens drei steigende Mittellinien-Durchgänge je Signal erforderlich).');
  if(s.time*fv.hz<2||s.maxStep*fv.hz>1/32)return rejected('Messfenster oder Abtastdichte unzureichend (mindestens 32 Schritte je Periode).');
  const v=fit(a,fv.hz,'v'),i=fit(a,fv.hz,'i');
  if(!v||!i||v.rms<1e-9||i.rms<1e-12)return rejected('Grundschwingung zu klein oder nicht bestimmbar.');
@@ -51,4 +51,31 @@ export function analyzeAC(samples,voltageChannel,currentChannel){
   impedance:Math.hypot(resistance,reactance),resistance,reactance,rmsV:v.rms,rmsI:i.rms,
   activePower:p1,reactivePower:q1,apparentPower:v.rms*i.rms,powerFactor:Math.cos(Math.atan2(reactance,resistance)),
   voltageResidual:v.residual,currentResidual:i.residual}};
+}
+
+// Relative phase of synchronous scalar channels, independent of units.
+// Positive result: channel leads reference. No inferred impedance or power.
+export function relativePhases(samples,reference){
+ if(!Array.isArray(samples)||samples.length<2||samples.length>200000)throw Error('Ungültige Aufnahme');
+ const count=samples[0]?.v?.length;
+ if(!Number.isInteger(count)||count<1||count>4||!Number.isInteger(reference)||reference<0||reference>=count)throw Error('Ungültiger Referenzkanal');
+ let maxStep=0;
+ for(let j=0;j<samples.length;j++){
+  const p=samples[j];if(!Number.isFinite(p.t)||!Array.isArray(p.v)||p.v.length!==count||!p.v.every(Number.isFinite))throw Error('Ungültiger Abtastwert');
+  if(j){const dt=p.t-samples[j-1].t;if(!(dt>0))throw Error('Zeitfolge ungültig');maxStep=Math.max(maxStep,dt);}
+ }
+ const ref=samples.map(p=>({t:p.t,v:p.v[reference]})),f=frequency(ref);
+ if(!f||maxStep*f.hz>1/32)return {reference,hz:null,channels:[],reason:'Referenzfrequenz/Abtastung nicht ausreichend.'};
+ const base=fit(ref,f.hz,'v');
+ if(!base||base.rms<1e-12||base.residual>.05)return {reference,hz:null,channels:[],reason:'Referenzsignal nicht hinreichend sinusförmig.'};
+ const channels=[];
+ for(let i=0;i<count;i++){
+  const a=samples.map(p=>({t:p.t,v:p.v[i]})),fi=frequency(a);
+  if(!fi||Math.abs(fi.hz-f.hz)/f.hz>.005){channels.push({index:i,phaseDeg:null,reason:'Keine gemeinsame stabile Frequenz'});continue;}
+  const q=fit(a,f.hz,'v');
+  if(!q||q.rms<1e-12||q.residual>.05){channels.push({index:i,phaseDeg:null,reason:'Sinusanpassung unzureichend'});continue;}
+  const re=q.re*base.re+q.im*base.im,im=q.im*base.re-q.re*base.im;
+  channels.push({index:i,phaseDeg:Math.atan2(im,re)*180/Math.PI,residual:q.residual,reason:null});
+ }
+ return {reference,hz:f.hz,channels,reason:null};
 }
