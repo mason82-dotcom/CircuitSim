@@ -98,19 +98,29 @@ public class EngineSmokeTest {
     @Test public void nativeDocumentRoundTrip() throws Exception {
         var instr=InstrumentationRegistry.getInstrumentation();
         var resolver=instr.getTargetContext().getContentResolver();
-        // MediaStore Downloads is a real content provider. The picker result is
-        // stubbed to a test-owned URI; no reliance on OEM picker labels or paths.
-        org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT>=29);
-        ContentValues meta=new ContentValues();
-        meta.put(MediaStore.Downloads.DISPLAY_NAME,"circuitsim-test-"+System.nanoTime()+".txt");
-        meta.put(MediaStore.Downloads.MIME_TYPE,"text/plain");
-        // Keep the test-owned file pending so the background media scanner cannot claim it.
-        meta.put(MediaStore.Downloads.IS_PENDING,1);
-        Uri uri=resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,meta);
+        // Deterministic real ContentResolver fixture, with the picker response stubbed.
+        // Optional MediaStore mode retains the external-provider integration probe.
+        boolean mediaStore="media-store".equals(InstrumentationRegistry.getArguments().getString("documentFixture"));
+        java.io.File localFixture=null;
+        Uri uri;
+        if(mediaStore){
+            org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT>=29);
+            ContentValues meta=new ContentValues();
+            meta.put(MediaStore.Downloads.DISPLAY_NAME,"circuitsim-test-"+System.nanoTime()+".txt");
+            meta.put(MediaStore.Downloads.MIME_TYPE,"text/plain");
+            meta.put(MediaStore.Downloads.IS_PENDING,1);
+            uri=resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,meta);
+        }else{
+            java.io.File dir=new java.io.File(instr.getTargetContext().getCacheDir(),"instrumentation-documents");
+            assertTrue("Fixture directory",dir.isDirectory()||dir.mkdirs());
+            localFixture=java.io.File.createTempFile("circuitsim-test-",".txt",dir);
+            uri=androidx.core.content.FileProvider.getUriForFile(instr.getTargetContext(),instr.getTargetContext().getPackageName()+".test-documents",localFixture);
+        }
         assertNotNull(uri);
+        android.util.Log.i("CircuitSimTest","Document fixture: "+(mediaStore?"MediaStore":"debug FileProvider"));
         // Confirm this provider URI is writable before attributing a failure to the app.
         try(OutputStream preflight=resolver.openOutputStream(uri,"wt")){
-            assertNotNull("MediaStore fixture is writable",preflight);preflight.write(new byte[]{65});
+            assertNotNull("ContentProvider fixture is writable",preflight);preflight.write(new byte[]{65});
         }
         MainActivity a=null;
         Intents.init();
@@ -121,7 +131,8 @@ public class EngineSmokeTest {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(new Instrumentation.ActivityResult(Activity.RESULT_OK,result));
             loadExample(screen,"dc-divider",true);
-            waitTrue(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===2");
+            waitTrue(screen,"(()=>{const a=document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm');return a.length===2&&a.every(e=>Math.abs(Math.abs(e.getVoltageDiff())-5)<.005)})()");
+            evaluate(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.setSimRunning(false);true");
             waitTrue(screen,"!document.querySelector('#save').disabled && typeof window.CircuitSimNative?.postMessage==='function'");
             evaluate(screen,"document.querySelector('#save').click();true");
             waitTrue(screen,"['Datei gespeichert','Dateivorgang fehlgeschlagen'].includes(document.querySelector('#native-file-status').textContent)");
@@ -162,7 +173,9 @@ public class EngineSmokeTest {
             }
         } finally {
             if(a!=null){final MainActivity screen=a;screen.runOnUiThread(screen::finish);}
-            Intents.release();resolver.delete(uri,null,null);
+            Intents.release();
+            if(localFixture!=null){if(!localFixture.delete())android.util.Log.w("CircuitSimTest","Local fixture cleanup failed");}
+            else resolver.delete(uri,null,null);
         }
     }
     @Test public void packagedEngineAndDC() throws Exception {
