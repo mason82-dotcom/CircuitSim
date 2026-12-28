@@ -9,3 +9,8 @@ test('native inventory keeps internal classes separate from placeable menu comma
  assert.equal(filterComponents(components,'Widerstand').length,1);
  assert.equal(filterComponents(components,'widerstand capacitor').length,0);
 });
+
+test('original aliases and built-in subcircuit placement modes resolve to registered classes',()=>{
+ const c=catalogCoverage({registered:['RingCounterElm','SubcircuitElm'],components:[{id:'DecadeElm',classId:'RingCounterElm'},{id:'SubcircuitElm:~LM317-v2',classId:'SubcircuitElm'},{id:'SubcircuitElm:~TL431',classId:'SubcircuitElm'}]});
+ assert.equal(c.placeable,3);assert.deepEqual(c.missing,[]);assert.deepEqual(c.internal,[]);
+});

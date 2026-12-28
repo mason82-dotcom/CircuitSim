@@ -17,6 +17,7 @@ if marker not in s:
         raise SystemExit('JSInterface class anchor changed')
     s=s.replace(anchor,'''import { CommandPaletteRegistry } from "./CommandPaletteRegistry";
 import { ElementFactory } from "./ElementFactory";
+import { CirSim } from "./CirSim";
 import { allModelTypes, isUserModel, dumpModelLibrary, withDependencies } from "./ModelTypes";
 
 // CircuitSim native catalog bridge v1
@@ -30,16 +31,24 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
             csCatalog: () => ({
                 registered: [...circuitSimRegisteredClasses],
                 components: CommandPaletteRegistry.componentCommands.map(c => ({
-                    id: c.item, label: c.label, category: c.hint ?? c.category,
+                    id: c.item, classId: c.item ? (circuitSimRegisteredClasses.includes(c.item.split(":")[0]) ? c.item.split(":")[0] : CirSim.classAliases[c.item] ?? c.item) : null, label: c.label, category: c.hint ?? c.category,
                     keywords: c.keywords
                 }))
             }),
             csPrepareComponent: async (id: string) => {
                 if (!CommandPaletteRegistry.componentCommands.some(c => c.item === id))
                     throw Error("Unknown native component");
-                await ElementFactory.ensureLoaded([id]);
-                if (!ElementFactory.hasClass(id)) throw Error("Native component unavailable: " + id);
                 if (that.app.ui.isReadOnly()) throw Error("Editing disabled");
+                const base = id.split(":")[0];
+                const cls = circuitSimRegisteredClasses.includes(base) ? base : CirSim.classAliases[base];
+                if (!cls) throw Error("Native component unavailable: " + id);
+                await ElementFactory.ensureLoaded([cls]);
+                CirSim.preloadClass(id);
+                const deadline = Date.now()+10000;
+                while (!CirSim.isClassLoaded(id)) {
+                    if(Date.now()>deadline) throw Error("Native component loading timeout: " + id);
+                    await new Promise(resolve=>setTimeout(resolve,25));
+                }
                 that.app.commands.menuPerformed("main", id);
                 return that.app.ui.mouseModeStr === id;
             },

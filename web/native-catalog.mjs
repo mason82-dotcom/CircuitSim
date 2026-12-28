@@ -4,8 +4,8 @@ export function filterComponents(rows,query='',category=''){
  return rows.filter(r=>(!category||r.category===category)&&terms.every(t=>[r.id,r.label,r.category,r.keywords].join(' ').toLocaleLowerCase('de-DE').includes(t)));
 }
 export function catalogCoverage(catalog){
- const ids=catalog.components.map(r=>r.id),registered=new Set(catalog.registered);
- return {registered:registered.size,placeable:new Set(ids).size,missing:[...new Set(ids.filter(id=>!registered.has(id)))],internal:[...registered].filter(id=>!ids.includes(id))};
+ const ids=catalog.components.map(r=>r.id),classes=catalog.components.map(r=>r.classId??r.id),registered=new Set(catalog.registered);
+ return {registered:registered.size,placeable:new Set(ids).size,missing:[...new Set(catalog.components.filter((r,i)=>!registered.has(classes[i])).map(r=>r.id))],internal:[...registered].filter(id=>!classes.includes(id))};
 }
 export function setupNativeCatalog({getSim,report,download,focusEditor}){
  const $=id=>document.getElementById(id),status=$('native-catalog-status'),category=$('native-component-category'),query=$('native-component-query'),list=$('native-component-list'),models=$('native-model-list'),type=$('native-model-type');
