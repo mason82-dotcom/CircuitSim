@@ -31,3 +31,7 @@ CI 52303394053 (1613a21): build and separate catalog-audit job PASS; all 376 bun
 ## Offline gallery (0.2.9-dev)
 
 376 bundled examples displayed as a paginated, searchable card gallery with a list-view alternative, category/source/favorites filtering and local persistent favorites. Preview paths are generated during build from actual top-level legacy/XML element coordinates; they are simplified geometry, not faithful electrical symbols, with a 400-record cap and explicit fallback for blank circuits. No external images, requests or accounts. The five VoltSim analogues remain distinct; official external references are optional. Browser tests cover pagination, local preview, favorite persistence and load; offline cold navigation tests card preview, favorite and example import without connectivity. Original VoltSim community/built-in data and format conversion are not included.
+
+## 0.2.10-dev preview refinement
+
+Common resistor, capacitor, inductor, diode, voltage-source and ground symbols now generated from actual top-level coordinates; XML routed wires use their stored polyline. Other elements retain generic markers; this is a simplified thumbnail, not a fully rendered schematic. The 400-record cap and blank fallback remain. Unit tests cover routed wire geometry and common symbols. 0.2.9 browser and offline gallery acceptance PASS (52304534120).

@@ -70,3 +70,7 @@ Run 52299850022 API 36: installation PASS; airplane_mode_on=1, wifi_on=0, mobile
 ## First real offline instrumentation, 0.2.7-dev
 
 CI 52301563069: web scope, 23 JS tests, 12 Python tests, Android compile/signature/asset validation/lint PASS. Both emulators passed offline setup and executed all three instrumentation tests. API36: packagedEngineAndDC and nativeDocumentRoundTrip PASS; instrumentsAndProjectPersistence failed waiting for capture completion. API37: nativeDocumentRoundTrip failed waiting for export completion; two other tests passed. Exact cause of timing failures not established. Add UI diagnostics to waitTrue, explicit solver warm-up before AC capture, terminal capture-state assertion and native button readiness/bridge check before document actions. Extend installed-app DC smoke with offline catalog count and functional-analogue filter. No change to numerical tolerances or test gates. Repeat required.
+
+## Android 17 native provider diagnosis
+
+0.2.8 CI 52303394053: API36 3/3 PASS, API37 2/3 (native export explicitly returned failure; no exception class recorded). Downloaded logcat does not establish the underlying provider exception. 0.2.10-dev records exception class without URI or document contents, reports export terminal errors immediately, and keeps the test-owned MediaStore fixture pending with an explicit write preflight to distinguish provider-fixture failures from app failures. This is diagnostic hardening, not proof of a fixed production export. No new storage permissions; real picker acceptance remains open.

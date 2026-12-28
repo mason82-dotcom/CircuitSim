@@ -39,7 +39,7 @@ Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Int
 
 ## Android (Entwicklerversion)
 
-Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.9-dev. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
+Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.10-dev. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
 ```sh
 bash scripts/build.sh
 cd android
@@ -58,3 +58,5 @@ Vierkanal-Oszilloskop: synchrone Spannungsdifferenzen an 1–4 Zweipolen, 1–10
 Alle 373 Schaltplandateien der gepinnten CircuitJS1-Version (367 Menüeinträge, 366 unterschiedliche gelistete Dateien, sieben technische/nicht gelistete) plus drei eigene Referenzschaltungen. Der Build inventarisiert Kategorien, Aliase, Format, Datensatztypen, Dateigröße und SHA-256, vergleicht jede Datei mit dem Upstream und integriert den Katalog in den Offline-Cache und die APK. Separater CI-Job prüft jede Datei auf Import und erneuten Export; dies ersetzt keine vollständige elektrische Validierung oder interaktive Tests. VoltSim-Funktionsanalogien sind eigenständige GPL-Schaltungen aus CircuitJS1, nicht die proprietären Originaldateien. Siehe docs/voltsim-examples.md.
 
 Offline-Galerie: Karten mit lokal erzeugten vereinfachten Layoutvorschauen, Suche, Kategorie-/Herkunftsfilter, Favoriten im lokalen Speicher und direkter Schaltungsimport. 376 gebündelte Schaltungen; kein VoltSim-Serverzugriff. Listenansicht bleibt verfügbar. Favoriten sind nicht Teil des bisherigen Projektbackups.
+
+Galerievorschau mit vereinfachten Standardsymbolen für R/C/L/D/Spannungsquelle/Masse und originalen XML-Leitungsverläufen; komplexe Bauteile weiterhin generisch. Keine exakte Netzlistenvisualisierung.

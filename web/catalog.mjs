@@ -48,7 +48,7 @@ export function setupCatalog({getSim,replaceCircuit,report}){
      const card=document.createElement('article');card.className='gallery-card';card.dataset.id=x.id;
      const title=document.createElement('strong');title.textContent=x.voltSimAnalogues[0]||x.title;
      const sub=document.createElement('small');sub.textContent=x.category.join(' / ')+' · '+x.source;
-     const note=document.createElement('small');note.textContent=x.voltSimAnalogues.length?'VoltSim-Funktionsanalogie':(x.preview?.truncated?'Vereinfachte, gekürzte Layoutvorschau':'Vereinfachte Layoutvorschau');
+     const note=document.createElement('small');note.textContent=x.voltSimAnalogues.length?'VoltSim-Funktionsanalogie':(x.preview?.truncated?'Gekürzte Schaltungsvorschau':'Schaltungsvorschau (vereinfacht)');
      const bar=document.createElement('div');bar.className='toolrow';
      const open=document.createElement('button');open.className='gallery-open';open.textContent='Öffnen';open.disabled=loading||!getSim();open.onclick=()=>load(x);
      const fav=document.createElement('button');fav.className='gallery-fav';fav.textContent=favorites.has(x.id)?'★':'☆';fav.setAttribute('aria-label','Favorit: '+title.textContent);fav.setAttribute('aria-pressed',String(favorites.has(x.id)));

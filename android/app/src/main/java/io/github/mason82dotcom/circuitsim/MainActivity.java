@@ -211,7 +211,8 @@ public final class MainActivity extends ComponentActivity {
                         }
                     }
                 } catch(Exception e) {
-                    status="error";message=e instanceof IllegalArgumentException?e.getMessage():"Datei konnte nicht "+(request==IMPORT?"gelesen":"gespeichert")+" werden";
+                    android.util.Log.w("CircuitSimDocument","Document "+(request==IMPORT?"read":"write")+" failed: "+e.getClass().getSimpleName());
+                    status="error";message=e instanceof IllegalArgumentException?e.getMessage():"Datei konnte nicht "+(request==IMPORT?"gelesen":"gespeichert")+" werden ("+e.getClass().getSimpleName()+")";
                 }
                 final String s=status,m=message,t=text;
                 runOnUiThread(()->finishDocument(s,m,t));

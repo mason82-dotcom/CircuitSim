@@ -103,8 +103,14 @@ public class EngineSmokeTest {
         ContentValues meta=new ContentValues();
         meta.put(MediaStore.Downloads.DISPLAY_NAME,"circuitsim-test-"+System.nanoTime()+".txt");
         meta.put(MediaStore.Downloads.MIME_TYPE,"text/plain");
+        // Keep the test-owned file pending so the background media scanner cannot claim it.
+        meta.put(MediaStore.Downloads.IS_PENDING,1);
         Uri uri=resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,meta);
         assertNotNull(uri);
+        // Confirm this provider URI is writable before attributing a failure to the app.
+        try(OutputStream preflight=resolver.openOutputStream(uri,"wt")){
+            assertNotNull("MediaStore fixture is writable",preflight);preflight.write(new byte[]{65});
+        }
         MainActivity a=null;
         Intents.init();
         try {
@@ -117,7 +123,8 @@ public class EngineSmokeTest {
             waitTrue(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===2");
             waitTrue(screen,"!document.querySelector('#save').disabled && typeof window.CircuitSimNative?.postMessage==='function'");
             evaluate(screen,"document.querySelector('#save').click();true");
-            waitTrue(screen,"document.querySelector('#native-file-status').textContent==='Datei gespeichert'");
+            waitTrue(screen,"['Datei gespeichert','Dateivorgang fehlgeschlagen'].includes(document.querySelector('#native-file-status').textContent)");
+            assertEquals("Native export: "+evaluate(screen,"document.querySelector('#error').textContent"),"\"Datei gespeichert\"",evaluate(screen,"document.querySelector('#native-file-status').textContent"));
             intended(hasAction(Intent.ACTION_CREATE_DOCUMENT));
             String exported;
             try(InputStream in=resolver.openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){

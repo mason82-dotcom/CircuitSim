@@ -58,50 +58,93 @@ def inspect(raw):
 
 
 def preview_geometry(raw):
-    """Simplified top-level geometry, not an electrical schematic renderer."""
+    """Bounded top-level layout preview; common symbols and true XML wire routes."""
+    import math
     text = raw.decode("utf-8-sig").strip()
     rows = []
     if text.startswith("<"):
         root = ET.fromstring(text)
-        rows = [(e.tag, (e.get("x") or "").split()) for e in root]
+        for e in root:
+            if e.tag in {"x", "o", "h", "ccm"}:
+                continue
+            rows.append((e.tag, (e.get("x") or "").split(), e.text if e.tag == "rw" else None))
     else:
         for line in text.splitlines():
             p = line.split()
-            # Header, scope, model and hint records do not describe geometry.
             if len(p) >= 6 and p[0] not in {"$", "o", "h", "%", "?", "!", "#", "&", "B", "x"}:
-                rows.append((p[0], p[1:5]))
+                rows.append((p[0], p[1:5], None))
     segments = []
-    for kind, coords in rows:
+    for kind, coords, route in rows:
         if len(coords) != 4:
             continue
         try:
             a,b,c,d = map(int, coords)
         except ValueError:
             continue
-        if max(map(abs, (a,b,c,d))) > 1000000:
+        points = [(a,b),(c,d)]
+        if route:
+            try:
+                routed = [tuple(map(int, x.split(","))) for x in route.strip().split(";")]
+                if 2 <= len(routed) <= 128 and all(len(p)==2 for p in routed):
+                    points = routed
+            except ValueError:
+                pass
+        if any(abs(v)>1000000 for p in points for v in p):
             continue
-        segments.append((kind,a,b,c,d))
+        segments.append((kind,points))
     if not segments:
-        return {"wires":"","parts":"","count":0,"truncated":False}
-    xs = [v for _,a,b,c,d in segments for v in (a,c)]
-    ys = [v for _,a,b,c,d in segments for v in (b,d)]
+        return {"wires":"","parts":"","count":0,"truncated":False,"symbols":0}
+    xs = [x for _,points in segments for x,y in points]
+    ys = [y for _,points in segments for x,y in points]
     xmin,xmax,ymin,ymax = min(xs),max(xs),min(ys),max(ys)
-    scale = min(224/max(xmax-xmin,1),104/max(ymax-ymin,1),1)
+    scale = min(216/max(xmax-xmin,1),96/max(ymax-ymin,1),1)
     ox = (240-(xmax-xmin)*scale)/2
     oy = (120-(ymax-ymin)*scale)/2
-    def point(x,y):
-        return f"{(x-xmin)*scale+ox:.1f} {(y-ymin)*scale+oy:.1f}"
+    def transform(p):
+        return ((p[0]-xmin)*scale+ox,(p[1]-ymin)*scale+oy)
+    def path(points, close=False):
+        return "".join(("M" if i==0 else "L")+f"{x:.2f} {y:.2f}" for i,(x,y) in enumerate(points))+("z" if close else "")
     wire, part = [], []
-    for k,a,b,c,d in segments[:400]:
-        if k in {"w","WireElm"}:
-            wire.append(f"M{point(a,b)}L{point(c,d)}")
+    symbols = 0
+    for kind,points in segments[:400]:
+        pts = list(map(transform,points))
+        if kind in {"w","rw","WireElm"}:
+            wire.append(path(pts))
+            continue
+        (a,b),(c,d) = pts[0],pts[-1]
+        length = math.hypot(c-a,d-b)
+        if length < 8:
+            part.append(path(pts))
+            continue
+        ux,uy=(c-a)/length,(d-b)/length
+        half=min(9,length*.32)
+        height=min(3.5,half*.48)
+        mx,my=(a+c)/2,(b+d)/2
+        def at(x,y=0):
+            return (mx+x*ux-y*uy,my+x*uy+y*ux)
+        def local(points,close=False):
+            return path([at(x,y) for x,y in points],close)
+        if kind=="r":
+            part.extend([path([(a,b),at(-half)]),local([(-half,-height),(half,-height),(half,height),(-half,height)],True),path([at(half),(c,d)])])
+        elif kind=="c":
+            gap=min(2,half*.35)
+            part.extend([path([(a,b),at(-gap)]),local([(-gap,-height*1.5),(-gap,height*1.5)]),local([(gap,-height*1.5),(gap,height*1.5)]),path([at(gap),(c,d)])])
+        elif kind=="l":
+            coil=[(-half+2*half*i/32,-height*abs(math.sin(4*math.pi*i/32))) for i in range(33)]
+            part.extend([path([(a,b),at(-half)]),local(coil),path([at(half),(c,d)])])
+        elif kind=="d":
+            part.extend([path([(a,b),at(-half)]),local([(-half,-height),(half,0),(-half,height)],True),local([(half,-height),(half,height)]),path([at(half),(c,d)])])
+        elif kind=="v":
+            ring=[(half*math.cos(2*math.pi*i/24),half*math.sin(2*math.pi*i/24)) for i in range(24)]
+            part.extend([path([(a,b),at(-half)]),local(ring,True),path([at(half),(c,d)])])
+        elif kind=="g":
+            part.extend([path([(a,b),(c,d)]),path([(c-height*uy,d+height*ux),(c+height*uy,d-height*ux)])])
         else:
-            # Generic element marker: separate from wires; no implied symbol.
-            part.append(f"M{point(a,b)}L{point(c,d)}")
-            mx,my=(a+c)/2,(b+d)/2
-            px,py=(mx-xmin)*scale+ox,(my-ymin)*scale+oy
-            part.append(f"M{px-2:.1f} {py-2:.1f}h4v4h-4z")
-    return {"wires":"".join(wire),"parts":"".join(part),"count":len(segments),"truncated":len(segments)>400}
+            part.append(path(pts))
+            part.append(f"M{mx-2:.2f} {my-2:.2f}h4v4h-4z")
+            continue
+        symbols += 1
+    return {"wires":"".join(wire),"parts":"".join(part),"count":len(segments),"truncated":len(segments)>400,"symbols":symbols}
 
 def generate(src, dist, revision):
     menu = parse_menu((src / "setuplist.txt").read_text(encoding="utf-8-sig"))
