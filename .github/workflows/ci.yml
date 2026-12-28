@@ -37,18 +37,26 @@ jobs:
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           for i in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
-          node tests/native-catalog-browser.mjs
-          node tests/native-preview-browser.mjs
-          node tests/native-construction-browser.mjs
-          node tests/transistor-electrical.mjs
-          node tests/transistor-curves-browser.mjs
-          node tests/transistor-subckt-browser.mjs
-          node tests/transistor-controlled-browser.mjs
-          node tests/transistor-charge-browser.mjs
-          node tests/nonlinear-capacitance-browser.mjs
-          node tests/browser.mjs
-          node tests/offline.mjs
-          node tests/catalog-electrical.mjs
+          FAILED=0
+          for suite in \
+            tests/native-catalog-browser.mjs \
+            tests/native-preview-browser.mjs \
+            tests/native-construction-browser.mjs \
+            tests/native-ccii-electrical.mjs \
+            tests/transistor-electrical.mjs \
+            tests/transistor-curves-browser.mjs \
+            tests/transistor-subckt-browser.mjs \
+            tests/transistor-controlled-browser.mjs \
+            tests/transistor-charge-browser.mjs \
+            tests/nonlinear-capacitance-browser.mjs \
+            tests/browser.mjs \
+            tests/offline.mjs \
+            tests/catalog-electrical.mjs
+          do
+            echo "=== $suite ==="
+            if node "$suite"; then echo "PASS $suite"; else echo "FAIL $suite"; FAILED=1; fi
+          done
+          exit "$FAILED"
       - name: Upstream simulator regression suite
         working-directory: .engine/ts
         run: npm run test:app -- --dist capac.txt lrc.txt fullrect-sc.txt
