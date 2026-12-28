@@ -71,16 +71,19 @@ try{
     Object.assign(checks,{current:a.every(r=>near(r[4],.001,1e-8)&&near(r[5],.001,1e-8)),voltage:a.every(r=>near(r[2],1,.001)),resistance:a.every(r=>near(Math.abs(r[6]/r[5]),1000,.001))});
     evidence={expectedR:1000,actualR:Math.abs(a.at(-1)?.[6]/a.at(-1)?.[5])};
    }else{
-    Object.assign(checks,{branch:a.every(r=>near(r[2],r[1],.001)&&near(r[4],r[2]/1000,1e-8)&&near(r[5],r[4],1e-8))});
+    // The true wattmeter's 100 Mohm potential coil is downstream of its
+    // current coil. Measured total current includes both parallel branches.
+    const conductance=1/1000+(c.mode.startsWith('watt')?1/1e8:0);
+    Object.assign(checks,{branch:a.every(r=>near(r[2],r[1],.001)&&near(r[4],r[2]/1000,1e-8)&&near(r[5],r[2]*conductance,1e-8))});
     if(c.mode==='series')Object.assign(checks,{supply:a.every(r=>near(r[1],5,.001)),burden:a.every(r=>near(r[7]-r[8],0,1e-8)),current:a.every(r=>near(r[5],.005,1e-8))});
     else{
-     checks.instantaneousPower=a.every(r=>near(r[6],r[2],.001)&&near(r[6]*r[5],r[2]**2/1000,1e-7));
+     checks.instantaneousPower=a.every(r=>near(r[6],r[2],.001)&&near(r[6]*r[5],r[2]**2*conductance,1e-7));
      let energy=0;for(let i=1;i<a.length;i++){const p=a[i-1],q=a[i];energy+=(p[6]*p[5]+q[6]*q[5])*(q[0]-p[0])/2;}
-     const mean=energy/(a.at(-1)[0]-a[0][0]),expected=c.mode==='watt-ac'?.0125:.025;
+     const mean=energy/(a.at(-1)[0]-a[0][0]),expected=(c.mode==='watt-ac'?12.5:25)*conductance;
      checks.meanPower=near(mean,expected,.0001);
      if(c.mode==='watt-ac')checks.excitation=Math.max(...a.map(r=>r[1]))>4.99&&Math.min(...a.map(r=>r[1]))< -4.99;
      else checks.supply=a.every(r=>near(r[1],5,.001));
-     evidence={meanPowerW:mean,expectedPowerW:expected};
+     evidence={meanPowerW:mean,expectedPowerW:expected,potentialCoilOhm:1e8,maxCurrentResidualA:Math.max(...a.map(r=>Math.abs(r[5]-r[2]*conductance))),maxPowerResidualW:Math.max(...a.map(r=>Math.abs(r[6]*r[5]-r[2]**2*conductance)))};
     }
    }
    rows.push({...c,checks,evidence,samples:a.length,pass:Object.values(checks).every(Boolean)});

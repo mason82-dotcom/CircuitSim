@@ -7,7 +7,7 @@ test('NTC reference reproduces calibration points and decreases with temperature
  assert.throws(()=>ntcResistance(-274));assert.throws(()=>ntcResistance(25,1,2));
 });
 test('native LDR is linear in slider illumination, not a physical power law',()=>{
- assert.deepEqual(ldrResistance(.5),{lux:5000.1,resistance:50009});
- assert.equal(ldrResistance(0).resistance,100009);assert.equal(ldrResistance(1).resistance,9);
+ assert.ok(Math.abs(ldrResistance(.5).lux-4951.1)<1e-8);assert.equal(ldrResistance(.5).resistance,50499);
+ assert.equal(ldrResistance(0).resistance,99999);assert.equal(ldrResistance(1).resistance,999);assert.equal(ldrResistance(.1).resistance,90099);assert.equal(ldrResistance(.9).resistance,10899);assert.deepEqual(ldrResistance(.109),ldrResistance(.1));
  assert.throws(()=>ldrResistance(1.01));
 });
