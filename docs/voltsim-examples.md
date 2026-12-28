@@ -73,3 +73,7 @@ Dispatch by topology markers, strict adapter rejection without fallback, common 
 ## Grounded passive network adapter (0.2.19-dev)
 
 Generalizes the limited series-loop case to grounded orthogonal networks with R/L/C, one ideal DC/sine source (or DC rail), explicit wire vertices and branches. Separate dispatch by ground/DC/rail markers, no fallback after rejection. Unions explicit wire endpoints and global ground, rejects ambiguous interiors/crossings/overlap, shorts, open branches and isolated groups. Rebuilds the target as labeled nets; report preserves source vertices and component port associations. No general semiconductor, multiple-source or multi-pin support. Scope enum semantics remain unresolved. Independent synthetic branched 12 V / 1k / 2k || 2k fixture checks 6 V across each resistor, 6 mA / 3 mA / 3 mA and Kirchhoff current balance in real engine. Synthetic only, no original data or key committed.
+
+## Scope serialization ID evidence
+
+Read-only DEX inspection of the supplied VoltSim 0.3.20.2 XAPK established explicit ID 0 = voltage (V) and ID 3 = current (A), not enum ordinals. All six assignments in the three supplied exports use these IDs. Report now identifies the quantity and unit; other IDs remain unverified, target polarity and actual channel acquisition are not proven. See docs/vsp-scope-evidence.md.

@@ -47,7 +47,7 @@ export function setupOriginals({nativeHost,nativeRequest,report,download,replace
         const direct=document.createElement('button');direct.className='original-direct';direct.textContent='Konvertieren und im Editor öffnen (experimentell)';
         direct.onclick=async()=>{direct.disabled=true;try{
           const c=convertProject(x.data);
-          output.textContent='Adapter: '+c.adapter+'\nScope-Zuordnungen: '+c.scope.filter(s=>s.status==='target-identified').length+' von '+c.scope.length+' Zielreferenzen erkannt\n'+c.warnings.join('\n');
+          output.textContent='Adapter: '+c.adapter+'\nScope-Zuordnungen: '+c.scope.filter(s=>s.status==='target-identified').length+' von '+c.scope.length+' Zielreferenzen erkannt\n'+c.scope.map(s=>'CH '+String(s.channelId)+' · '+(s.sourceLabel||s.sourceType||'unbekannt')+' · '+(s.quantity==='voltage'?'Spannung [V]':s.quantity==='current'?'Strom [A]':'Code '+String(s.property)+' unbekannt')+' · '+s.status).join('\n')+'\n'+c.warnings.join('\n');
           if(!confirm('Experimentelle Konvertierung mit Modellannahmen. Aktuelle Schaltung ersetzen?'))return;
           await replaceCircuit(c.circuit);status('VSP-Prüfkandidat geladen');
         }catch(e){status('VSP-Konvertierung abgelehnt');report(e);}finally{direct.disabled=false;}};

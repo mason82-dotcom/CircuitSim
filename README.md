@@ -78,3 +78,5 @@ Experimenteller VSP-PWM-Adapter für eine explizite 11-Knoten-Topologie mit NE55
 Einheitlicher experimenteller VSP-Import mit Topologieerkennung, direktem Öffnen im pausierten Editor und Konvertierungsbericht (SHA-256, UUID-Ziele, ursprüngliche Scope-Codes). Keine automatische Messgrößenzuordnung oder allgemeine VSP-Kompatibilität.
 
 Experimenteller Passivnetz-Adapter für explizit geerdete R/L/C-Netze mit einer idealen DC-/Sinusquelle und Verzweigungen. Geroutete Leitungen, Knotengruppen und Portzuordnungen im Bericht; mehrdeutige Kreuzungen und offene/getrennte Zweige werden abgelehnt. Keine universelle VSP-Kompatibilität.
+
+Scope-Eigenschaftscodes 0 = Spannung (V), 3 = Strom (A) anhand der bereitgestellten VoltSim-APK 0.3.20.2 nachgewiesen. Konvertierungsbericht zeigt Messgrößen und Einheiten; automatische Aufnahme noch nicht konfiguriert.

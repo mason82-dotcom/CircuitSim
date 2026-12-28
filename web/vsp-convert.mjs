@@ -3,6 +3,7 @@ import {parseDecoded,convertDecoded} from './vsp.mjs';
 import {convertRegulator} from './vsp-regulator.mjs';
 import {convertPWM} from './vsp-pwm.mjs';
 import {convertPassive} from './vsp-passive.mjs';
+import {scopeProperty} from './vsp-scope-property.mjs';
 
 export function convertProject(input){
  const {root,content}=parseDecoded(input);
@@ -25,16 +26,16 @@ export function convertProject(input){
   const e=byId.get(s?.elementId);
   const targets=e?result.mapping.filter(m=>m.uid===e.uid):[];
   // A probe in the specifically validated PWM topology is on the output node.
-  // Property enum codes are intentionally not interpreted without evidence.
+  // Only measured serialization IDs documented in the supplied APK are interpreted.
   const node=adapter==='pwm-motor'&&e?.name==='Probe'?'PWM_OUT':null;
   return {channelId:s?.channelId??null,elementId:s?.elementId??null,property:s?.property??null,
    sourceType:e?.name??null,sourceLabel:e?.label??null,
    targets:targets.map(m=>({index:m.index??null,code:m.code??m.kind??null})),
    node,status:node||targets.length===1?'target-identified':'unresolved',
-   measurementStatus:'unverified-property-code'};
+   ...scopeProperty(s?.property),acquisitionStatus:'not-configured'};
  });
  return {...result,adapter,name:root.name,experimental:true,scope,
-  warnings:[...result.warnings,'Scope-Eigenschaftscodes unverändert dokumentiert; keine automatische Messgrößen- oder Kanalkonfiguration.']};
+  warnings:[...result.warnings,'Scope-Codes 0 (Spannung) und 3 (Strom) gemäß untersuchter VoltSim-APK zugeordnet; andere Codes bleiben offen. Keine automatische Kanalkonfiguration.']};
 }
 export function conversionReport(result,sourceHash){
  return {format:'circuitsim-vsp-conversion',version:1,sourceHash,adapter:result.adapter,
