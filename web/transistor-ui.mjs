@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {families,modelSchema,makeTransistorBench} from './transistor-models.mjs';
+import {parseSpiceModel,readLibrary,saveLibraryEntry,deleteLibraryEntry} from './transistor-library.mjs';
 export function setupTransistors({replaceCircuit,report}){
  const $=id=>document.getElementById(id),select=$('transistor-family'),fields=$('transistor-parameters'),body=$('transistor-body'),terminal=$('transistor-terminal'),status=$('transistor-status');
  for(const f of families){const o=document.createElement('option');o.value=f.id;o.textContent=f.label;select.append(o);}
@@ -11,16 +12,26 @@ export function setupTransistors({replaceCircuit,report}){
   }
   body.disabled=f.kind!=='mos';body.checked=f.kind==='mos';terminal.checked=false;terminal.disabled=!body.checked;status.textContent='Generisches Modell · keine Herstellerfreigabe';
  };
- select.onchange=refresh;body.onchange=()=>{terminal.disabled=!body.checked;if(!body.checked)terminal.checked=false;};
- $('transistor-reset').onclick=refresh;
+ const library=$('transistor-library'),name=$('transistor-name');
+ let notes=[];
+ const values=()=>{const p={};for(const input of fields.querySelectorAll('input')){if(!input.value.trim())throw Error('Leerer Parameter '+input.dataset.parameter);p[input.dataset.parameter]=Number(input.value);}return p;};
+ const refreshLibrary=()=>{library.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Gespeicherte Modelle …';library.append(blank);for(const m of readLibrary(localStorage)){const o=document.createElement('option');o.value=m.name;o.textContent=m.name+' · '+m.id;library.append(o);}};
+ const showModel=m=>{select.value=m.id;refresh();name.value=m.name;notes=m.notes??[];for(const i of fields.querySelectorAll('input'))i.value=m.parameters[i.dataset.parameter];body.checked=m.options.bodyDiode;terminal.disabled=!body.checked;terminal.checked=m.options.bodyTerminal;status.textContent=notes.join(' ')||'Lokales Modell geladen';};
+ const guarded=fn=>()=>{try{fn();}catch(e){status.textContent=String(e.message??e);report(e);}};
+ $('transistor-spice-import').onclick=guarded(()=>showModel(parseSpiceModel($('transistor-spice').value,{aspectRatio:Number($('transistor-aspect').value)})));
+ $('transistor-library-save').onclick=guarded(()=>{const entry={name:name.value,id:select.value,parameters:values(),options:{bodyDiode:body.checked,bodyTerminal:terminal.checked},notes};const exists=readLibrary(localStorage).some(m=>m.name.toLowerCase()===entry.name.toLowerCase());if(exists&&!confirm('Gespeichertes Modell überschreiben?'))return;saveLibraryEntry(localStorage,entry,{overwrite:exists});refreshLibrary();library.value=entry.name;status.textContent='Modell lokal gespeichert';});
+ library.onchange=guarded(()=>{const m=readLibrary(localStorage).find(x=>x.name===library.value);if(m)showModel(m);});
+ $('transistor-library-delete').onclick=guarded(()=>{if(!library.value||!confirm('Gespeichertes Modell löschen?'))return;deleteLibraryEntry(localStorage,library.value);refreshLibrary();status.textContent='Modell gelöscht';});
+ select.onchange=()=>{notes=[];name.value='';refresh();};body.onchange=()=>{terminal.disabled=!body.checked;if(!body.checked)terminal.checked=false;};
+ $('transistor-reset').onclick=()=>{notes=[];name.value='';refresh();};
  $('transistor-load').onclick=async()=>{
   const button=$('transistor-load');button.disabled=true;
   try{
-   const p={};for(const input of fields.querySelectorAll('input')){if(!input.value.trim())throw Error('Leerer Parameter '+input.dataset.parameter);p[input.dataset.parameter]=Number(input.value);}
+   const p=values();
    const bench=makeTransistorBench(select.value,p,{bodyDiode:body.checked,bodyTerminal:terminal.checked},$('transistor-state').value);
    if(!confirm('Aktuelle Schaltung durch Transistor-Prüfschaltung ersetzen?'))return;
    await replaceCircuit(bench.circuit);status.textContent='Prüfschaltung geladen. Start drücken; Modell im Editor editierbar.';
   }catch(e){status.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}
  };
- refresh();
+ refresh();guarded(refreshLibrary)();
 }
