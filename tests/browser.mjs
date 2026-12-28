@@ -292,9 +292,9 @@ try {
   await page.locator('#scope-ms').fill('10');await page.locator('#scope-start').click();
   await page.waitForFunction(()=>document.querySelector('#scope-status').textContent==='Oszilloskopaufnahme abgeschlossen',null,{timeout:65000});
   const [mix]=await Promise.all([page.waitForEvent('download'),page.locator('#scope-csv').click()]);
-  const rows=(await readFile(await mix.path(),'utf8')).trim().split(/\r?\n/);
-  assert.equal(rows[0],'time_s,CH1_V,CH2_A');
-  assert.ok(rows.slice(1).every(row=>{const [t,v,i]=row.split(',').map(Number);return Number.isFinite(t)&&Math.abs(Math.abs(v)-6)<.005&&Math.abs(Math.abs(i)-.003)<1e-6;}));
+  const mixedRows=(await readFile(await mix.path(),'utf8')).trim().split(/\r?\n/);
+  assert.equal(mixedRows[0],'time_s,CH1_V,CH2_A');
+  assert.ok(mixedRows.slice(1).every(row=>{const [t,v,i]=row.split(',').map(Number);return Number.isFinite(t)&&Math.abs(Math.abs(v)-6)<.005&&Math.abs(Math.abs(i)-.003)<1e-6;}));
   report('VSP automatic mixed voltage/current scope capture',true,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
