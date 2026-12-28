@@ -296,6 +296,26 @@ try {
   assert.equal(mixedRows[0],'time_s,CH1_V,CH2_A');
   assert.ok(mixedRows.slice(1).every(row=>{const [t,v,i]=row.split(',').map(Number);return Number.isFinite(t)&&Math.abs(Math.abs(v)-6)<.005&&Math.abs(Math.abs(i)-.003)<1e-6;}));
   report('VSP automatic mixed voltage/current scope capture',true,true,0);
+  const dcPower=page.locator('.scope-ac-result');
+  assert.ok(Math.abs(Number(await dcPower.getAttribute('data-power'))-.018)<1e-5);
+  assert.equal(await dcPower.getAttribute('data-phase'),null);
+  // Load a real AC reference circuit, then measure U and I on the same resistor.
+  await page.locator('#scope-section').evaluate(el=>el.open=true);
+  const acData=await readFile('dist/examples/ac-rms.txt','utf8');
+  await child().evaluate(async text=>{const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);s.setSimRunning(false);},acData);
+  await page.waitForFunction(()=>[...document.querySelector('#scope-ch1').options].filter(o=>o.textContent.includes('ResistorElm')).length===1);
+  const acOption=await page.locator('#scope-ch1 option').filter({hasText:'ResistorElm'}).first().getAttribute('value');
+  await page.locator('#scope-ch1').selectOption(acOption);await page.locator('#scope-q1').selectOption('voltage');
+  await page.locator('#scope-ch2').selectOption(acOption);await page.locator('#scope-q2').selectOption('current');
+  await page.locator('#scope-ch3').selectOption('');await page.locator('#scope-ch4').selectOption('');
+  await page.locator('#scope-ms').fill('100');await page.locator('#scope-mode').selectOption('immediate');
+  await page.locator('#scope-start').click();
+  await page.waitForFunction(()=>document.querySelector('#scope-status').textContent==='Oszilloskopaufnahme abgeschlossen',null,{timeout:65000});
+  const acResult=page.locator('.scope-ac-result');
+  const z=Number(await acResult.getAttribute('data-impedance')),phi=Number(await acResult.getAttribute('data-phase')),power=Number(await acResult.getAttribute('data-power'));
+  assert.ok(await acResult.getAttribute('data-frequency'),'AC fit did not produce a frequency');
+  assert.ok(Math.abs(z-1000)<2&&Math.abs(phi)<.3&&Math.abs(power-.05)<.0005,'AC reference: '+JSON.stringify({z,phi,power}));
+  report('Synchronized AC impedance and power in real engine',{z,phi,power},true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

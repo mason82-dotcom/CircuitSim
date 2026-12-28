@@ -82,3 +82,5 @@ Experimenteller Passivnetz-Adapter für explizit geerdete R/L/C-Netze mit einer 
 Scope-Eigenschaftscodes 0 = Spannung (V), 3 = Strom (A) anhand der bereitgestellten VoltSim-APK 0.3.20.2 nachgewiesen. Konvertierungsbericht zeigt Messgrößen und Einheiten; automatische Aufnahme noch nicht konfiguriert.
 
 Vierkanal-Scope: U/I-Auswahl, getrennte V-/A-Skalen, CSV mit Einheiten, automatische VSP-Kanalzuordnung nach Prüfung der geladenen Engine-Datensätze. Aufnahme wird nicht automatisch gestartet. Unbekannte Zuordnungen bleiben offen.
+
+Synchrone AC-Auswertung am selben Zweipol: P/S/PF im Messfenster, Grundschwingung f, φ, |Z|, R/X, P₁/Q₁/S₁ aus zeitgewichteter Sinusanpassung. Qualitätsgrenzen für Frequenz, Abtastung und Residuum; keine Blindleistungsbehauptung bei nichtstationären/verzerrten Signalen.

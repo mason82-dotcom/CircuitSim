@@ -2,6 +2,7 @@
 import {ScopeCapture,scopeCSV} from './scope.mjs';
 import {summarize} from './instruments.mjs';
 import {scopePlan} from './vsp-scope-plan.mjs';
+import {analyzeAC} from './ac-analysis.mjs';
 const colors=['#4ce0c4','#f3be58','#83acff','#ec8abd'];
 export function setupScope({getSim,canStart,report,download}){
  const $=id=>document.getElementById(id);
@@ -15,11 +16,11 @@ export function setupScope({getSim,canStart,report,download}){
    if(c.sim.ontimestep===c.step)c.sim.ontimestep=c.oldStep;
    if(c.sim.onanalyze===c.analyze)c.sim.onanalyze=c.oldAnalyze;
    $('scope-status').textContent=reason;
-   if(keep&&c.capture.complete){last={samples:c.capture.samples,labels:c.labels,units:c.units};render();}
+   if(keep&&c.capture.complete){last={samples:c.capture.samples,labels:c.labels,units:c.units,indices:c.indices};render();}
    refresh();
  }
  function render(){
-   const {samples,labels,units}=last,canvas=$('scope-plot'),ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+   const {samples,labels,units,indices}=last,canvas=$('scope-plot'),ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
    ctx.clearRect(0,0,w,h);
    const groups=[...new Set(units)],duration=samples.at(-1).t-samples[0].t,ranges=[];
    for(let g=0;g<groups.length;g++){
@@ -46,6 +47,18 @@ export function setupScope({getSim,canStart,report,download}){
      const p=document.createElement('p'),s=summarize(samples.map(x=>({t:x.t,v:x.v[i],i:0})));
      p.style.color=colors[i];p.textContent='CH'+(i+1)+' · '+label+' · RMS '+fmt(s.rmsV)+' '+units[i]+' · Spitze-Spitze '+fmt(s.ppV)+' '+units[i];return p;
    }));
+   const pairs=[];
+   for(let v=0;v<units.length;v++)for(let i=0;i<units.length;i++)
+     if(units[v]==='V'&&units[i]==='A'&&indices[v]===indices[i])pairs.push({v,i});
+   $('scope-ac').replaceChildren(...pairs.map(({v,i})=>{
+     const x=analyzeAC(samples,v,i),a=x.total,f=x.fundamental,p=document.createElement('p');
+     p.className='scope-ac-result';
+     p.textContent='CH'+(v+1)+' / CH'+(i+1)+' · P '+fmt(a.activePower)+' W · S '+fmt(a.apparentPower)+' VA · PF '+fmt(a.powerFactor)
+       +(f?' · f '+fmt(f.hz)+' Hz · φ '+fmt(f.phaseDeg)+'° · |Z| '+fmt(f.impedance)+' Ω · R '+fmt(f.resistance)+' Ω · X '+fmt(f.reactance)+' Ω · P₁ '+fmt(f.activePower)+' W · Q₁ '+fmt(f.reactivePower)+' var · S₁ '+fmt(f.apparentPower)+' VA':' · AC-Auswertung: '+x.reason);
+     if(f){p.dataset.phase=String(f.phaseDeg);p.dataset.impedance=String(f.impedance);p.dataset.frequency=String(f.hz);p.dataset.reactive=String(f.reactivePower);}
+     p.dataset.power=String(a.activePower);p.dataset.apparent=String(a.apparentPower);return p;
+   }));
+   if(!pairs.length)$('scope-ac').textContent='Für Leistungs-/Impedanzmessung U und I am selben Zweipol auswählen.';
    $('scope-csv').disabled=false;
  }
  function refresh(){
@@ -79,12 +92,12 @@ export function setupScope({getSim,canStart,report,download}){
      if(new Set(probes.map(p=>p.i+':'+p.quantity)).size!==probes.length)throw Error('Messstelle und Messgröße doppelt ausgewählt');
      if(probes.some(p=>p.quantity==='current'&&p.e.getPostCount()!==2))throw Error('Strommessung nur an Zweipolen');
      const capture=new ScopeCapture({channels:probes.length,duration:Number($('scope-ms').value)/1000,mode:$('scope-mode').value,level:Number($('scope-level').value)});
-     const c={sim,capture,labels:probes.map(p=>(p.i+1)+' · '+p.e.getType()+(p.e.getLabelName?' · '+p.e.getLabelName():'')),units:probes.map(p=>p.quantity==='current'?'A':'V'),oldStep:sim.ontimestep,oldAnalyze:sim.onanalyze};
+     const c={sim,capture,labels:probes.map(p=>(p.i+1)+' · '+p.e.getType()+(p.e.getLabelName?' · '+p.e.getLabelName():'')),units:probes.map(p=>p.quantity==='current'?'A':'V'),indices:probes.map(p=>p.i),oldStep:sim.ontimestep,oldAnalyze:sim.onanalyze};
      c.analyze=s=>{if(typeof c.oldAnalyze==='function')c.oldAnalyze(s);if(capture.previous||probes.some(p=>sim.getElements()[p.i]!==p.e))stop('Schaltung geändert; Messung verworfen');};
      c.step=s=>{if(typeof c.oldStep==='function')c.oldStep(s);if(current!==c)return;
        try{const was=capture.triggered;if(capture.add(sim.getTime(),probes.map(p=>p.quantity==='current'?p.e.getCurrent():p.e.getVoltageDiff())))stop('Oszilloskopaufnahme abgeschlossen',true);else if(!was&&capture.triggered)$('scope-status').textContent='Trigger erkannt · Aufnahme läuft';}catch(e){stop(e.message);}
      };
-     current=c;last=null;$('scope-csv').disabled=true;$('scope-meta').textContent='';$('scope-legend').replaceChildren();$('scope-plot').getContext('2d').clearRect(0,0,$('scope-plot').width,$('scope-plot').height);
+     current=c;last=null;$('scope-csv').disabled=true;$('scope-meta').textContent='';$('scope-legend').replaceChildren();$('scope-ac').replaceChildren();$('scope-plot').getContext('2d').clearRect(0,0,$('scope-plot').width,$('scope-plot').height);
      $('scope-status').textContent=capture.mode==='immediate'?'Aufnahme läuft':'Warte auf Trigger CH1';
      sim.ontimestep=c.step;sim.onanalyze=c.analyze;timer=setTimeout(()=>stop('Zeitlimit erreicht'),60000);refresh();sim.setSimRunning(true);
    }catch(e){stop('Aufnahme fehlgeschlagen');report(e);}
@@ -103,10 +116,11 @@ export function setupScope({getSim,canStart,report,download}){
      if(k<0)continue;
      selects[i].value=String(k);quantities[i].value=c.quantity;
    }
-   last=null;$('scope-csv').disabled=true;$('scope-meta').textContent='';$('scope-legend').replaceChildren();
+   last=null;$('scope-csv').disabled=true;$('scope-meta').textContent='';$('scope-legend').replaceChildren();$('scope-ac').replaceChildren();
    $('scope-plot').getContext('2d').clearRect(0,0,$('scope-plot').width,$('scope-plot').height);
    $('scope-mode').value='immediate';$('scope-level').value='0';
    $('scope-status').textContent='VSP: '+plan.channels.length+' Kanäle zugeordnet · '+plan.skipped.length+' offen · Aufnahme aus';
+   if(plan.channels.length)$('scope-section').open=true;
    refresh();return plan;
  }
  return {configure,isActive:()=>!!current,stop:()=>stop('Schaltung gewechselt; Messung abgebrochen')};
