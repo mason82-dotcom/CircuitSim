@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Geometry-only analysis of decoded VoltSim projects. No inferred multi-pin connections.
+import {fmPreflight} from './vsp-fm-preflight.mjs';
 import {parseDecoded} from './vsp.mjs';
 const types=new Map([
  ['Wire',{engine:'WireElm',code:'w',terminals:2,status:'geometry'}],
@@ -121,6 +122,8 @@ export function analyzeDecoded(input){
  warnings.push('Nur gemeinsame explizite Leitungskoordinaten gruppiert; Modellkandidaten sind keine Konvertierungsfreigabe; keine vollständige elektrische Netzliste, keine automatische Konvertierungsfreigabe.');
  const plotted=Array.isArray(content.plottedValues)?content.plottedValues:[];
  const ids=new Map(records.filter(r=>r.uid).map(r=>[r.uid,r]));
- return {name:root.name,counts,records,wires,segmentCount:segments.length,routedWires:wires.filter(w=>w.vertices.length>2).length,
+ const rf=fmPreflight(content.elements);
+ if(rf)warnings.push(...rf.warnings);
+ return {rf,name:root.name,counts,records,wires,segmentCount:segments.length,routedWires:wires.filter(w=>w.vertices.length>2).length,
   candidateNets:[...nets.values()],namedGroups,invalidNamedNodes,unresolved,ambiguousTouches,geometryScanComplete,scope:plotted.map(p=>({channelId:p?.channelId??null,elementId:p?.elementId??null,property:p?.property??null,matchedRecord:ids.get(p?.elementId)?.index??null})),warnings};
 }

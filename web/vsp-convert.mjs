@@ -11,6 +11,7 @@ import {scopeProperty} from './vsp-scope-property.mjs';
 export function convertProject(input){
  const {root,content}=parseDecoded(input);
  const types=new Set(content.elements.map(e=>e.name));
+ if(types.has('FMSource')||types.has('TrimmerCapacitor'))throw Error('FM-Konvertierung gesperrt: Trimmer-Stellkennlinie/Anschlüsse und HF-Zeitschritt noch nicht validiert. Analysebericht verfügbar.');
  // Dispatch by observed topology markers, not by filename. Never fall back
  // to another adapter when a candidate fails strict model/geometry checks.
  const pwm=['IC555','MosfetN','DCMotor'].some(t=>types.has(t));

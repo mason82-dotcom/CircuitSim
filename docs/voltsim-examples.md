@@ -105,3 +105,7 @@ Strict seven-node JFET/resistor comparison, with explicit gate-source connection
 ## Triode and isolated switch candidates (0.2.25-dev)
 
 Strict seven-node triode and optocoupler topologies, explicit wire geometry, separate output return for optocoupler. Triode export contains no characteristic parameters: target default mu=93/kg1=680 assumed. Pot end positions clamped to 0.005–0.995, explicitly reported. Optocoupler uses upstream default CTR scale/LED/transistor model, lamp nominal power/voltage and thermal times preserved, initial temperature 300 K assumed. Switch position preserved, convention inferred. No common ground wire across the optocoupler; solver may add numerical floating-network reference. No real isolation safety or original electrical-equivalence claim. Independent synthetic topology/rejection tests and engine output swing / off-on test. Original data not committed.
+
+## FM preflight (0.2.26-dev)
+
+Native FMElm 201 accepts carrier, modulation frequency, amplitude and deviation. RF analysis reports peak instantaneous frequency and a provisional maximum timestep of 1/(32*(carrier+deviation)). Trimmer bounds and position are preserved, reversed bounds flagged, no assumed interpolation or third-pin mapping. Explicit conversion rejection until model and numerical convergence validated. Three independent synthetic tests. 0.2.25 CI 52334946380 all five jobs passed.
