@@ -16,7 +16,7 @@ test('BJT model serializes all supported parameters, with inverse Early/rolloff 
 });
 test('MOS body terminal and JFET polarity-normalized threshold are explicit',()=>{
  const d=makeTransistorBench('pmos',{CGD:1e-12},{bodyDiode:true,bodyTerminal:true});
- assert.match(d.definition,/cgd="1e-12"/);assert.match(d.definition,/bt="1"/);
+ assert.match(d.definition,/cgs="1e-12"/);assert.match(d.definition,/bt="1"/);
  assert.equal(makeTransistorBench('pjfet',{}, {},'off').driveV,5);
  assert.equal(defaults('nmosd').VT,-2);
 });
@@ -38,4 +38,12 @@ test('series resistance is explicit topology and zero adds no device',()=>{
  assert.equal(makeTransistorBench('pdarl',{RB:10}).seriesResistorCount,2);
  assert.equal(makeTransistorBench('pmos',{RD:1,RS:2}).seriesResistorCount,2);
  assert.throws(()=>makeTransistorBench('npn',{RB:-1}));
+});
+
+test('physical FET capacitances map to native fixed pin indices for both polarities',()=>{
+ for(const id of ['nmos','pmos','njfet','pjfet']){
+  const b=makeTransistorBench(id,{CGS:1e-9,CGD:2e-9,CDS:3e-9});const p=id.startsWith('p');
+  assert.ok(b.definition.includes('cgs="'+(p?2e-9:1e-9)+'"'));assert.ok(b.definition.includes('cgd="'+(p?1e-9:2e-9)+'"'));
+  assert.match(b.circuit,/<c .* c="3e-9"/);
+ }
 });

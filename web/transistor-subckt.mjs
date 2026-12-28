@@ -153,6 +153,7 @@ export function makeSubcircuitBench(text,{outputPin,controlPin,commonPin,polarit
   const [x,y]=slot(),tag=e.kind==='q'?'t':e.kind==='j'?'j':'f';
   add(tag,[x,y,x+64,y],e.kind==='q'?{pn:s,be:p.BF,mo:m.name}:{f:s<0?1:0,mo:m.name});
   label(x,y,inner[1],-1);label(x+64,y-16*s,inner[0]);label(x+64,y+16*s,inner[2]);
+  if(e.kind!=='q'&&p.CDS>0){const [cx,cy]=slot();add('c',[cx,cy,cx+64,cy],{c:p.CDS,iv:0,vd:0,sr:0});label(cx,cy,inner[0],-1);label(cx+64,cy,inner[2]);}
  }
  lines.push('</cir>');
  return {name:sub.name,pins:sub.pins,elementCount:sub.elements.length,modelCount:sub.models.length,hierarchy:sub.hierarchy,circuit:lines.join('\n')+'\n',experimental:true};

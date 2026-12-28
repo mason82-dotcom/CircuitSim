@@ -12,7 +12,7 @@ const bjt=Object.freeze({
  CJE:range(0,0,1e-3,'F'),VJE:range(.75,.1,10,'V'),MJE:range(.33,0,.99,''),
  CJC:range(0,0,1e-3,'F'),VJC:range(.75,.1,10,'V'),MJC:range(.33,0,.99,''),
  TF:range(0,0,.01,'s'),TR:range(0,0,.01,'s')});
-const fet=(threshold,beta)=>Object.freeze({RD:range(0,0,1e6,'Ω'),RS:range(0,0,1e6,'Ω'),VT:range(threshold,-20,20,'V, polaritätsnormiert'),BETA:range(beta,1e-8,100,'A/V²'),LAMBDA:range(0,0,10,'1/V'),CGS:range(0,0,1e-3,'F'),CGD:range(0,0,1e-3,'F')});
+const fet=(threshold,beta)=>Object.freeze({RD:range(0,0,1e6,'Ω'),RS:range(0,0,1e6,'Ω'),VT:range(threshold,-20,20,'V, polaritätsnormiert'),BETA:range(beta,1e-8,100,'A/V²'),LAMBDA:range(0,0,10,'1/V'),CGS:range(0,0,1e-3,'F'),CGD:range(0,0,1e-3,'F'),CDS:range(0,0,1e-3,'F')});
 export const families=Object.freeze([
  {id:'npn',label:'NPN · BJT',kind:'bjt',polarity:1},
  {id:'pnp',label:'PNP · BJT',kind:'bjt',polarity:-1},
@@ -51,7 +51,7 @@ const inv=v=>v===0?0:1/v;
 export function nativeDefinition(id,parameters={},options={}){
  const m=normalizeModel(id,parameters,options),p=m.parameters,f=m.family;
  const name='cs_'+id;
- const a=f.kind==='bjt'?{nm:name,f:0,is:p.IS,ikf:inv(p.IKF),ise:p.ISE,ne:p.NE,ikr:inv(p.IKR),isc:p.ISC,nc:p.NC,nf:p.NF,nr:p.NR,vaf:inv(p.VAF),var:inv(p.VAR),br:p.BR,cje:p.CJE,vje:p.VJE,mje:p.MJE,cjc:p.CJC,vjc:p.VJC,mjc:p.MJC,tf:p.TF,tr:p.TR}:{nm:name,f:f.kind==='jfet'?1:0,vt:p.VT,be:p.BETA,la:p.LAMBDA,cgs:p.CGS,cgd:p.CGD,sb:m.bodyDiode?1:0,dsy:0,bd:m.bodyDiode?1:0,bt:m.bodyTerminal?1:0,sbd:m.bodyDiode?1:0};
+ const a=f.kind==='bjt'?{nm:name,f:0,is:p.IS,ikf:inv(p.IKF),ise:p.ISE,ne:p.NE,ikr:inv(p.IKR),isc:p.ISC,nc:p.NC,nf:p.NF,nr:p.NR,vaf:inv(p.VAF),var:inv(p.VAR),br:p.BR,cje:p.CJE,vje:p.VJE,mje:p.MJE,cjc:p.CJC,vjc:p.VJC,mjc:p.MJC,tf:p.TF,tr:p.TR}:{nm:name,f:f.kind==='jfet'?1:0,vt:p.VT,be:p.BETA,la:p.LAMBDA,cgs:f.polarity===1?p.CGS:p.CGD,cgd:f.polarity===1?p.CGD:p.CGS,sb:m.bodyDiode?1:0,dsy:0,bd:m.bodyDiode?1:0,bt:m.bodyTerminal?1:0,sbd:m.bodyDiode?1:0};
  return {...m,name,definition:'<'+(f.kind==='bjt'?'tm':'mm')+' '+attrs(a)+'/>'};
 }
 // Separate bench, current-limited by resistors. Signed supply and gate drive;
@@ -89,6 +89,7 @@ export function makeTransistorBench(id,parameters={},options={},state='on',point
   // for both polarities, but electrical source is post 2 for P-channel.
   label(x+64,y-16*s,outputNode);label(x+64,y+16*s,commonNode);
   if(m.bodyTerminal)label(x+64,y,common);
+  if(f.kind!=='bjt'&&p.CDS>0){add('c',[x,720,x+64,720],{c:p.CDS,iv:0,vd:0,sr:0});label(x,720,outputNode,-1);label(x+64,720,commonNode);}
  };
  if(f.pair){transistor(96,272,'CTRL','OUT','MID');transistor(320,272,'MID','OUT','REF');}
  else transistor(96,272,'CTRL','OUT','REF');
