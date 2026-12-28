@@ -35,14 +35,16 @@ DC-Spannungsteiler, RC-Ladevorgang und 50-Hz-Sinus sind im Menü direkt ladbar. 
 
 ## Messgeräte und Projekte
 
-Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Interpolation am Fensterende. Effektivwerte enthalten den Gleichanteil; Leistung folgt den Vorzeichen der Engine. Kein automatischer Frequenz- oder Periodendetektor. Lokale Projekte (maximal 30) liegen im Browserprofil; Speicherquota kann vorher erreicht sein. Exportdateien als unabhängige Backups verwenden. Offline-Cache: nach vollständiger Erstinstallation über HTTPS oder localhost kann der Browser die statische Anwendung und Beispiele ohne Netzwerk erneut öffnen. Die UI zeigt die Cache-Bereitschaft; Browser können Cache und lokale Projekte bei Speicherbereinigung löschen. Android-Wrapper integriert; CI-Build und Geräteabnahme stehen aus. Offline-Kaltstart wird in CI geprüft.
+Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Interpolation am Fensterende. Effektivwerte enthalten den Gleichanteil; Leistung folgt den Vorzeichen der Engine. Kein automatischer Frequenz- oder Periodendetektor. Lokale Projekte (maximal 30) liegen im Browserprofil; Speicherquota kann vorher erreicht sein. Exportdateien als unabhängige Backups verwenden. Offline-Cache: nach vollständiger Erstinstallation über HTTPS oder localhost kann der Browser die statische Anwendung und Beispiele ohne Netzwerk erneut öffnen. Die UI zeigt die Cache-Bereitschaft; Browser können Cache und lokale Projekte bei Speicherbereinigung löschen. Android-Wrapper integriert; erster signierter Debug-Build 0.2.3-dev nachgewiesen; Lint und Emulator-/Geräteabnahme stehen noch aus. Offline-Kaltstart wird in CI geprüft.
 
 ## Android (Entwicklerversion)
 
-Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.3-dev. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
+Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.5-dev. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
 ```sh
 bash scripts/build.sh
 cd android
 gradle :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 APK: `android/app/build/outputs/apk/debug/app-debug.apk`. CI baut und prüft Debug-Signatur; Emulator-Tests auf API 36 und 37, optional API 38 via workflow_dispatch. kein veröffentlichter Release-Key. Dateiimport und Export im Zusatzpanel über Android Storage Access Framework mit asynchronem ContentResolver-Zugriff, 2 MiB Importlimit, striktem UTF-8 und 32 MiB Exportlimit. Instrumentation prüft echte Provider-Dateiinhalte mit simuliertem Picker-Ergebnis; der OEM-Dateidialog bleibt separat zu testen. Upstream-interne Download-/Audio-Funktionen noch nicht auf Android validiert. Der Instrumentationstest wird in CI ausgeführt und kann auf einem angeschlossenen Gerät mit `gradle :app:connectedDebugAndroidTest` ausgeführt.
+
+Lokale Projekte sind nicht für Cloud-Backup oder Geräteübertragung vorgesehen. Bei einem WebView-Renderer-Ausfall wird eine Wiederherstellungsansicht angeboten; nicht gespeicherte Änderungen können verloren gehen. Unabhängige Projektdateien exportieren.

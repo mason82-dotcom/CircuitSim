@@ -53,11 +53,17 @@ public class EngineSmokeTest {
     private void ready(MainActivity a) throws Exception {
         waitTrue(a,"!document.querySelector('#run')?.disabled && !!document.querySelector('#frame')?.contentWindow.CircuitJS1");
     }
+    private void loadExample(MainActivity a,String name,boolean running) throws Exception {
+        assertTrue(name.equals("dc-divider")||name.equals("ac-rms"));
+        evaluate(a,"(()=>{window.__csTestLoad='pending';const s=document.querySelector('#frame').contentWindow.CircuitJS1;s.setSimRunning(false);fetch('./examples/"+name+".txt').then(r=>{if(!r.ok)throw Error('fixture fetch');return r.text()}).then(t=>s.importCircuit(t,false)).then(()=>{s.setSimRunning("+running+");window.__csTestLoad='done';}).catch(e=>{window.__csTestLoad='error:'+String(e)});return true;})()");
+        waitTrue(a,"window.__csTestLoad!=='pending'");
+        assertEquals("Fixture import", "\"done\"",evaluate(a,"window.__csTestLoad"));
+    }
     @Test public void instrumentsAndProjectPersistence() throws Exception {
         MainActivity a=launch();
         try {
             ready(a);
-            evaluate(a,"(()=>{const s=document.querySelector('#frame').contentWindow.CircuitJS1;s.setSimRunning(false);fetch('./examples/ac-rms.txt').then(r=>r.text()).then(t=>s.importCircuit(t,false)).then(()=>s.setSimRunning(false));return true;})()");
+            loadExample(a,"ac-rms",false);
             waitTrue(a,"(()=>{const e=document.querySelector('#probe');return !!e && [...e.options].some(o=>o.textContent.includes('ResistorElm')) && !document.querySelector('#capture-start').disabled})()");
             evaluate(a,"(()=>{const p=document.querySelector('#probe');p.value=[...p.options].find(o=>o.textContent.includes('ResistorElm')).value;document.querySelector('#capture-ms').value='40';document.querySelector('#capture-start').click();return true;})()");
             waitTrue(a,"document.querySelector('#capture-status').textContent==='Messung abgeschlossen'");
@@ -103,7 +109,7 @@ public class EngineSmokeTest {
             Intent result=new Intent().setData(uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(new Instrumentation.ActivityResult(Activity.RESULT_OK,result));
-            evaluate(screen,"(()=>{const s=document.querySelector('#frame').contentWindow.CircuitJS1;fetch('./examples/dc-divider.txt').then(r=>r.text()).then(t=>s.importCircuit(t,false)).then(()=>s.setSimRunning(true));return true;})()");
+            loadExample(screen,"dc-divider",true);
             waitTrue(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===2");
             evaluate(screen,"document.querySelector('#save').click();true");
             waitTrue(screen,"document.querySelector('#native-file-status').textContent==='Datei gespeichert'");
@@ -114,7 +120,7 @@ public class EngineSmokeTest {
                 exported=out.toString("UTF-8");
             }
             assertTrue("nonempty circuit export",exported.length()>30);
-            evaluate(screen,"(()=>{const s=document.querySelector('#frame').contentWindow.CircuitJS1;fetch('./examples/ac-rms.txt').then(r=>r.text()).then(t=>s.importCircuit(t,false));return true;})()");
+            loadExample(screen,"ac-rms",false);
             waitTrue(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===1");
             intending(hasAction(Intent.ACTION_OPEN_DOCUMENT)).respondWith(new Instrumentation.ActivityResult(Activity.RESULT_OK,result));
             evaluate(screen,"document.querySelector('#load').click();true");
@@ -141,7 +147,7 @@ public class EngineSmokeTest {
             String[] permissions=a.getPackageManager().getPackageInfo(a.getPackageName(),PackageManager.GET_PERMISSIONS).requestedPermissions;
             assertFalse("No INTERNET permission",permissions!=null && java.util.Arrays.asList(permissions).contains("android.permission.INTERNET"));
             waitTrue(a,"!document.querySelector('#run')?.disabled && !!document.querySelector('#frame')?.contentWindow.CircuitJS1");
-            evaluate(a,"(()=>{const s=document.querySelector('#frame').contentWindow.CircuitJS1;fetch('./examples/dc-divider.txt').then(r=>r.text()).then(t=>s.importCircuit(t,false)).then(()=>s.setSimRunning(true));return true;})()");
+            loadExample(a,"dc-divider",true);
             waitTrue(a,"(()=>{const s=document.querySelector('#frame').contentWindow.CircuitJS1;const a=s.getElements().filter(e=>e.getType()==='ResistorElm');return a.length===2&&a.every(e=>Math.abs(Math.abs(e.getVoltageDiff())-5)<.005)})()");
             // Exercise actual Android rotation while preserving the existing WebView/circuit.
             UiDevice device=UiDevice.getInstance(instr);

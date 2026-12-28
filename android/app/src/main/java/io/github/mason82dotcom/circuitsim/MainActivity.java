@@ -7,6 +7,10 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Button;
 import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.Toast;
@@ -83,6 +87,13 @@ public final class MainActivity extends ComponentActivity {
                 if (response != null && r.getUrl().getPath().endsWith(".mjs")) response.setMimeType("text/javascript");
                 return response != null ? response : denied();
             }
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail) {
+                // A terminated renderer cannot be reused. Let the user decide when to restart.
+                if(v.getParent() instanceof ViewGroup parent)parent.removeView(v);
+                v.destroy();
+                if(web==v){web=null;chooser=null;pendingReply=null;pendingExport=null;showRendererRecovery(detail.didCrash());}
+                return true;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return !local(r.getUrl());
             }
@@ -141,6 +152,7 @@ public final class MainActivity extends ComponentActivity {
     }
     private void toast(String text) { Toast.makeText(this,text,Toast.LENGTH_SHORT).show(); }
     private void send(JavaScriptReplyProxy reply,String status,String message,String text) {
+        if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))return;
         try {
             JSONObject result=new JSONObject().put("status",status).put("message",message);
             if(text!=null)result.put("text",text);
@@ -197,7 +209,23 @@ public final class MainActivity extends ComponentActivity {
             });
         }
     }
+    private void showRendererRecovery(boolean crashed) {
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        int pad=(int)(24*getResources().getDisplayMetrics().density);
+        panel.setPadding(pad,pad,pad,pad);
+        panel.setGravity(android.view.Gravity.CENTER);
+        TextView text=new TextView(this);
+        text.setText((crashed?"Simulationsansicht abgestürzt.":"Simulationsansicht vom System beendet.")+"\nNicht gespeicherte Änderungen können verloren sein. Gespeicherte Projekte bleiben im lokalen Speicher, sofern dieser intakt ist.");
+        text.setTextSize(16);
+        panel.addView(text);
+        Button restart=new Button(this);restart.setText("CircuitSim neu laden");
+        restart.setOnClickListener(v->recreate());panel.addView(restart);
+        Button exit=new Button(this);exit.setText("Beenden");exit.setOnClickListener(v->finish());panel.addView(exit);
+        setContentView(panel);
+    }
     private void handleBack() {
+        if(web==null){finish();return;}
         if(web.canGoBack())web.goBack();
         else new AlertDialog.Builder(this).setMessage("CircuitSim beenden? Ungespeicherte Schaltung geht verloren.")
             .setNegativeButton("Abbrechen",null).setPositiveButton("Beenden",(d,w)->finish()).show();
