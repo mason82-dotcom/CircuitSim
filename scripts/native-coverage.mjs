@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-switch-source-protection.json',[['Switch2Elm',3,'SPDT two throws and center-off under load'],['CurrentElm',2,'signed ideal DC current source'],['FuseElm',2,'native low-load hold and i2t trip'],['VaractorElm',2,'reverse-biased native trapezoidal companion law']]),
  ...direct('native-opto-electrical.json',[['OptocouplerElm',18,'DC transfer, three CTR settings and two output reference potentials']]),
  ...direct('native-passive-controls-electrical.json',[['ResistorElm',3,'three DC resistances under load'],['PotElm',3,'three native slider positions with loaded wiper'],['SwitchElm',2,'finite contact resistance and open state']]),
  ...direct('native-logic-electrical.json',[
