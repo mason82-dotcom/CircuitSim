@@ -45,6 +45,7 @@ jobs:
             tests/native-ccii-electrical.mjs \
             tests/native-passive-controls-electrical.mjs \
             tests/native-switch-source-protection.mjs \
+            tests/native-switch-voltage-electrical.mjs \
             tests/native-trimmer-electrical.mjs \
             tests/native-logic-electrical.mjs \
             tests/native-sequential-electrical.mjs \
