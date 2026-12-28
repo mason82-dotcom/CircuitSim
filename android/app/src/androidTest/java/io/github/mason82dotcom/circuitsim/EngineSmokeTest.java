@@ -43,8 +43,10 @@ public class EngineSmokeTest {
             if("true".equals(evaluate(a,js)))return;
             Thread.sleep(500);
         }
-        android.util.Log.w("CircuitSimTest","Timeout engine snapshot: "+evaluate(a,"JSON.stringify(document.querySelector(\'#frame\')?.contentWindow.CircuitJS1?.getElements().slice(0,20).map(e=>({type:e.getType(),posts:e.getPostCount(),v:e.getVoltageDiff(),i:e.getCurrent()})))"));
-        fail("Timeout: "+js+"; UI: "+evaluate(a,"JSON.stringify({capture:document.querySelector(\'#capture-status\')?.textContent,file:document.querySelector(\'#native-file-status\')?.textContent,error:document.querySelector(\'#error\')?.textContent,project:document.querySelector(\'#project-status\')?.textContent,engine:document.querySelector(\'#status\')?.textContent,time:document.querySelector(\'#frame\')?.contentWindow.CircuitJS1?.getTime()})"));
+        String snapshot=evaluate(a,"JSON.stringify(document.querySelector('#frame')?.contentWindow.CircuitJS1?.getElements().slice(0,20).map(e=>({type:e.getType(),posts:e.getPostCount(),v:e.getVoltageDiff(),i:e.getCurrent()})))");
+        String circuit=evaluate(a,"document.querySelector('#frame')?.contentWindow.CircuitJS1?.exportCircuit().slice(0,4096)");
+        android.util.Log.w("CircuitSimTest","Timeout engine snapshot: "+snapshot);
+        fail("Timeout: "+js+"; UI: "+evaluate(a,"JSON.stringify({capture:document.querySelector('#capture-status')?.textContent,file:document.querySelector('#native-file-status')?.textContent,error:document.querySelector('#error')?.textContent,project:document.querySelector('#project-status')?.textContent,engine:document.querySelector('#status')?.textContent,time:document.querySelector('#frame')?.contentWindow.CircuitJS1?.getTime()})")+"; elements: "+snapshot+"; circuit: "+circuit);
     }
     private MainActivity launch() {
         var instr=InstrumentationRegistry.getInstrumentation();
