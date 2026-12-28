@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-special-electrical.json',[['NDarlingtonElm',3,'original NPN composite cutoff/on/cutoff and KCL'],['PDarlingtonElm',3,'original PNP composite cutoff/on/cutoff and KCL'],['TunnelDiodeElm',6,'static load line including negative differential region'],['AMElm',2,'native amplitude modulation at two timesteps'],['FMElm',2,'native frequency modulation at two timesteps']]),
  ...direct('native-switch-voltage-electrical.json',[['DPDTSwitchElm',2,'two linked poles with distinct supplies'],['MBBSwitchElm',4,'all four static make-before-break positions'],['CrossSwitchElm',2,'straight and crossed contact paths'],...['DCVoltageElm','ACVoltageElm','RailElm','ACRailElm','SquareRailElm','ClockElm'].map(id=>[id,1,'original waveform placement with finite source resistance and loaded mean/RMS'])]),
  ...direct('native-switch-source-protection.json',[['Switch2Elm',3,'SPDT two throws and center-off under load'],['CurrentElm',2,'signed ideal DC current source'],['FuseElm',2,'native low-load hold and i2t trip'],['VaractorElm',2,'reverse-biased native trapezoidal companion law']]),
  ...direct('native-opto-electrical.json',[['OptocouplerElm',18,'DC transfer, three CTR settings and two output reference potentials']]),
