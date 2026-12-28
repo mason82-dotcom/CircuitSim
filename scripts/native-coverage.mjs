@@ -21,6 +21,7 @@ const cases=[
   ['MultiplexerElm',64,'four-to-one binary selection'],['DeMultiplexerElm',8,'one-to-four binary selection']
  ]),
  ...direct('native-opamp-electrical.json', [['OpAmpElm',6,'DC feedback, finite gain'],['ComparatorElm',2,'open-collector DC states']]),
+ ...direct('native-diode-electrical.json',[['DiodeElm',11,'five original built-in static diode cards'],['ZenerElm',3,'default Zener reverse and forward DC load lines'],['LEDElm',3,'default LED static load lines; no optical calibration']]),
  ...direct('native-power-electrical.json', [['SCRElm',6,'DC trigger, hold and commutation'],['TriacElm',12,'same-sign gate quadrants'],['DiacElm',10,'both breakover polarities']]),
  ...direct('native-electromechanical-electrical.json',[['RelayElm',4,'default SPDT pickup/dropout hysteresis'],['DCMotorElm',2,'stationary terminal behavior; no mechanical speed measurement']]),
  ...direct('native-magnetic-electrical.json',[['TransformerElm',2,'linear loaded phasors'],['TappedTransformerElm',1,'symmetric center-tap phasors'],['InductorElm',2,'linear/saturated BE steps']]),
