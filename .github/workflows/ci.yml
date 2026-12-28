@@ -62,6 +62,7 @@ jobs:
             tests/native-special-electrical.mjs \
             tests/native-diode-electrical.mjs \
             tests/native-diffusion-electrical.mjs \
+            tests/native-mos-capacitance-electrical.mjs \
             tests/native-electromechanical-electrical.mjs \
             tests/native-magnetic-electrical.mjs \
             tests/native-triode-electrical.mjs \
