@@ -24,15 +24,18 @@ export SDKMANAGER AVDMANAGER
 ANDROID_CLI="$TOOLS_DIR/bin/android"
 [[ -x "$ANDROID_CLI" ]] || { echo "Pinned command-line tools lack Android CLI" >&2; exit 1; }
 export ANDROID_CLI
-"$ANDROID_CLI" --version | tee "$SDK_EVIDENCE/android-cli-version.txt"
+"$ANDROID_CLI" --no-metrics --version | tee "$SDK_EVIDENCE/android-cli-version.txt"
 if [[ "${1:-}" == platform ]]; then
-  "$ANDROID_CLI" --sdk="$ANDROID_HOME" sdk list --all --all-versions > "$SDK_EVIDENCE/android-cli-packages.txt" 2>&1
+  # Listing is diagnostic only: a CLI listing error must not prevent install.
+  "$ANDROID_CLI" --no-metrics --sdk="$ANDROID_HOME" sdk list --all "platforms/*" 2>&1 | tee "$SDK_EVIDENCE/android-cli-packages.txt" || echo "CLI listing failed; continuing with exact stable package installation"
   "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --list --channel=0 > "$SDK_EVIDENCE/packages-stable.txt" 2> "$SDK_EVIDENCE/sdkmanager-stderr.txt" || true
+  grep -E 'platforms;android-37|build-tools;37' "$SDK_EVIDENCE/packages-stable.txt" || true
+  cat "$SDK_EVIDENCE/sdkmanager-stderr.txt"
   # API 37 introduced minor-level SDK package names. Keep the requested 37.0,
   # never silently select a different major/minor or a preview channel.
   PLATFORM=platforms/android-37.0
   BUILD_TOOLS=build-tools/37.0.0
-  if ! "$ANDROID_CLI" --sdk="$ANDROID_HOME" sdk install platform-tools "$PLATFORM" "$BUILD_TOOLS" 2>&1 | tee "$SDK_EVIDENCE/install.txt"; then
+  if ! "$ANDROID_CLI" --no-metrics --sdk="$ANDROID_HOME" sdk install platform-tools "$PLATFORM" "$BUILD_TOOLS" 2>&1 | tee "$SDK_EVIDENCE/install.txt"; then
     echo "Android CLI install failed; trying the identical stable package IDs with legacy sdkmanager" | tee -a "$SDK_EVIDENCE/install.txt"
     "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install --channel=0 "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" 2>&1 | tee -a "$SDK_EVIDENCE/install.txt"
   fi

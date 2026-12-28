@@ -20,7 +20,7 @@ fi
 printf '%s\n' "$IMAGE" > android-test-results/image.txt
 CLI_CHANNEL=()
 [[ "$API" != 38 ]] || CLI_CHANNEL=(--canary)
-if ! "$ANDROID_CLI" --sdk="$ANDROID_HOME" sdk install "${CLI_CHANNEL[@]}" platform-tools emulator "${IMAGE//;/\/}" 2>&1 | tee android-test-results/sdk/install.txt; then
+if ! "$ANDROID_CLI" --no-metrics --sdk="$ANDROID_HOME" sdk install "${CLI_CHANNEL[@]}" platform-tools emulator "${IMAGE//;/\/}" 2>&1 | tee android-test-results/sdk/install.txt; then
   "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install --channel="$CHANNEL" "platform-tools" "emulator" "$IMAGE" 2>&1 | tee -a android-test-results/sdk/install.txt
 fi
 ADB="$ANDROID_HOME/platform-tools/adb"
