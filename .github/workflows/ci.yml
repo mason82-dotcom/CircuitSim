@@ -44,6 +44,7 @@ jobs:
             tests/native-construction-browser.mjs \
             tests/native-ccii-electrical.mjs \
             tests/native-passive-controls-electrical.mjs \
+            tests/native-trimmer-electrical.mjs \
             tests/native-logic-electrical.mjs \
             tests/native-sequential-electrical.mjs \
             tests/native-mixed-signal-electrical.mjs \
