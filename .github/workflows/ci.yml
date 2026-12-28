@@ -21,8 +21,8 @@ jobs:
           node-version: '22'
       - name: Validate scripts
         run: for script in scripts/*.sh; do bash -n "$script" || exit 1; done
-      - name: SDK metadata regression tests
-        run: python3 -m unittest discover -s tests -p test_android_sdk.py
+      - name: SDK and APK verifier regression tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
       - name: Build and unit tests
         run: bash scripts/build.sh
       - name: Browser installation
@@ -89,15 +89,19 @@ jobs:
           gradle-version: '9.6.0'
       - name: Build debug APK and instrumentation APK
         working-directory: android
-        run: gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
-      - name: Verify APK signature
+        run: gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Verify APK signature, manifest and offline assets
         run: |
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p android-apk-results
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK" | tee android-apk-results/signature.txt
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$APK" | tee android-apk-results/badging.txt
+          python3 scripts/verify-apk.py "$APK" dist android-apk-results/badging.txt | tee android-apk-results/verification.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: CircuitSim-Android-lint
-          path: android/app/build/reports/lint-results-debug.*
+          name: CircuitSim-Android-APK-evidence
+          path: android-apk-results/
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
@@ -109,6 +113,15 @@ jobs:
           name: CircuitSim-Android-instrumentation
           path: android/app/build/outputs/apk/androidTest/debug/*.apk
           if-no-files-found: error
+      - name: Android lint (release gate)
+        working-directory: android
+        run: gradle --no-daemon --stacktrace :app:lintDebug
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-Android-lint
+          path: android/app/build/reports/lint-results-debug.*
+          if-no-files-found: warn
   emulator:
     needs: android
     runs-on: ubuntu-latest
