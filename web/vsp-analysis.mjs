@@ -50,6 +50,26 @@ const types=new Map([
  ['Post',{engine:null,code:null,terminals:1,status:'marker'}],
  ['Text',{engine:null,code:null,terminals:0,status:'annotation'}]
 ]);
+// Explicit native placement choices; keep legacy conversion codes untouched.
+const nativeOverrides={
+ ACVoltage:'ACVoltageElm',DCVoltage:'DCVoltageElm',ACRail:'ACRailElm',
+ NTransistor:'NTransistorElm',PTransistor:'PTransistorElm',MosfetN:'NMosfetElm',NJFet:'NJfetElm',
+ Clock:'SquareRailElm'
+};
+const partial=new Set(['TriangleSource','Freqmeter','Voltmeter','LEDBar','LEDMatrix','Clock','Probe','TrimmerCapacitor']);
+export function vspNativeMappings(){
+ return [...types].map(([source,m])=>({
+  source,legacyClass:m.engine,legacyCode:m.code,nativeClass:nativeOverrides[source]??m.engine,
+  kind:m.status==='marker'||m.status==='annotation'?'metadata':!m.engine?'unresolved':partial.has(source)?'functional-candidate':'native-class-candidate',
+  geometryStatus:m.status,pinCount:m.terminals,parameterFields:[...(m.fields??[])],
+  electricalEquivalent:false
+ }));
+}
+export function auditVspNativeMappings(catalog){
+ const registered=new Set(catalog.registered),modes=new Map(catalog.components.map(c=>[c.id,c.classId??c.id]));
+ const rows=vspNativeMappings().map(m=>({...m,registered:m.nativeClass===null?null:registered.has(m.nativeClass),placementMode:m.nativeClass===null?null:(modes.has(m.nativeClass)?m.nativeClass:[...modes].find(([,id])=>id===m.nativeClass)?.[0]??null)}));
+ return {format:'circuitsim-vsp-native-mapping',version:1,rows,sourceTypes:rows.length,registeredCandidates:rows.filter(r=>r.registered===true).length,unresolved:rows.filter(r=>r.kind==='unresolved').length,metadata:rows.filter(r=>r.kind==='metadata').length,missing:rows.filter(r=>r.registered===false).map(r=>r.source),electricalEquivalenceVerified:0};
+}
 const valid=n=>Number.isSafeInteger(n)&&Math.abs(n)<=1000000;
 const key=p=>p.x+','+p.y;
 function anchor(e,end=false){

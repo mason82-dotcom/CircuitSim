@@ -15,6 +15,10 @@ try{
  const expected=[...new Set([...source.matchAll(/(?:registerClass|register)\("([A-Za-z0-9_]+)"/g),...source.matchAll(/registerLazy\(\{\s*name:\s*"([A-Za-z0-9_]+)"/g)].map(m=>m[1]))].sort();
  const read=()=>page.locator('#frame').evaluate(f=>{const s=f.contentWindow.CircuitJS1;return {catalog:s.csCatalog(),models:s.csModels(),circuit:s.exportCircuit()};});
  const before=await read(),coverage=catalogCoverage(before.catalog);evidence.coverage=coverage;evidence.modelGroups=before.models.map(g=>({tag:g.tag,count:g.models.length,models:g.models}));
+ const {auditVspNativeMappings}=await import('../web/vsp-analysis.mjs');
+ evidence.vspMapping=auditVspNativeMappings(before.catalog);
+ evidence.checks.vspTargets=evidence.vspMapping.missing.length===0&&evidence.vspMapping.electricalEquivalenceVerified===0;
+ console.log(JSON.stringify({vspSourceTypes:evidence.vspMapping.sourceTypes,registeredCandidates:evidence.vspMapping.registeredCandidates,unresolved:evidence.vspMapping.unresolved,metadata:evidence.vspMapping.metadata,missing:evidence.vspMapping.missing}));
  evidence.checks.registry=JSON.stringify([...before.catalog.registered].sort())===JSON.stringify(expected);
  evidence.checks.menu=coverage.placeable===150&&coverage.missing.length===0;
  evidence.checks.selectionTool=before.catalog.tools.some(t=>t.id==='SelectPosts')&&!before.catalog.components.some(c=>c.id==='SelectPosts');

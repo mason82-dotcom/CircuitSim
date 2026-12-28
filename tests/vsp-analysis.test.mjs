@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {analyzeDecoded,wireVertices} from '../web/vsp-analysis.mjs';
+import {analyzeDecoded,wireVertices,vspNativeMappings,auditVspNativeMappings} from '../web/vsp-analysis.mjs';
 const project=elements=>JSON.stringify({name:'Synthetic geometry fixture',content:JSON.stringify({elements,plottedValues:[{channelId:0,elementId:'probe-id',property:0}]})});
 test('routed wires preserve off-grid vertices and explicit connections',()=>{
  const elements=[{name:'Wire',x:0,y:0,x2:100,y2:100,segmentPoints:'[{"x":0,"y":98},{"x":100,"y":98}]'},
@@ -43,4 +43,14 @@ test('new model candidates retain parameters without claiming pin compatibility'
  assert.equal(a.records[1].code,'j');assert.equal(a.records[2].parameters.rows,8);
  assert.equal(a.records[3].engine,null);assert.equal(a.records[4].code,'151');
  assert.equal(a.unresolved.length,4);assert.ok(a.records.every(r=>r.status!=='unknown'));
+});
+
+test('native target selection preserves polarity and uncertainty without changing legacy conversion',()=>{
+ const rows=vspNativeMappings(),by=new Map(rows.map(r=>[r.source,r]));
+ assert.equal(new Set(rows.map(r=>r.source)).size,rows.length);
+ assert.equal(by.get('NTransistor').nativeClass,'NTransistorElm');assert.equal(by.get('PTransistor').nativeClass,'PTransistorElm');assert.equal(by.get('NJFet').nativeClass,'NJfetElm');
+ assert.equal(by.get('MosfetN').legacyCode,'f');assert.equal(by.get('LEDMatrix').kind,'functional-candidate');assert.equal(by.get('TrimmerCapacitor').kind,'unresolved');assert.equal(by.get('Post').kind,'metadata');
+ const catalog={registered:['NTransistorElm','PTransistorElm'],components:[{id:'NTransistorElm',classId:'NTransistorElm'}]},a=auditVspNativeMappings(catalog);
+ assert.equal(a.registeredCandidates,2);assert.equal(a.electricalEquivalenceVerified,0);assert.ok(a.missing.includes('Resistor'));
+ assert.equal(a.rows.find(r=>r.source==='PTransistor').placementMode,null);
 });

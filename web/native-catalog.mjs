@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+import {auditVspNativeMappings} from './vsp-analysis.mjs';
 export function filterComponents(rows,query='',category=''){
  const terms=query.trim().toLocaleLowerCase('de-DE').split(/\s+/).filter(Boolean);
  return rows.filter(r=>(!category||r.category===category)&&terms.every(t=>[r.id,r.label,r.category,r.keywords].join(' ').toLocaleLowerCase('de-DE').includes(t)));
@@ -83,6 +84,7 @@ export function setupNativeCatalog({getSim,report,download,focusEditor,importLib
  $('native-model-manager').onclick=guarded(()=>{const s=getSim();if(!s?.csOpenModelManager)throw Error('Engine nicht bereit');focusEditor();s.csOpenModelManager();});
  $('native-model-export').onclick=guarded(()=>{const s=getSim();if(!s?.csExportUserModels)throw Error('Engine nicht bereit');download('circuitjs-model-library.xml',s.csExportUserModels(),'application/xml');});
  $('native-model-import').onclick=guarded(async()=>{const text=validateNativeLibrary($('native-model-text').value);await importLibrary(text);refresh();status.textContent+=' · Bibliothek verarbeitet (Konflikte über Originaldialog)';});
+ $('native-vsp-map-export').onclick=guarded(()=>{const s=getSim();if(!s?.csCatalog)throw Error('Engine nicht bereit');const report=auditVspNativeMappings(s.csCatalog());download('voltsim-native-component-map.json',JSON.stringify(report,null,2),'application/json');status.textContent=report.sourceTypes+' bekannte VoltSim-Typen · '+report.registeredCandidates+' registrierte Zielkandidaten · keine pauschale elektrische Gleichwertigkeit.';});
  $('native-inventory-export').onclick=guarded(()=>{const s=getSim();if(!s?.csCatalog)throw Error('Engine nicht bereit');download('circuitjs-native-inventory.json',JSON.stringify({catalog:s.csCatalog(),models:s.csModels()},null,2),'application/json');});
  $('native-catalog-section').addEventListener('toggle',()=>{if($('native-catalog-section').open)guarded(refresh)();});
 }
