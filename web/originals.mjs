@@ -19,7 +19,7 @@ export function encodeBase64(bytes){
  let s='';for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(s);
 }
 export function decodeBase64(s){
- if(typeof s!=='string'||s.length>Math.ceil(MAX_ORIGINAL/3)*4||!(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(s)))throw Error('Ungültige Originaldatei');
+ if(typeof s!=='string'||s.length>Math.ceil(MAX_ORIGINAL/3)*4||s.length%4!==0||!/^[A-Za-z0-9+/]*={0,2}$/.test(s))throw Error('Ungültige Originaldatei');
  const data=Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  if(!data.length||data.length>MAX_ORIGINAL)throw Error('Originaldatei leer oder größer als 2 MiB');
  return data;

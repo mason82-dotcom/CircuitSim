@@ -23,3 +23,5 @@ test('limits, safe names and metadata validation',async()=>{
  assert.throws(()=>checkQuota([{hash:'x',size:MAX_TOTAL}],{hash:'y',size:1}));
  assert.equal(safeFilename('../ü.json'),'__.json');
 });
+
+test('near-limit binary payload roundtrip',()=>{const b=new Uint8Array(MAX_ORIGINAL);b[0]=255;b[b.length-1]=127;assert.deepEqual(decodeBase64(encodeBase64(b)),b);});
