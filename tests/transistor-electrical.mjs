@@ -24,6 +24,17 @@ try{
     results.push({family:f.id,state,currentA:current,outputV:v.out,controlV:v.ctrl,pass});console.log(JSON.stringify(results.at(-1)));
     assert.ok(pass,JSON.stringify(results.at(-1)));
    }
+   // A deliberately large output series resistance must limit the branch
+   // even in conduction. Compare against the same family without it.
+   if(['npn','pnp','nmos','pmos'].includes(f.id)){
+    const b=makeTransistorBench(f.id,f.kind==='bjt'?{RC:1000}:{RD:1000});
+    await page.locator('#frame').evaluate(async(frame,circuit)=>{const s=frame.contentWindow.CircuitJS1;s.setSimRunning(false);await s.importCircuit(circuit,false);frame.contentWindow.__benchStart=s.getTime();s.setSimRunning(true);},b.circuit);
+    await page.waitForFunction(()=>{const w=document.querySelector('#frame').contentWindow;return w.CircuitJS1.getTime()-w.__benchStart>=.005;},null,{timeout:30000});
+    const v=await page.locator('#frame').evaluate(frame=>{const s=frame.contentWindow.CircuitJS1;s.setSimRunning(false);return {out:s.getNodeVoltage('OUT'),inner:s.getNodeVoltage('INT_96_1'),sup:s.getNodeVoltage('SUP'),resistors:s.getElements().filter(e=>e.getType()==='ResistorElm').length};});
+    const current=(v.sup-v.out)*f.polarity/1000,series=(v.out-v.inner)*f.polarity/1000;
+    const pass=[current,series].every(Number.isFinite)&&v.resistors===3&&current>.0005&&current<.00251&&Math.abs(current-series)<1e-7;
+    results.push({family:f.id,state:'on-series',currentA:current,seriesA:series,pass});console.log(JSON.stringify(results.at(-1)));assert.ok(pass,JSON.stringify(results.at(-1)));
+   }
    assert.deepEqual(errors,[]);
   }finally{await page.close();}
  }

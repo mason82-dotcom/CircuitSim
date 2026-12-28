@@ -27,3 +27,15 @@ test('invalid, nonfinite and unknown models fail closed',()=>{
  assert.throws(()=>normalizeModel('njfet',{}, {bodyDiode:true}));
  assert.throws(()=>normalizeModel('nmos',{}, {bodyDiode:false,bodyTerminal:true}));
 });
+
+test('series resistance is explicit topology and zero adds no device',()=>{
+ const plain=makeTransistorBench('npn');
+ assert.equal(plain.seriesResistorCount,0);
+ const b=makeTransistorBench('npn',{RB:10,RC:2,RE:.5});
+ assert.equal(b.seriesResistorCount,3);
+ assert.equal((b.circuit.match(/<r /g)||[]).length,5);
+ assert.match(b.circuit,/r="0.5"/);assert.match(b.circuit,/te="INT_96_2"/);
+ assert.equal(makeTransistorBench('pdarl',{RB:10}).seriesResistorCount,2);
+ assert.equal(makeTransistorBench('pmos',{RD:1,RS:2}).seriesResistorCount,2);
+ assert.throws(()=>makeTransistorBench('npn',{RB:-1}));
+});

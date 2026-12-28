@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {families,modelSchema,makeTransistorBench} from './transistor-models.mjs';
-import {parseSpiceModel,readLibrary,saveLibraryEntry,deleteLibraryEntry} from './transistor-library.mjs';
+import {parseSpiceModel,readLibrary,saveLibraryEntry,deleteLibraryEntry,exportLibrary,importLibrary} from './transistor-library.mjs';
 import {setupCurveUI} from './transistor-curves-ui.mjs';
 export function setupTransistors({replaceCircuit,report,download}){
  const $=id=>document.getElementById(id),select=$('transistor-family'),fields=$('transistor-parameters'),body=$('transistor-body'),terminal=$('transistor-terminal'),status=$('transistor-status');
@@ -34,6 +34,8 @@ export function setupTransistors({replaceCircuit,report,download}){
    await replaceCircuit(bench.circuit);status.textContent='Prüfschaltung geladen. Start drücken; Modell im Editor editierbar.';
   }catch(e){status.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}
  };
+ $('transistor-backup-export').onclick=guarded(()=>download('transistor-library.json',exportLibrary(localStorage),'application/json'));
+ $('transistor-backup-import').onclick=guarded(()=>{const raw=$('transistor-backup-text').value;if(!raw.trim())throw Error('Modellbackup einfügen');importLibrary(localStorage,raw);refreshLibrary();status.textContent='Modellbackup hinzugefügt (keine Überschreibung)';});
  setupCurveUI({getModel:()=>({id:select.value,parameters:values(),options:{bodyDiode:body.checked,bodyTerminal:terminal.checked}}),report,download});
  refresh();guarded(refreshLibrary)();
 }

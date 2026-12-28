@@ -47,7 +47,7 @@ export async function acquirePoint(sim,point,{signal,timeoutMs=15000}={}){
  sim.setSimRunning(false);await sim.importCircuit(b.circuit,false);
  const es=sim.getElements(),type=b.family.kind==='bjt'?'TransistorElm':b.family.kind==='mos'?'MosfetElm':'JfetElm';
  need(es.filter(e=>e.getType()===type).length===(b.family.pair?2:1),'Transistor-Import abweichend');
- const resistors=es.filter(e=>e.getType()==='ResistorElm');need(resistors.length===2,'Prüfwiderstände fehlen');
+ const resistors=es.filter(e=>e.getType()==='ResistorElm');need(resistors.length===2+b.seriesResistorCount,'Prüfwiderstände fehlen');
  const samples=[],start=sim.getTime();let last=-Infinity,done=false,error=null;
  const old=sim.ontimestep;
  try{

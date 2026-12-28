@@ -7,8 +7,8 @@ export function spiceNumber(s){
  need(m,'Ungültige SPICE-Zahl: '+s);
  const v=Number(m[1])*(m[2]?scales[m[2].toUpperCase()]:1);need(Number.isFinite(v),'Nicht endliche SPICE-Zahl');return v;
 }
-const bjtKeys=new Set('BF IS BR NF NR ISE NE ISC NC IKF IKR VAF VAR CJE VJE MJE CJC VJC MJC TF TR'.split(' '));
-const fetKeys=new Set(['VTO','KP','BETA','LAMBDA','CGS','CGD','LEVEL']);
+const bjtKeys=new Set('BF IS BR NF NR ISE NE ISC NC IKF IKR VAF VAR CJE VJE MJE CJC VJC MJC TF TR RB RC RE'.split(' '));
+const fetKeys=new Set(['VTO','KP','BETA','LAMBDA','CGS','CGD','LEVEL','RD','RS']);
 export function parseSpiceModel(text,{aspectRatio=1}={}){
  need(typeof text==='string'&&text.length<=16000,'Modellkarte zu groß');
  const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith('*'));
@@ -26,15 +26,15 @@ export function parseSpiceModel(text,{aspectRatio=1}={}){
   p[k]=spiceNumber(pair[2]);rest=rest.slice(pair[0].length).trim();
  }
  let id,parameters,notes;
- if(isBjt){id=type.toLowerCase();parameters={IS:1e-16,...p};notes=['Nur unterstützter Gummel-Poon-Parametersatz; nicht vollständige SPICE-Gleichwertigkeit.'];}
+ if(isBjt){id=type.toLowerCase();parameters={IS:1e-16,...p};notes=['Nur unterstützter Gummel-Poon-Parametersatz; RB/RC/RE als feste externe Widerstände im Prüfaufbau; keine vollständige SPICE-Gleichwertigkeit.'];}
  else {
   need(p.LEVEL===undefined||p.LEVEL===1,'Nur LEVEL=1 unterstützt');
   need(Object.hasOwn(p,'VTO'),'Explizites VTO erforderlich');
   const polarity=type[0]==='P'?-1:1,vt=polarity*p.VTO;
   if(isJfet){need(Object.hasOwn(p,'BETA')&&!Object.hasOwn(p,'KP'),'JFET erfordert BETA und kein KP');id=polarity===1?'njfet':'pjfet';}
   else {need(Object.hasOwn(p,'KP')&&!Object.hasOwn(p,'BETA'),'MOSFET erfordert KP und kein BETA');need(typeof aspectRatio==='number'&&Number.isFinite(aspectRatio)&&aspectRatio>0&&aspectRatio<=1e4,'W/L ungültig');id=(polarity===1?'nmos':'pmos')+(vt<0?'d':'');}
-  parameters={VT:vt,BETA:isJfet?2*p.BETA:p.KP*aspectRatio,LAMBDA:p.LAMBDA??0,CGS:p.CGS??0,CGD:p.CGD??0};
-  notes=[isJfet?'Engine-BETA = 2 × SPICE-BETA; Gate-Diode bleibt Engine-Standard.':'Engine-BETA = KP × W/L; MOS-Level-1-Näherung, kein Body-Effekt-Modell.', 'CGS/CGD sind feste Kapazitäten; keine nichtlinearen SPICE-Kapazitätskennlinien.'];
+  parameters={VT:vt,BETA:isJfet?2*p.BETA:p.KP*aspectRatio,LAMBDA:p.LAMBDA??0,CGS:p.CGS??0,CGD:p.CGD??0,RD:p.RD??0,RS:p.RS??0};
+  notes=[isJfet?'Engine-BETA = 2 × SPICE-BETA; Gate-Diode bleibt Engine-Standard.':'Engine-BETA = KP × W/L; MOS-Level-1-Näherung, kein Body-Effekt-Modell.', 'CGS/CGD sind feste Kapazitäten; RD/RS als feste externe Widerstände; keine nichtlinearen SPICE-Kapazitätskennlinien.'];
  }
  const validated=normalizeModel(id,parameters);
  return {name,id,parameters:validated.parameters,options:{bodyDiode:validated.bodyDiode,bodyTerminal:false},notes};
@@ -58,4 +58,20 @@ export function saveLibraryEntry(storage,entry,{overwrite=false}={}){
 }
 export function deleteLibraryEntry(storage,name){
  const all=readLibrary(storage).filter(x=>x.name!==name);storage.setItem(key,JSON.stringify({version:1,models:all}));return all;
+}
+
+export function exportLibrary(storage){
+ return JSON.stringify({format:'circuitsim-transistor-library',version:1,models:readLibrary(storage)},null,2)+'\n';
+}
+export function importLibrary(storage,text,{overwrite=false}={}){
+ need(typeof text==='string'&&text.length<=512000,'Modellbackup zu groß');
+ const data=JSON.parse(text);
+ need(data?.format==='circuitsim-transistor-library'&&data.version===1&&Array.isArray(data.models)&&data.models.length<=100,'Ungültiges Modellbackup');
+ const incoming=data.models.map(validateLibraryEntry);
+ need(new Set(incoming.map(m=>m.name.toLowerCase())).size===incoming.length,'Doppelte Namen im Backup');
+ const all=readLibrary(storage),map=new Map(all.map(m=>[m.name.toLowerCase(),m]));
+ for(const m of incoming){const k=m.name.toLowerCase();need(overwrite||!map.has(k),'Modellkonflikt: '+m.name);map.set(k,m);}
+ need(map.size<=100,'Modellbibliothek voll');
+ const models=[...map.values()];
+ storage.setItem(key,JSON.stringify({version:1,models}));return models;
 }

@@ -7,7 +7,7 @@ Verified manufacturer source pages, checked 2026-12-28. These are references, **
 | BC547 | https://www.onsemi.com/pub/Collateral/BC546-D.PDF | Datasheet; variant A/B/C required |
 | BC557 | https://www.onsemi.com/pdf/datasheet/bc556b-d.pdf | Datasheet; variant A/B/C required |
 | 2N3904 | https://www.onsemi.com/products/discrete-power-modules/general-purpose-and-low-vcesat-transistors/2n3904 | Product reference; card not obtained |
-| BD139 | https://www.st.com/en/power-transistors/bd139.html | PSpice ZIP listed; not inspected |
+| BD139 | https://www.st.com/en/power-transistors/bd139.html | PSpice ZIP v1.0, 2016-06-15 listed; not inspected |
 | BD140 | https://www.st.com/en/power-transistors/bd140.html | PSpice ZIP listed; not inspected |
 | TIP122 | https://www.st.com/en/power-transistors/tip122.html | Darlington reference; internal network not inferred |
 | IRF540N | https://www.infineon.com/part/IRF540N | Power MOSFET PSpice library reference; not inspected |

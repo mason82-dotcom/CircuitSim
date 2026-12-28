@@ -3,6 +3,7 @@
 // not measured or manufacturer-qualified part numbers.
 const range=(initial,min,max,unit)=>Object.freeze({initial,min,max,unit});
 const bjt=Object.freeze({
+ RB:range(0,0,1e6,'Ω'),RC:range(0,0,1e6,'Ω'),RE:range(0,0,1e6,'Ω'),
  BF:range(100,1,10000,''),IS:range(1e-13,1e-20,1e-4,'A'),
  BR:range(1,.01,10000,''),NF:range(1,.5,10,''),NR:range(1,.5,10,''),
  ISE:range(0,0,1e-3,'A'),NE:range(1.5,.5,10,''),ISC:range(0,0,1e-3,'A'),NC:range(2,.5,10,''),
@@ -11,7 +12,7 @@ const bjt=Object.freeze({
  CJE:range(0,0,1e-3,'F'),VJE:range(.75,.1,10,'V'),MJE:range(.33,0,.99,''),
  CJC:range(0,0,1e-3,'F'),VJC:range(.75,.1,10,'V'),MJC:range(.33,0,.99,''),
  TF:range(0,0,.01,'s'),TR:range(0,0,.01,'s')});
-const fet=(threshold,beta)=>Object.freeze({VT:range(threshold,-20,20,'V, polaritätsnormiert'),BETA:range(beta,1e-8,100,'A/V²'),LAMBDA:range(0,0,10,'1/V'),CGS:range(0,0,1e-3,'F'),CGD:range(0,0,1e-3,'F')});
+const fet=(threshold,beta)=>Object.freeze({RD:range(0,0,1e6,'Ω'),RS:range(0,0,1e6,'Ω'),VT:range(threshold,-20,20,'V, polaritätsnormiert'),BETA:range(beta,1e-8,100,'A/V²'),LAMBDA:range(0,0,10,'1/V'),CGS:range(0,0,1e-3,'F'),CGD:range(0,0,1e-3,'F')});
 export const families=Object.freeze([
  {id:'npn',label:'NPN · BJT',kind:'bjt',polarity:1},
  {id:'pnp',label:'PNP · BJT',kind:'bjt',polarity:-1},
@@ -70,17 +71,27 @@ export function makeTransistorBench(id,parameters={},options={},state='on',point
  add('g',[544,64,544,80]);label(544,64,'REF');
  resistor(96,160,loadOhm,'SUP','OUT');
  resistor(320,160,driveOhm,'DRIVE','CTRL');
+ let seriesResistorCount=0;
  const transistor=(x,y,control,output,common)=>{
+  const pins=[control,output,common],res=f.kind==='bjt'?[p.RB,p.RC,p.RE]:[0,p.RD,p.RS];
+  // Fixed ohmic parasitics become explicit physical resistors. Zero is
+  // a direct connection, not a numerically problematic zero-ohm element.
+  const internal=pins.map((n,i)=>{
+   if(!res[i])return n;
+   const node='INT_'+x+'_'+i;
+   resistor(x,384+i*96,res[i],n,node);seriesResistorCount++;return node;
+  });
+  const [baseNode,outputNode,commonNode]=internal;
   const tag=f.kind==='bjt'?'t':f.kind==='jfet'?'j':'f';
   add(tag,[x,y,x+64,y],f.kind==='bjt'?{pn:s,be:p.BF,mo:m.name}:{f:s<0?1:0,mo:m.name});
-  label(x,y,control,-1);
+  label(x,y,baseNode,-1);
   // BJT C/E orientation changes with polarity; FET post 1 below, 2 above
   // for both polarities, but electrical source is post 2 for P-channel.
-  label(x+64,y-16*s,output);label(x+64,y+16*s,common);
+  label(x+64,y-16*s,outputNode);label(x+64,y+16*s,commonNode);
   if(m.bodyTerminal)label(x+64,y,common);
  };
  if(f.pair){transistor(96,272,'CTRL','OUT','MID');transistor(320,272,'MID','OUT','REF');}
  else transistor(96,272,'CTRL','OUT','REF');
  lines.push('</cir>');
- return {...m,driveV:drive*s,supplyV:supply*s,loadOhm,driveOhm,state,circuit:lines.join('\n')+'\n'};
+ return {...m,driveV:drive*s,supplyV:supply*s,loadOhm,driveOhm,seriesResistorCount,state,circuit:lines.join('\n')+'\n'};
 }
