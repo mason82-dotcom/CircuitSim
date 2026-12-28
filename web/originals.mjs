@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // User-supplied original exports. Identification is heuristic, not format conversion.
+import {isVsp} from './vsp.mjs';
 export const MAX_ORIGINAL=2*1024*1024,MAX_TOTAL=32*1024*1024,MAX_RECORDS=100;
 const DB='circuitsim-originals-v1',STORE='files';
 export function detectFormat(bytes){
  const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+ if(isVsp(b))return 'VoltSim VSP';
  if(b[0]===0x50&&b[1]===0x4b&&((b[2]===3&&b[3]===4)||(b[2]===5&&b[3]===6)||(b[2]===7&&b[3]===8)))return 'ZIP-Container';
  if(b[0]===0x1f&&b[1]===0x8b)return 'GZIP-Container';
  if(new TextDecoder().decode(b.slice(0,16))==='SQLite format 3\0')return 'SQLite-Datenbank';

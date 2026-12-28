@@ -66,3 +66,5 @@ Technische Galerieinformationen: deutsche Kategorie für alle Beispiele, 15 indi
 Originaldaten-Archiv: eigene/freigegebene Exportdateien lokal und bytegenau speichern, SHA-256, Quellangabe, Containererkennung und binärer Re-Export. Keine Originaldaten der VoltSim-Online-Galerie vorinstalliert; unbekannte Formate nicht simulierbar. Archiv separat sichern.
 
 Originalarchiv: KiCad-Schaltplananalyse (Symbole, Werte, Positionen, Leitungen, Knoten und Labels). VoltSim 1.0.6 unterstützt laut Hersteller KiCad-Export. Keine automatische Schaltungskonvertierung; Hierarchie, Pins und Netzzuordnung nicht rekonstruiert. Tests mit selbst erstellten Fixtures.
+
+VSP-Schema 1 / Serialisierung 1 erkannt; lokaler Decoder mit ausdrücklich bereitgestelltem autorisiertem Schlüssel (kein integrierter Anwendungsschlüssel). Begrenzter Konverter für idealisierte unverzweigte R/L/C-Wechselstromkreise aus entschlüsseltem JSON. Originale bleiben im Archiv; keine automatische Übernahme nicht unterstützter Modelle oder Scope-Konfiguration.

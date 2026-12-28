@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {MAX_ORIGINAL,makeOriginal,addOriginal,listOriginals,removeOriginal,decodeBase64,encodeBase64,safeFilename} from './originals.mjs';
 import {inspectOriginal} from './original-inspect.mjs';
-export function setupOriginals({nativeHost,nativeRequest,report}){
+import {decodeVsp,convertDecoded} from './vsp.mjs';
+export function setupOriginals({nativeHost,nativeRequest,report,download}){
  const $=id=>document.getElementById(id);
  let files=[],busy=false;
  function status(s){$('original-status').textContent=s;}
@@ -28,7 +29,19 @@ export function setupOriginals({nativeHost,nativeRequest,report}){
     const output=document.createElement('pre');output.style.whiteSpace='pre-wrap';output.style.overflowWrap='anywhere';output.style.fontSize='12px';analysis.append(output);
     analysis.ontoggle=()=>{if(!analysis.open||output.textContent)return;try{
       const data=inspectOriginal(x.data);
-      if(data.kind==='kicad'){
+      if(data.kind==='vsp'){
+        output.textContent='VSP · Schema '+data.version+' · Serialisierung '+data.serialization+'\nNutzdaten: '+data.payloadBytes+' Bytes\n'+(data.supported?'AES-CBC/GZIP/JSON-Format aus einem Originalexport nachgewiesen. Autorisierter Schlüssel erforderlich.':'Schema nicht unterstützt');
+        if(data.supported){
+          const key=document.createElement('input');key.type='password';key.placeholder='32-Byte-Schlüssel (64 Hexzeichen)';key.autocomplete='off';key.setAttribute('aria-label','Autorisierter VSP-Schlüssel');
+          const decode=document.createElement('button');decode.textContent='Lokal entschlüsseln';decode.onclick=async()=>{const value=key.value;key.value='';decode.disabled=true;try{const bytes=await decodeVsp(x.data,value);const entry=await makeOriginal(x.name+'.json',bytes,x.source);await addOriginal(entry);await refresh();status('VSP-JSON archiviert');}catch(e){report(e);}finally{decode.disabled=false;}};
+          analysis.append(key,decode);
+        }
+      }else if(data.kind==='voltsim-json'){
+        output.textContent='VoltSim-Projekt: '+data.name+'\nElementdatensätze: '+data.records;
+        const convert=document.createElement('button');convert.className='original-convert';convert.textContent='CircuitJS-Datei erzeugen';
+        convert.onclick=()=>{try{const c=convertDecoded(x.data);output.textContent='Konvertiert: '+c.converted+' elektrische Elemente, '+c.groundCount+' Massebezüge\n'+c.warnings.join('\n');download('voltsim-konvertiert.txt',c.circuit,'text/plain');}catch(e){output.textContent='Konvertierung abgelehnt: '+e.message;report(e);}};
+        analysis.append(convert);
+      }else if(data.kind==='kicad'){
         const lines=['KiCad-Version: '+(data.version||'unbekannt'),'Generator: '+(data.generator||'unbekannt'),'Symbole: '+data.symbols.length,'Leitungen: '+data.wires.length,'Knoten: '+data.junctions.length,'Labels: '+data.labels.length,'','Bauteile (max. 100 angezeigt):',...data.symbols.slice(0,100).map(s=>[s.reference,s.value,s.libId].filter(Boolean).join(' · ')),'',...data.warnings];
         output.textContent=lines.join('\n');
       }else if(data.kind==='json')output.textContent='JSON-Wurzel: '+data.root+'\n'+(data.root==='array'?'Einträge: '+data.length:'Felder: '+data.keys.join(', '))+'\nKeine Formatzuordnung oder Ausführung.';
