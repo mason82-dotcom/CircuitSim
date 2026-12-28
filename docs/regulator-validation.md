@@ -1,0 +1,11 @@
+# Local discrete regulator validation
+
+Only the user's local CircuitSim target candidate is measured. No original VoltSim data is transmitted or committed. No real hardware test, datasheet qualification or VoltSim equivalence. The command creates modified in-memory copies of the circuit, never edits the inputs. Fresh circuit and page per static case: 8/12/16/20 V (plus original supply if different), no extra load/1 kΩ/100 Ω, plus half-step reference at original voltage and 1 kΩ. Static load sweep, not a dynamic load-step test. 50 ms settling, 20 ms measurement, 90 s wall-clock limit per case. CSV samples and JSON summary. 5 V +/-5%, <=50 mV p-p and <=10 mV first/second-half mean difference are provisional engineering gates, not datasheet guarantees. Input/ground/load current, finite monotonic samples and actual timestep checked separately. Half-step mean difference <=10 mV and ripple difference <=20 mV. Measurement errors never count as a target pass. A green report only establishes the chosen target-engine test conditions, not electrical equivalence.
+
+Node 22 and Playwright Chromium required. In a source checkout after building, use the existing .engine/ts Playwright installation; alternatively npm install playwright in the local validation directory and npx playwright install chromium, or specify an installed compatible Chromium via CHROMIUM_PATH. Run:
+
+```sh
+node scripts/validate-regulator.mjs --dist dist --circuit /path/to/Inside-the-7805-regulator-CircuitSim-candidate.txt --report /path/to/Inside-the-7805-regulator-conversion-report.json --out regulator-results
+```
+
+Output directory must not exist. Loopback-only static server, external HTTP requests blocked, service workers blocked, no network export. Exit 0: all measurements and chosen target gates passed; 1: incomplete/error; 2: complete measurements but target gate failed. Summary includes SHA-256 of candidate/report and engine commit; sourceHash is recorded from the report, not independently verified. Each CSV gives time, input, output, ground, added resistor current. Do not compare simulated supply/current to real 7805 ratings. Exact original runtime comparison still requires a separately measured VoltSim reference.

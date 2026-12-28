@@ -439,6 +439,18 @@ try {
   assert.equal(dcRun.transistors,2);
   assert.ok(Math.abs(dcRun.input-12)<.001&&Math.abs(dcRun.ground)<.001&&dcRun.output>9&&dcRun.output<11.5,'Discrete follower reference '+JSON.stringify(dcRun));
   report('Synthetic discrete PNP/NPN follower reference',dcRun,true,0);
+  const {makeRegulatorCase}=await import('../scripts/regulator-validation.mjs');
+  const {measureRegulator}=await import('../scripts/measure-regulator.mjs');
+  const {convertProject,conversionReport}=await import('../web/vsp-convert.mjs');
+  const validationSource=convertProject(JSON.stringify(discreteFixture()));
+  const validationCase=makeRegulatorCase(validationSource.circuit,conversionReport(validationSource,'synthetic'),{inputV:12,loadOhm:1000});
+  const validationPage=await context.newPage();
+  try{
+    const v=await measureRegulator(validationPage,base+'/',validationCase,{settleS:.005,windowS:.005,timeoutMs:40000});
+    assert.equal(v.measurementStatus,'PASS');assert.equal(v.targetStatus,'FAIL');
+    assert.ok(v.meanV>9&&v.meanV<11.5);
+    const {samples,...summary}=v;report('Synthetic loaded regulator validation (measurement PASS, five-volt target FAIL)',summary,true,0);
+  }finally{await validationPage.close();}
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

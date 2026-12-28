@@ -102,3 +102,5 @@ Experimenteller LED-Bar-Konverter: sechs Einzel-LEDs mit separaten Widerständen
 Experimenteller Matrixadapter mit exakter Namensnetzauflösung, 8x8 LEDArray, gekoppeltem DPDT und neun Logikgattern. Modellannahmen und Originalnamen im Bericht.
 
 Diskreter Regler-Kandidat mit expliziter BJT-Pinzuordnung, benannten in/gnd/out-Netzen und optionaler konservativer Kreuzungsprüfung. Keine garantierte 5-V-Regelung.
+
+Lokaler elektrischer Regler-Prüfstand: `docs/regulator-validation.md` (statische Versorgung/Last, CSV, Messintegrität, Zeitschrittvergleich, keine Originalgleichheitsbehauptung).

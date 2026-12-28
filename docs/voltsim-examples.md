@@ -127,3 +127,7 @@ Exact-case named links are opt-in, separately validated against explicit wire ge
 ## Experimental discrete regulator adapter (0.2.29-dev)
 
 Bounded horizontal BJT geometry, NPN collector above / PNP below, mirror flag must agree with base direction, beta preserved and upstream default model explicitly assumed. Exact in/gnd/out name assignment; no shorted passive components or BJT emitter, B-C tie permitted. Opt-in graph policy permits pure interior orthogonal crossings with no explicit vertex without joining them, and redundant same-geometry-net overlaps only if already connected. Default strict matrix graph unchanged. No general implicit T junction. Actual 7805 private graph inspection: 28 geometric groups, 25 resolved nets, 101 physical source ports, 88 segments, 18 BJTs. No claim of 5 V regulation or full model equality; independent synthetic PNP/NPN follower runtime test, not the original topology. Matrix original converted privately with CI 52350792794 web artifact, 21 nets / 21 target models / 16 wire segments. No source project or key committed.
+
+## Local numerical validation (0.2.30-dev)
+
+Added copy-only discrete regulator sweep, real engine measurement helper, signed load-current consistency, time-weighted window and refinement gates. Target 5 V criterion separate from measurement integrity; synthetic loaded follower expected to measure correctly but fail 5 V target. Original data not uploaded; actual 7805 target runtime requires local execution. See docs/regulator-validation.md.
