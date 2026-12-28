@@ -13,7 +13,7 @@ try{
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{errors.push(d.message());d.dismiss().catch(()=>{});});
   try{
    const p={CGS:100e-9,CGD:20e-9,CDS:10e-9},b=makeTransistorBench(id,p,{},'off'),polarity=b.family.polarity;
-   const circuit=b.circuit.replace(/<R x="320 64 320 32"[^>]*\/>/,'<ExtVoltage x="320 64 320 32" f="0" wf="0" maxv="0" nm="GATE_STEP"/>');
+   const circuit=b.circuit.replace(/<R x="320 64 320 32"[^>]*\/>/,'<ExtVoltage x="320 64 320 32" f="0" wf="1" maxv="0" nm="GATE_STEP"/>');
    assert.notEqual(circuit,b.circuit,'Drive source replacement missing');
    await page.goto(base+'/');await page.waitForFunction(()=>typeof document.querySelector('#frame')?.contentWindow?.CircuitJS1?.getElements==='function');
    await page.locator('#frame').evaluate(async(frame,{circuit,polarity})=>{
@@ -39,8 +39,10 @@ try{
    const state=await page.locator('#frame').evaluate(frame=>{const w=frame.contentWindow;w.CircuitJS1.setSimRunning(false);w.CircuitJS1.ontimestep=null;return w.__charge;});
    assert.equal(state.error,null);assert.deepEqual(errors,[]);
    const result=summarizeGateCharge(state.samples,{...p,polarity,driveOhm:b.driveOhm,maxStep:2.5e-6});
-   const pass=result.status==='PASS'&&result.gateSwingV>4.9&&result.drainSwingV< -4;
-   rows.push({id,...result,pass});console.log(JSON.stringify(rows.at(-1)));if(!pass)process.exitCode=1;
+   const source={initialV:state.samples[0][1],finalV:state.samples.at(-1)[1]};
+   const sourceOK=Math.abs(source.initialV)<.001&&Math.abs(source.finalV-5*polarity)<.001;
+   const pass=sourceOK&&result.status==='PASS'&&result.gateSwingV>4.9&&result.drainSwingV< -4;
+   rows.push({id,...result,source,sourceOK,pass});console.log(JSON.stringify(rows.at(-1)));if(!pass)process.exitCode=1;
   }catch(e){rows.push({id,pass:false,error:String(e.message??e)});console.error(e);process.exitCode=1;}finally{await page.close();}
  }
 }finally{await mkdir('test-results',{recursive:true});await writeFile('test-results/transistor-charge.json',JSON.stringify({pass:!process.exitCode,rows},null,2));await browser.close();}
