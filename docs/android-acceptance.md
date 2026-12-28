@@ -46,3 +46,7 @@ CI 52296616947: web PASS; Android CLI successfully installed stable SDK 37.0 and
 ## APK integrity gate
 
 CI 52297137486: five SDK metadata regression tests PASS; web build and browser acceptance PASS; actual SDK installation and corrected validation PASS. Exact API 36 Google APIs x86_64 (revision 7) and API 37.0 Google APIs x86_64 (revision 8) are present in package evidence from run 52296616947. API 37.0 also has a 16 KiB page-size variant; runtime testing of that variant remains open. Next revision verifies APK signature, package ID, target/min SDK, absence of INTERNET and broad storage permissions, and a byte-for-byte match of all files in dist/ to APK assets/site/. Five synthetic APK verifier tests added. APK upload follows signature/content verification and precedes lint so an experimental build can be diagnosed even when lint fails; lint remains a required CI gate for emulator tests. An APK integrity check does not establish runtime correctness.
+
+## First Gradle configuration failure
+
+CI 52297137486: verified SDK installation PASS (stable 37.0 revision 2, Build-Tools 37.0.0). Gradle 9.6.0 setup PASS. The app project evaluation failed with `You cannot add Provider instances to the Android SourceSet API.` The assets source directory now resolves the provider to a File at configuration time; the Sync task still owns the generated output and preBuild depends on it. No change to SDK, AGP or application functionality. Compilation and instrumentation remain unverified.

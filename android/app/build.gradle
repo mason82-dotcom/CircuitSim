@@ -15,7 +15,8 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/circuitAssets'))
+    // Android SourceSet API requires a concrete path, not a Gradle Provider.
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/circuitAssets').get().asFile)
 }
 def webDist = rootProject.file('../dist')
 tasks.register('syncCircuitAssets', Sync) {
