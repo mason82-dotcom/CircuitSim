@@ -21,6 +21,8 @@ jobs:
           node-version: '22'
       - name: Validate scripts
         run: for script in scripts/*.sh; do bash -n "$script" || exit 1; done
+      - name: SDK metadata regression tests
+        run: python3 -m unittest discover -s tests -p test_android_sdk.py
       - name: Build and unit tests
         run: bash scripts/build.sh
       - name: Browser installation
@@ -70,7 +72,7 @@ jobs:
         with:
           name: CircuitSim-web
           path: dist
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -87,7 +89,7 @@ jobs:
           gradle-version: '9.6.0'
       - name: Build debug APK and instrumentation APK
         working-directory: android
-        run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+        run: gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
       - name: Verify APK signature
         run: |
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
@@ -125,7 +127,7 @@ jobs:
         with:
           name: CircuitSim-Android-instrumentation
           path: apks/test
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'

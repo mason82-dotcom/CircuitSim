@@ -42,5 +42,5 @@ if [[ "${1:-}" == platform ]]; then
   test -s "$ANDROID_HOME/platforms/android-37.0/android.jar"
   test -x "$ANDROID_HOME/build-tools/37.0.0/apksigner"
   cp "$ANDROID_HOME/platforms/android-37.0/source.properties" "$SDK_EVIDENCE/platform-source.properties"
-  grep -E '^AndroidVersion.ApiLevel[[:space:]]*=[[:space:]]*37[[:space:]]*$' "$SDK_EVIDENCE/platform-source.properties"
+  python3 "$(dirname "${BASH_SOURCE[0]}")/verify-android-sdk.py" "$ANDROID_HOME" | tee "$SDK_EVIDENCE/verification.txt"
 fi
