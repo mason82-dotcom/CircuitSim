@@ -28,6 +28,7 @@ export function summarizeLoadStep(samples,test){
  const eps=maxStep*1.001;
  let stepOK=true,inputOK=true,groundOK=true,controlOK=true,currentOK=true;
  let phase=-1,phaseOrder=true;const edges=[];let min=Infinity,max=-Infinity;
+ const currentDiagnostics={failureCount:0,maxResidualA:0,examples:[]};
  for(let i=0;i<samples.length;i++){
   const [t,vin,vout,gnd,current,control]=samples[i];
   if(i){const dt=t-samples[i-1][0];need(dt>0,'Nicht streng monotone Zeit');if(dt>eps)stepOK=false;}
@@ -40,7 +41,12 @@ export function summarizeLoadStep(samples,test){
   // Do not excuse bad branch current even at a transition: current and
   // control must describe the same completed solver step.
   const expected=vout/(high?highOhm:lowOhm);
-  currentOK&&=Math.abs(current-expected)<=Math.max(1e-7,Math.abs(expected)*.001);
+  const residual=Math.abs(current-expected),tolerance=Math.max(1e-7,Math.abs(expected)*.001);
+  currentDiagnostics.maxResidualA=Math.max(currentDiagnostics.maxResidualA,residual);
+  if(residual>tolerance){
+   currentOK=false;currentDiagnostics.failureCount++;
+   if(currentDiagnostics.examples.length<12)currentDiagnostics.examples.push({index:i,t,vout,control,current,expected,residual,tolerance,previousControl:i?samples[i-1][5]:null});
+  }
  }
  const timing=phaseOrder&&edges.length===3&&Math.abs(edges[1]-onS)<=3*eps&&Math.abs(edges[2]-offS)<=3*eps;
  const coverage=samples[0][0]>=startS-eps&&samples[0][0]<=startS+eps&&samples.at(-1)[0]>=endS-eps&&samples.at(-1)[0]<=endS+eps;
@@ -62,7 +68,7 @@ export function summarizeLoadStep(samples,test){
  };
  const recoveryS=timing?[recovery(edges[1],edges[2]),recovery(edges[2],endS)]:[null,null];
  const target={steady:phases.length===3&&phases.every(p=>p.targetStatus==='PASS'),transient:min>=4.5&&max<=5.5,recovery:recoveryS.every(v=>v!==null&&v<=.01)};
- return {measurementStatus,targetStatus:measurementStatus!=='PASS'?'NOT_EVALUATED':Object.values(target).every(Boolean)?'PASS':'FAIL',checks,target,phases,edgesS:edges.slice(1),recoveryS,minV:min,maxV:max,sampleCount:samples.length};
+ return {measurementStatus,targetStatus:measurementStatus!=='PASS'?'NOT_EVALUATED':Object.values(target).every(Boolean)?'PASS':'FAIL',checks,target,phases,currentDiagnostics,edgesS:edges.slice(1),recoveryS,minV:min,maxV:max,sampleCount:samples.length};
 }
 export function compareLoadStepRefinement(coarse,fine){
  if(coarse?.measurementStatus!=='PASS'||fine?.measurementStatus!=='PASS')return {status:'NOT_EVALUATED'};

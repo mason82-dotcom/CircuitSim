@@ -45,6 +45,7 @@ jobs:
             tests/native-ccii-electrical.mjs \
             tests/native-logic-electrical.mjs \
             tests/native-sequential-electrical.mjs \
+            tests/native-switch-electrical.mjs \
             tests/transistor-electrical.mjs \
             tests/transistor-curves-browser.mjs \
             tests/transistor-subckt-browser.mjs \
@@ -77,6 +78,7 @@ jobs:
           cp .engine/ts/main.ts source/upstream/ts/main.ts
           cp .engine/ts/CapacitorElm.ts source/upstream/ts/CapacitorElm.ts
           cp .engine/ts/JSInterface.ts source/upstream/ts/JSInterface.ts
+          cp .engine/ts/AnalogSwitchElm.ts source/upstream/ts/AnalogSwitchElm.ts
       - uses: actions/upload-artifact@v4
         with:
           name: CircuitSim-web

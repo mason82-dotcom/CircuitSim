@@ -27,3 +27,8 @@ test('brief transient outside limit fails target, not measurement',()=>{
  const rows=trace();rows[101][2]=4.4;rows[101][4]=.044;
  const r=summarizeLoadStep(rows,t);assert.equal(r.measurementStatus,'PASS');assert.equal(r.target.transient,false);assert.equal(r.targetStatus,'FAIL');
 });
+
+test('current mismatch diagnostics preserve the original integrity gate',()=>{
+ const rows=trace();rows[100][4]=.005;rows[300][4]=.05;
+ const r=summarizeLoadStep(rows,t);assert.equal(r.checks.current,false);assert.equal(r.targetStatus,'NOT_EVALUATED');assert.equal(r.currentDiagnostics.failureCount,2);assert.equal(r.currentDiagnostics.examples[0].previousControl,0);assert.equal(r.currentDiagnostics.examples[1].previousControl,5);
+});
