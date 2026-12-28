@@ -27,7 +27,8 @@ try{
   catch(e){evidence.placement.push({id:row.id,pass:false,error:String(e.message??e)});}
  }
  evidence.checks.placement=evidence.placement.every(x=>x.pass)&&evidence.placement.length===coverage.placeable;
- await page.locator('#native-catalog-section > summary').click();await page.locator('#native-catalog-refresh').click();
+ console.log(JSON.stringify({coverage,models:evidence.modelGroups.map(({tag,count})=>({tag,count})),checks:evidence.checks,failed:evidence.placement.filter(x=>!x.pass)},null,2));
+ await page.locator('#native-catalog-jump').click();await page.locator('#native-catalog-refresh').click();
  evidence.checks.ui=await page.locator('#native-component-list option').count()===coverage.placeable;
  await page.locator('#native-component-query').fill('resistor');
  evidence.checks.search=await page.locator('#native-component-list option').count()>0;
