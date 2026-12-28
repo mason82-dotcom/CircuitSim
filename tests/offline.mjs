@@ -27,8 +27,12 @@ try{
  await p.waitForFunction(()=>document.querySelector('#catalog-status').textContent==='Offline-Katalog bereit');
  await p.locator('#catalog-source').selectOption('voltsim');
  await p.locator('#catalog-query').fill('Bandpassfilter');
- await p.waitForFunction(()=>!document.querySelector('#catalog-open').disabled);
- p.once('dialog',d=>d.accept());await p.locator('#catalog-open').click();
+ assert.equal(await p.locator('.gallery-card[data-id="bandpass.txt"] svg path').count(),2);
+ await p.locator('.gallery-fav').click();
+ await p.locator('#catalog-source').selectOption('favorites');
+ assert.equal(await p.locator('.gallery-card').count(),1);
+ await p.waitForFunction(()=>!document.querySelector('.gallery-open').disabled);
+ p.once('dialog',d=>d.accept());await p.locator('.gallery-open').click();
  await p.waitForFunction(()=>document.querySelector('#catalog-status').textContent.startsWith('Geladen:'));
  console.log('PASS offline catalog and upstream example import');
  console.log('PASS offline cold navigation, cached example and simulation',n,'files');pass=true;

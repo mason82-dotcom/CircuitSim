@@ -27,3 +27,7 @@ Public page https://www.voltsimulator.com/gallery/ exposes Examples and Communit
 Add explicitly labeled links to the official gallery and the public NE555 guide in the local library. On Android only a direct main-frame gesture from HOME can open either exact URL in an external browser; the WebView remains local-only, and the app still has no INTERNET permission. No remote dependency for simulation.
 
 CI 52303394053 (1613a21): build and separate catalog-audit job PASS; all 376 bundled CircuitSim/CircuitJS1 circuits produced IMPORT_PASS, including re-export. This verifies import smoke coverage, not electrical correctness for all examples. Android runtime still tracked separately.
+
+## Offline gallery (0.2.9-dev)
+
+376 bundled examples displayed as a paginated, searchable card gallery with a list-view alternative, category/source/favorites filtering and local persistent favorites. Preview paths are generated during build from actual top-level legacy/XML element coordinates; they are simplified geometry, not faithful electrical symbols, with a 400-record cap and explicit fallback for blank circuits. No external images, requests or accounts. The five VoltSim analogues remain distinct; official external references are optional. Browser tests cover pagination, local preview, favorite persistence and load; offline cold navigation tests card preview, favorite and example import without connectivity. Original VoltSim community/built-in data and format conversion are not included.

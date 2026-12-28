@@ -56,6 +56,53 @@ def inspect(raw):
     return {"format": "legacy-text", "recordCounts": dict(sorted(counts.items())),
             "lines": len(text.splitlines())}
 
+
+def preview_geometry(raw):
+    """Simplified top-level geometry, not an electrical schematic renderer."""
+    text = raw.decode("utf-8-sig").strip()
+    rows = []
+    if text.startswith("<"):
+        root = ET.fromstring(text)
+        rows = [(e.tag, (e.get("x") or "").split()) for e in root]
+    else:
+        for line in text.splitlines():
+            p = line.split()
+            # Header, scope, model and hint records do not describe geometry.
+            if len(p) >= 6 and p[0] not in {"$", "o", "h", "%", "?", "!", "#", "&", "B", "x"}:
+                rows.append((p[0], p[1:5]))
+    segments = []
+    for kind, coords in rows:
+        if len(coords) != 4:
+            continue
+        try:
+            a,b,c,d = map(int, coords)
+        except ValueError:
+            continue
+        if max(map(abs, (a,b,c,d))) > 1000000:
+            continue
+        segments.append((kind,a,b,c,d))
+    if not segments:
+        return {"wires":"","parts":"","count":0,"truncated":False}
+    xs = [v for _,a,b,c,d in segments for v in (a,c)]
+    ys = [v for _,a,b,c,d in segments for v in (b,d)]
+    xmin,xmax,ymin,ymax = min(xs),max(xs),min(ys),max(ys)
+    scale = min(224/max(xmax-xmin,1),104/max(ymax-ymin,1),1)
+    ox = (240-(xmax-xmin)*scale)/2
+    oy = (120-(ymax-ymin)*scale)/2
+    def point(x,y):
+        return f"{(x-xmin)*scale+ox:.1f} {(y-ymin)*scale+oy:.1f}"
+    wire, part = [], []
+    for k,a,b,c,d in segments[:400]:
+        if k in {"w","WireElm"}:
+            wire.append(f"M{point(a,b)}L{point(c,d)}")
+        else:
+            # Generic element marker: separate from wires; no implied symbol.
+            part.append(f"M{point(a,b)}L{point(c,d)}")
+            mx,my=(a+c)/2,(b+d)/2
+            px,py=(mx-xmin)*scale+ox,(my-ymin)*scale+oy
+            part.append(f"M{px-2:.1f} {py-2:.1f}h4v4h-4z")
+    return {"wires":"".join(wire),"parts":"".join(part),"count":len(segments),"truncated":len(segments)>400}
+
 def generate(src, dist, revision):
     menu = parse_menu((src / "setuplist.txt").read_text(encoding="utf-8-sig"))
     files = sorted((src / "circuits").glob("*.txt"))
@@ -79,7 +126,7 @@ def generate(src, dist, revision):
                       "category": labels[0]["category"] if labels else ["Technical / unlisted"],
                       "menuEntries": labels, "listed": bool(labels), "source": "CircuitJS1",
                       "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw),
-                      "voltSimAnalogues": REFERENCE.get(p.name, []), **inspect(raw)})
+                      "voltSimAnalogues": REFERENCE.get(p.name, []), "preview": preview_geometry(raw), **inspect(raw)})
     # Keep independently authored reference circuits alongside the full upstream inventory.
     titles = {"dc-divider": "DC-Spannungsteiler", "rc-charge": "RC-Ladevorgang", "ac-rms": "AC-Sinus 50 Hz"}
     for p in sorted((dist / "examples").glob("*.txt")):
@@ -87,7 +134,7 @@ def generate(src, dist, revision):
         items.append({"id": "local:" + p.name, "path": "examples/" + p.name, "title": titles.get(p.stem, p.stem),
                       "category": ["CircuitSim-Referenztests"], "menuEntries": [], "listed": True,
                       "source": "CircuitSim", "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw),
-                      "voltSimAnalogues": [], **inspect(raw)})
+                      "voltSimAnalogues": [], "preview": preview_geometry(raw), **inspect(raw)})
     return {"version": 1, "upstreamCommit": revision, "upstreamFiles": len(files),
             "upstreamMenuEntries": sum(map(len, menu.values())), "upstreamListedFiles": len(menu),
             "unlistedFiles": sorted(names - set(menu)), "items": items}

@@ -18,6 +18,14 @@ class Catalog(unittest.TestCase):
         self.assertEqual(m.inspect(b"$ 1 0.001\nr 0 0 1 1 0 10\nr 1 1 2 2 0 10")["recordCounts"]["r"],2)
         self.assertEqual(m.inspect(b"<cir><r/></cir>")["format"],"xml")
         with self.assertRaises(ValueError):m.inspect(b" ")
+    def test_preview_geometry(self):
+        p=m.preview_geometry(b"$ 1\nw 0 0 10 0 0\nr 10 0 10 20 0 1000\no 1 32 0 0 1 1")
+        self.assertEqual(p["count"],2)
+        self.assertTrue(p["wires"].startswith("M"))
+        self.assertIn("h4v4h-4z",p["parts"])
+        x=m.preview_geometry(b'<cir><w x="0 0 20 20"/><model><w x="0 0 4 4"/></model></cir>')
+        self.assertEqual(x["count"],1)
+        self.assertEqual(m.preview_geometry(b"$ 1")["count"],0)
     def test_full_inventory_and_build_integrity(self):
         with tempfile.TemporaryDirectory() as t:
             root=pathlib.Path(t);src=root/"src";dist=root/"dist"
