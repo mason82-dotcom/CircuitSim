@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import {parseDecoded,convertDecoded} from './vsp.mjs';
+import {convertRegulator} from './vsp-regulator.mjs';
+import {convertPWM} from './vsp-pwm.mjs';
+
+export function convertProject(input){
+ const {root,content}=parseDecoded(input);
+ const types=new Set(content.elements.map(e=>e.name));
+ // Dispatch by observed topology markers, not by filename. Never fall back
+ // to another adapter when a candidate fails strict model/geometry checks.
+ const pwm=['IC555','MosfetN','DCMotor'].some(t=>types.has(t));
+ const regulator=['Opamp','NTransistor','ZenerDiode'].some(t=>types.has(t));
+ if(pwm&&regulator)throw Error('Gemischte Mehrpol-Topologie nicht unterstützt');
+ const adapter=pwm?'pwm-motor':regulator?'opv-regulator':'series-rlc';
+ const result=pwm?convertPWM(input):regulator?convertRegulator(input):convertDecoded(input);
+ const byId=new Map();
+ for(const e of content.elements){
+  if(typeof e.uid!=='string'||!e.uid)continue;
+  if(byId.has(e.uid))throw Error('Doppelte Bauteil-UUID');
+  byId.set(e.uid,e);
+ }
+ const scope=(Array.isArray(content.plottedValues)?content.plottedValues:[]).map(s=>{
+  const e=byId.get(s?.elementId);
+  const targets=e?result.mapping.filter(m=>m.uid===e.uid):[];
+  // A probe in the specifically validated PWM topology is on the output node.
+  // Property enum codes are intentionally not interpreted without evidence.
+  const node=adapter==='pwm-motor'&&e?.name==='Probe'?'PWM_OUT':null;
+  return {channelId:s?.channelId??null,elementId:s?.elementId??null,property:s?.property??null,
+   sourceType:e?.name??null,sourceLabel:e?.label??null,
+   targets:targets.map(m=>({index:m.index??null,code:m.code??m.kind??null})),
+   node,status:node||targets.length===1?'target-identified':'unresolved',
+   measurementStatus:'unverified-property-code'};
+ });
+ return {...result,adapter,name:root.name,experimental:true,scope,
+  warnings:[...result.warnings,'Scope-Eigenschaftscodes unverändert dokumentiert; keine automatische Messgrößen- oder Kanalkonfiguration.']};
+}
+export function conversionReport(result,sourceHash){
+ return {format:'circuitsim-vsp-conversion',version:1,sourceHash,adapter:result.adapter,
+  name:result.name,experimental:true,mapping:result.mapping,scope:result.scope,warnings:result.warnings,
+  netCount:result.netCount??null,elementCount:result.elementCount??result.converted??null,
+  targetRecordCount:result.circuit.trim().split('\n').filter(l=>!l.startsWith('$ ')&&!l.startsWith('34 ')).length};
+}

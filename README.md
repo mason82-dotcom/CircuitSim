@@ -74,3 +74,5 @@ VSP-Geometrieanalyse: geroutete Leitungen einschließlich Zwischenpunkten, Baute
 Experimenteller VSP-OPV-Regler-Adapter: strikte 7-Knoten-Topologie, beobachtete Orientierung und Parameterprüfung. Pin-/Rail-Zuordnung abgeleitet, BJT-Standardmodell und OPV-GBW angenommen. Export nur als Prüfkandidat; keine pauschale Kompatibilitätsfreigabe.
 
 Experimenteller VSP-PWM-Adapter für eine explizite 11-Knoten-Topologie mit NE555, MOSFET, Potentiometer und Motor. Neu angeordnete Netzlabels statt Original-Layout; Pin- und Motorannahmen ausgewiesen. Keine Freilaufdiode ergänzt. Elektrische Originalabnahme offen.
+
+Einheitlicher experimenteller VSP-Import mit Topologieerkennung, direktem Öffnen im pausierten Editor und Konvertierungsbericht (SHA-256, UUID-Ziele, ursprüngliche Scope-Codes). Keine automatische Messgrößenzuordnung oder allgemeine VSP-Kompatibilität.

@@ -70,7 +70,7 @@ export function convertPWM(input){
  }
  // Target uses named electrical nets (CircuitJS LabeledNodeElm 207), not guessed chip pixel alignment.
  const lines=['$ 1 0.000005 10.391409633455755 50 5 50'],mapping=[],modelNames=new Set();
- const emit=(e,code,a,b,flags,tail='')=>{lines.push([code,...a,...b,flags,...(tail?[tail]:[])].join(' '));if(e)mapping.push({uid:e.uid??null,label:e.label??null,code});};
+ const emit=(e,code,a,b,flags,tail='')=>{lines.push([code,...a,...b,flags,...(tail?[tail]:[])].join(' '));if(e)mapping.push({uid:e.uid??null,label:e.label??null,code,index:lines.filter(l=>!l.startsWith('$ ')&&!l.startsWith('34 ')).length-1});};
  const lab=(p,n,dir=1)=>emit(null,'207',p,[p[0]+32*dir,p[1]],0,'PWM_'+n);
  const two=(e,code,a,b,n1,n2,flags,tail)=>{emit(e,code,a,b,flags,tail);lab(a,n1,-1);lab(b,n2);};
  for(const [e,i] of [[da,1],[db,2]]){

@@ -258,6 +258,14 @@ try {
   assert.ok(['TimerElm','MosfetElm','PotElm','DCMotorElm'].every(t=>pwmCheck.types.includes(t)));
   assert.ok(pwmCheck.stats.samples>100&&pwmCheck.stats.low<1&&pwmCheck.stats.high>4,'PWM must show both output levels: '+JSON.stringify(pwmCheck.stats));
   report('Synthetic PWM timer output swings and motor import',true,true,0);
+  const [unifiedReport]=await Promise.all([page.waitForEvent('download'),pwmCard.locator('.original-conversion-report').click()]);
+  const unified=JSON.parse(await readFile(await unifiedReport.path(),'utf8'));
+  assert.equal(unified.adapter,'pwm-motor');assert.equal(unified.experimental,true);
+  page.once('dialog',d=>d.accept());await pwmCard.locator('.original-direct').click();
+  await page.waitForFunction(()=>document.querySelector('#original-status').textContent==='VSP-Prüfkandidat geladen');
+  assert.equal(await child().evaluate(()=>window.CircuitJS1.isRunning()),false);
+  assert.ok(await child().evaluate(()=>window.CircuitJS1.getElements().some(e=>e.getType()==='DCMotorElm')));
+  report('Unified VSP report and direct paused editor import',true,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

@@ -4,7 +4,8 @@ import {inspectOriginal} from './original-inspect.mjs';
 import {decodeVsp,convertDecoded} from './vsp.mjs';
 import {convertRegulator} from './vsp-regulator.mjs';
 import {convertPWM} from './vsp-pwm.mjs';
-export function setupOriginals({nativeHost,nativeRequest,report,download}){
+import {convertProject,conversionReport} from './vsp-convert.mjs';
+export function setupOriginals({nativeHost,nativeRequest,report,download,replaceCircuit}){
  const $=id=>document.getElementById(id);
  let files=[],busy=false;
  function status(s){$('original-status').textContent=s;}
@@ -43,6 +44,16 @@ export function setupOriginals({nativeHost,nativeRequest,report,download}){
         output.textContent=['VoltSim-Projekt: '+data.name,'Elementdatensätze: '+data.records,'Leitungen: '+a.wires.length+' · geroutet: '+a.routedWires+' · Segmente: '+a.segmentCount,'Geometrische Gruppen: '+a.candidateNets.length,'Scope-Zuordnungen: '+a.scope.length,'','Bauteiltypen:',...Object.entries(a.counts).map(([k,v])=>k+' × '+v),'','Modellzuordnung (Kandidaten):',...a.records.filter(r=>r.label).slice(0,100).map(r=>r.label+' · '+r.name+' → '+(r.engine||'—')+' · '+r.status),'',...a.warnings].join('\n');
         const saveAnalysis=document.createElement('button');saveAnalysis.textContent='Analyse exportieren';saveAnalysis.className='original-analysis-export';
         saveAnalysis.onclick=()=>download('vsp-analyse.json',JSON.stringify(a,null,2),'text/plain');analysis.append(saveAnalysis);
+        const direct=document.createElement('button');direct.className='original-direct';direct.textContent='Konvertieren und im Editor öffnen (experimentell)';
+        direct.onclick=async()=>{direct.disabled=true;try{
+          const c=convertProject(x.data);
+          output.textContent='Adapter: '+c.adapter+'\nScope-Zuordnungen: '+c.scope.filter(s=>s.status==='target-identified').length+' von '+c.scope.length+' Zielreferenzen erkannt\n'+c.warnings.join('\n');
+          if(!confirm('Experimentelle Konvertierung mit Modellannahmen. Aktuelle Schaltung ersetzen?'))return;
+          await replaceCircuit(c.circuit);status('VSP-Prüfkandidat geladen');
+        }catch(e){status('VSP-Konvertierung abgelehnt');report(e);}finally{direct.disabled=false;}};
+        const audit=document.createElement('button');audit.className='original-conversion-report';audit.textContent='Konvertierungsbericht exportieren';
+        audit.onclick=()=>{try{download('vsp-konvertierung.json',JSON.stringify(conversionReport(convertProject(x.data),x.hash),null,2),'text/plain');}catch(e){report(e);}};
+        analysis.append(direct,audit);
         const convert=document.createElement('button');convert.className='original-convert';convert.textContent='CircuitJS-Datei erzeugen';
         convert.onclick=()=>{try{const c=convertDecoded(x.data);output.textContent='Konvertiert: '+c.converted+' elektrische Elemente, '+c.groundCount+' Massebezüge\n'+c.warnings.join('\n');download('voltsim-konvertiert.txt',c.circuit,'text/plain');}catch(e){output.textContent='Konvertierung abgelehnt: '+e.message;report(e);}};
         analysis.append(convert);

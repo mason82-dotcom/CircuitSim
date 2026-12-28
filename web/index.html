@@ -31,7 +31,7 @@ $('focus').onclick=()=>{const hide=$('focus').getAttribute('aria-pressed')!=='tr
 $('example').onchange=async()=>{const key=$('example').value;$('example').value='';if(!sim||busy||!['dc-divider','rc-charge','ac-rms'].includes(key))return;if(!confirm('Aktuelle Schaltung durch Referenzschaltung ersetzen?'))return;tools.stopCapture();const target=sim;busy=true;enable(false);$('error').textContent='';try{target.setSimRunning(false);const res=await fetch('./examples/'+key+'.txt');if(!res.ok)throw Error('Referenzschaltung nicht verfügbar');await target.importCircuit(await res.text(),false);target.setSimRunning(false);}catch(e){report(e);}finally{busy=false;tick();}};
 async function replaceCircuit(text){if(!sim||busy)throw Error('Engine nicht verfügbar');tools.stopCapture();const target=sim;busy=true;enable(false);try{target.setSimRunning(false);await target.importCircuit(text,false);target.setSimRunning(false);}finally{busy=false;tick();}}
 const tools=setupTools({getSim:()=>busy?null:sim,report,download,replaceCircuit,requestBackup:()=>{if(nativeHost)nativeRequest({action:'import'},'backup');else $('backup-file').click();}});
-const originals=setupOriginals({nativeHost,nativeRequest,report,download});
+const originals=setupOriginals({nativeHost,nativeRequest,report,download,replaceCircuit});
 if(nativeHost&&window.CircuitSimNative){
  window.CircuitSimNative.onmessage=async event=>{
    nativePending=false;
