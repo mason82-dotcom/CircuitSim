@@ -7,8 +7,8 @@ android {
         applicationId 'io.github.mason82dotcom.circuitsim'
         minSdk 26
         targetSdk 37
-        versionCode 26
-        versionName '0.2.24-dev'
+        versionCode 27
+        versionName '0.2.25-dev'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     compileOptions {

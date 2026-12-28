@@ -351,6 +351,31 @@ try {
   assert.ok(jfResult.amps.every(i=>Number.isFinite(i)&&i>.0001&&i<.1),'JFET comparison current '+JSON.stringify(jfResult));
   assert.ok(jfResult.amps.every((i,k)=>Math.abs(i-jfResult.leds[k])<1e-6),'JFET branch KCL '+JSON.stringify(jfResult));
   report('Synthetic JFET comparison branch currents',jfResult.amps,true,0);
+  const {triodeFixture,optoFixture}=await import('./fixtures/vsp-isolated-synthetic.mjs');
+  const {convertTriode,convertOptocoupler}=await import('../web/vsp-isolated.mjs');
+  const trTarget=convertTriode(JSON.stringify(triodeFixture()));
+  await child().evaluate(async text=>{
+    const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);
+    window.__tri={min:Infinity,max:-Infinity,n:0};
+    s.ontimestep=()=>{if(s.getTime()>.08){const v=s.getNodeVoltage('TRIODE_OUT');if(Number.isFinite(v)){window.__tri.min=Math.min(window.__tri.min,v);window.__tri.max=Math.max(window.__tri.max,v);window.__tri.n++;}}};s.setSimRunning(true);
+  },trTarget.circuit);
+  await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>.12,null,{timeout:60000});
+  const triResult=await child().evaluate(()=>{const s=window.CircuitJS1;s.setSimRunning(false);s.ontimestep=null;return {stats:window.__tri,types:s.getElements().map(e=>e.getType())};});
+  assert.ok(triResult.types.includes('TriodeElm')&&triResult.stats.n>100&&triResult.stats.max-triResult.stats.min>.1,'Triode output: '+JSON.stringify(triResult));
+  report('Synthetic triode amplifier output swing',triResult.stats,true,0);
+  const lampCurrents=[];
+  for(const position of [1,0]){
+    const target=convertOptocoupler(JSON.stringify(optoFixture(position)));
+    await child().evaluate(async text=>{const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);s.setSimRunning(true);},target.circuit);
+    await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>.04,null,{timeout:60000});
+    const result=await child().evaluate(()=>{const s=window.CircuitJS1;s.setSimRunning(false);const e=s.getElements();return {lamp:Math.abs(e.find(x=>x.getType()==='LampElm').getCurrent()),input:Math.abs(e.find(x=>x.getType()==='ResistorElm').getCurrent()),types:e.map(x=>x.getType())};});
+    assert.ok(result.types.includes('OptocouplerElm')&&result.types.filter(t=>t==='GroundElm').length===1);
+    lampCurrents.push(result.lamp);
+    if(position===1)assert.ok(result.input<1e-6,'Open input current '+result.input);
+    else assert.ok(result.input>.001,'Closed input current '+result.input);
+  }
+  assert.ok(lampCurrents[0]<1e-5&&lampCurrents[1]>.001,'Optocoupler lamp currents '+JSON.stringify(lampCurrents));
+  report('Synthetic isolated optocoupler switch off/on',lampCurrents,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

@@ -92,3 +92,5 @@ Erweitertes VSP-Modellinventar für 26 zusätzliche Datensatztypen, einschließl
 Experimenteller Relaxationsnetz-Konverter für DIAC- und Funkenstrecken-Originalfamilien. Strenge 6-Knoten-Prüfung, übernommene Schwellenschalter-/LED-Parameter, Modellannahmen und Messgerät-Ersatz dokumentiert. Nur Simulation.
 
 Experimenteller JFET-Vergleichsadapter mit sieben Knoten, expliziter Gate-Source-Verbindung, belastetem Spannungsteiler und zwei Strommesszweigen. Modellannahme Kn=beta und Messgeräte-Idealisierung dokumentiert.
+
+Experimentelle Trioden-/Optokoppler-Adapter: strikte sieben Knotengruppen, getrenntes Ausgangsnetz, dokumentierte Standardkennlinien, Pot-Endlagen und Lampenparameter. Keine physikalische Isolationsfreigabe.

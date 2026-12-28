@@ -101,3 +101,7 @@ CI 52331292172 unit tests PASS; real engine synthetic DIAC test measured steady 
 ## JFET comparison adapter (0.2.24-dev)
 
 Strict seven-node JFET/resistor comparison, with explicit gate-source connection, loaded linear supply potentiometer, two ideal ammeters and two independent LED models. Source geometry checked without implicit wire intersections; target uses labeled nets. JFET threshold retained and Kn mapped directly to legacy beta as an explicitly unverified model assumption. Gate diode is upstream default, meter precision omitted, potentiometer can be quantized. No arbitrary JFET topology or model equivalence claim. Synthetic unit and engine tests verify two finite branch currents and KCL. No originals or keys committed.
+
+## Triode and isolated switch candidates (0.2.25-dev)
+
+Strict seven-node triode and optocoupler topologies, explicit wire geometry, separate output return for optocoupler. Triode export contains no characteristic parameters: target default mu=93/kg1=680 assumed. Pot end positions clamped to 0.005–0.995, explicitly reported. Optocoupler uses upstream default CTR scale/LED/transistor model, lamp nominal power/voltage and thermal times preserved, initial temperature 300 K assumed. Switch position preserved, convention inferred. No common ground wire across the optocoupler; solver may add numerical floating-network reference. No real isolation safety or original electrical-equivalence claim. Independent synthetic topology/rejection tests and engine output swing / off-on test. Original data not committed.

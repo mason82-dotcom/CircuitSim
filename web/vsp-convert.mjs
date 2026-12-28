@@ -5,6 +5,7 @@ import {convertPWM} from './vsp-pwm.mjs';
 import {convertPassive} from './vsp-passive.mjs';
 import {convertRelaxation} from './vsp-relaxation.mjs';
 import {convertJfet} from './vsp-jfet.mjs';
+import {convertTriode,convertOptocoupler} from './vsp-isolated.mjs';
 import {scopeProperty} from './vsp-scope-property.mjs';
 
 export function convertProject(input){
@@ -20,8 +21,10 @@ export function convertProject(input){
  if(relaxation&&(pwm||regulator))throw Error('Gemischte Relaxations-Topologie nicht unterstützt');
  const jfet=types.has('NJFet');
  if(jfet&&(pwm||regulator||relaxation))throw Error('Gemischte JFET-Topologie nicht unterstützt');
- const adapter=pwm?'pwm-motor':regulator?'opv-regulator':relaxation?'relaxation':jfet?'jfet-comparison':passive?'grounded-passive':'series-rlc';
- const result=pwm?convertPWM(input):regulator?convertRegulator(input):relaxation?convertRelaxation(input):jfet?convertJfet(input):passive?convertPassive(input):convertDecoded(input);
+ const triode=types.has('Triode'),opto=types.has('OptoCoupler');
+ if((triode&&opto)||((triode||opto)&&(pwm||regulator||relaxation||jfet)))throw Error('Gemischte Spezialtopologie nicht unterstützt');
+ const adapter=pwm?'pwm-motor':regulator?'opv-regulator':relaxation?'relaxation':jfet?'jfet-comparison':triode?'triode-amplifier':opto?'isolated-switch':passive?'grounded-passive':'series-rlc';
+ const result=pwm?convertPWM(input):regulator?convertRegulator(input):relaxation?convertRelaxation(input):jfet?convertJfet(input):triode?convertTriode(input):opto?convertOptocoupler(input):passive?convertPassive(input):convertDecoded(input);
  const byId=new Map();
  for(const e of content.elements){
   if(typeof e.uid!=='string'||!e.uid)continue;
