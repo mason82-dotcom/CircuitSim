@@ -3,6 +3,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      preview_android18:
+        description: 'Also run Android 18 Beta compatibility (if image available)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -69,17 +74,23 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install stable Android SDK 37
+        run: bash scripts/android-sdk.sh platform
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '9.6.0'
       - name: Build debug APK and instrumentation APK
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
       - name: Verify APK signature
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-Android-lint
+          path: android/app/build/reports/lint-results-debug.*
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: CircuitSim-Android-debug
@@ -90,3 +101,35 @@ jobs:
           name: CircuitSim-Android-instrumentation
           path: android/app/build/outputs/apk/androidTest/debug/*.apk
           if-no-files-found: error
+  emulator:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(inputs.preview_android18 == true && '[36,37,38]' || '[36,37]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: CircuitSim-Android-debug
+          path: apks/app
+      - uses: actions/download-artifact@v4
+        with:
+          name: CircuitSim-Android-instrumentation
+          path: apks/test
+      - name: Enable KVM
+        run: |
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Install SDK and run offline instrumentation
+        env:
+          API: ${{ matrix.api }}
+        run: bash scripts/android-emulator-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-Android-API-${{ matrix.api }}-evidence
+          path: android-test-results/
+          if-no-files-found: warn

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p android-test-results
+source scripts/android-sdk.sh
+API="${API:-37}"
+case "$API" in 36|37|38) ;; *) exit 2;; esac
+CHANNEL=0
+[[ "$API" != 38 ]] || CHANNEL=3
+"$SDKMANAGER" --list --channel="$CHANNEL" > android-test-results/sdk-packages.txt
+# Choose only an exact numeric API image, or the official named Android 18 preview if listed.
+IMAGE="$(awk -F'|' -v api="$API" '
+ {gsub(/^[ \t]+|[ \t]+$/,"",$1); if($1=="system-images;android-"api";google_apis;x86_64") print $1}
+ ' android-test-results/sdk-packages.txt | head -n1)"
+if [[ -z "$IMAGE" && "$API" == 38 ]]; then
+  IMAGE="$(awk -F'|' 'tolower($0) ~ /android 18/ {gsub(/^[ \t]+|[ \t]+$/,"",$1);if($1~/^system-images;[^;]+;google_apis;x86_64$/)print $1}' android-test-results/sdk-packages.txt | head -n1)"
+fi
+[[ -n "$IMAGE" ]] || { echo "No matching Android $API system image published in SDK repository"; exit 1; }
+printf '%s\n' "$IMAGE" > android-test-results/image.txt
+"$SDKMANAGER" --install --channel="$CHANNEL" "platform-tools" "emulator" "$IMAGE"
+ADB="$ANDROID_HOME/platform-tools/adb"
+EMULATOR="$ANDROID_HOME/emulator/emulator"
+AVD="circuitsim-api-$API"
+printf 'no\n' | "$AVDMANAGER" create avd --force --name "$AVD" --package "$IMAGE"
+"$EMULATOR" -avd "$AVD" -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 > android-test-results/emulator.log 2>&1 &
+PID=$!
+cleanup(){
+  "$ADB" logcat -d > android-test-results/logcat.txt 2>&1 || true
+  "$ADB" exec-out screencap -p > android-test-results/screenshot.png 2>/dev/null || true
+  "$ADB" emu kill >/dev/null 2>&1 || true
+  kill "$PID" 2>/dev/null || true
+}
+trap cleanup EXIT
+timeout 240 "$ADB" wait-for-device
+for i in {1..120}; do
+  [[ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" != 1 ]] || break
+  sleep 2
+done
+[[ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+"$ADB" shell getprop > android-test-results/device-properties.txt
+ACTUAL="$("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')"
+[[ "$ACTUAL" == "$API" ]] || { echo "Expected API $API, got $ACTUAL"; exit 1; }
+"$ADB" shell input keyevent 82
+"$ADB" shell dumpsys webviewupdate > android-test-results/webview.txt
+"$ADB" install -r apks/app/app-debug.apk
+TEST_APK="$(find apks/test -name '*.apk' -print -quit)"
+[[ -n "$TEST_APK" ]]
+"$ADB" install -r "$TEST_APK"
+"$ADB" shell svc wifi disable
+"$ADB" shell svc data disable
+"$ADB" shell settings put global airplane_mode_on 1
+"$ADB" shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true
+"$ADB" shell dumpsys connectivity > android-test-results/connectivity.txt
+timeout 600 "$ADB" shell am instrument -w -r io.github.mason82dotcom.circuitsim.test/androidx.test.runner.AndroidJUnitRunner | tee android-test-results/instrumentation.txt
+grep -Eq '^OK \([1-9][0-9]* tests?\)' android-test-results/instrumentation.txt
+! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' android-test-results/instrumentation.txt

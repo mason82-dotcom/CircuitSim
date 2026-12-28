@@ -16,3 +16,9 @@ Ziel: OnePlus 13R und aktuelle Android System WebView. Vorab: Debug-APK aus CI, 
 | Audio/Sensoren | nur nach gezielter Implementierung und Berechtigungsprüfung | offen |
 
 Die Android-App verwendet WebViewAssetLoader und eine originbeschränkte Nachrichtenbrücke für Text-/CSV-Export. Keine generische native JavaScript-Schnittstelle. Android System WebView muss aktuelle ECMAScript-Module unterstützen. Nicht für sicherheitskritische Auslegung freigegeben.
+
+## Android 17 / 18 compatibility (2026-12-28)
+
+Stable compile/target 37, AGP 9.5.3, Gradle 9.6.0, WebKit 1.18.0, AndroidX Test Runner 1.7.0, JUnit 1.3.0, Espresso 3.7.0, UI Automator 2.4.0. Android 18 API 38 is preview only; optional emulator test of the stable-target APK (no preview compilation). The CI installs SDK packages directly, avoiding the obsolete tools package requested by setup-android v3 in run 52294051878. Matrix API 36/37 is required; API 38 is explicitly selected on manual workflow dispatch. Missing image is a failure, not a pass. Evidence includes exact system image, SDK properties, WebView version, connectivity, instrumentation log and screenshot. No device or emulator run is marked PASS until CI actually succeeds.
+
+Official references: https://developer.android.com/build/releases/agp-9-5-0-release-notes ; https://developer.android.com/jetpack/androidx/releases/webkit ; https://developer.android.com/jetpack/androidx/releases/test ; https://developer.android.com/jetpack/androidx/releases/test-uiautomator ; https://developer.android.com/about/versions/18/overview .

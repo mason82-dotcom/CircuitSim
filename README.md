@@ -39,10 +39,10 @@ Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Int
 
 ## Android (Entwicklerversion)
 
-Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 35, Version 0.1.0-dev. JDK 17, Gradle 8.9, Android SDK 35. Lokaler Build:
+Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.0-dev. JDK 17, Gradle 9.6.0, Android SDK 37. Lokaler Build:
 ```sh
 bash scripts/build.sh
 cd android
 gradle :app:assembleDebug :app:assembleDebugAndroidTest
 ```
-APK: `android/app/build/outputs/apk/debug/app-debug.apk`. CI baut und prüft Debug-Signatur; kein veröffentlichter Release-Key. Dateiimport und Export im Zusatzpanel über Android Storage Access Framework. Upstream-interne Download-/Audio-Funktionen noch nicht auf Android validiert. Der Instrumentationstest ist vorbereitet, wird auf einem angeschlossenen Gerät mit `gradle :app:connectedDebugAndroidTest` ausgeführt.
+APK: `android/app/build/outputs/apk/debug/app-debug.apk`. CI baut und prüft Debug-Signatur; Emulator-Tests auf API 36 und 37, optional API 38 via workflow_dispatch. kein veröffentlichter Release-Key. Dateiimport und Export im Zusatzpanel über Android Storage Access Framework. Upstream-interne Download-/Audio-Funktionen noch nicht auf Android validiert. Der Instrumentationstest wird in CI ausgeführt und kann auf einem angeschlossenen Gerät mit `gradle :app:connectedDebugAndroidTest` ausgeführt.
