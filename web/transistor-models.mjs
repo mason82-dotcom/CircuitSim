@@ -55,18 +55,21 @@ export function nativeDefinition(id,parameters={},options={}){
 }
 // Separate bench, current-limited by resistors. Signed supply and gate drive;
 // P-channel VT is stored internally in normalized, not physical Vgs convention.
-export function makeTransistorBench(id,parameters={},options={},state='on'){
+export function makeTransistorBench(id,parameters={},options={},state='on',point=null){
  need(['on','off'].includes(state),'Ungültiger Prüfzustand');
  const m=nativeDefinition(id,parameters,options),f=m.family,p=m.parameters,s=f.polarity;
- const drive=f.kind==='bjt'?(state==='on'?3:0):(f.kind==='jfet'||f.depletion?(state==='on'?0:p.VT-1):(state==='on'?p.VT+2:0));
+ const defaultDrive=f.kind==='bjt'?(state==='on'?3:0):(f.kind==='jfet'||f.depletion?(state==='on'?0:p.VT-1):(state==='on'?p.VT+2:0));
+ const drive=point===null?defaultDrive:point.driveV,supply=point===null?5:point.supplyV;
+ const loadOhm=point===null?1000:point.loadOhm,driveOhm=point===null?(f.kind==='bjt'?10000:1000):point.driveOhm;
+ need([drive,supply,loadOhm,driveOhm].every(v=>typeof v==='number'&&Number.isFinite(v))&&Math.abs(drive)<=25&&supply>=0&&supply<=25&&loadOhm>=10&&loadOhm<=1e9&&driveOhm>=10&&driveOhm<=1e9,'Ungültiger Kennlinien-Prüfpunkt');
  const lines=['<cir f="1" ts="0.0000025" ic="10" cb="50" pb="50" vr="5">',m.definition];
  const add=(...x)=>lines.push(elm(...x)),label=(x,y,n,dir=1)=>add('ln',[x,y,x+32*dir,y],{te:n});
  const rail=(x,y,v,n)=>{add('R',[x,y,x,y-32],{wf:0,fr:40,maxv:v,bias:0});label(x,y,n);};
  const resistor=(x,y,r,a,b)=>{add('r',[x,y,x+64,y],{r});label(x,y,a,-1);label(x+64,y,b);};
- rail(96,64,5*s,'SUP');rail(320,64,drive*s,'DRIVE');
+ rail(96,64,supply*s,'SUP');rail(320,64,drive*s,'DRIVE');
  add('g',[544,64,544,80]);label(544,64,'REF');
- resistor(96,160,1000,'SUP','OUT');
- resistor(320,160,f.kind==='bjt'?10000:1000,'DRIVE','CTRL');
+ resistor(96,160,loadOhm,'SUP','OUT');
+ resistor(320,160,driveOhm,'DRIVE','CTRL');
  const transistor=(x,y,control,output,common)=>{
   const tag=f.kind==='bjt'?'t':f.kind==='jfet'?'j':'f';
   add(tag,[x,y,x+64,y],f.kind==='bjt'?{pn:s,be:p.BF,mo:m.name}:{f:s<0?1:0,mo:m.name});
@@ -79,5 +82,5 @@ export function makeTransistorBench(id,parameters={},options={},state='on'){
  if(f.pair){transistor(96,272,'CTRL','OUT','MID');transistor(320,272,'MID','OUT','REF');}
  else transistor(96,272,'CTRL','OUT','REF');
  lines.push('</cir>');
- return {...m,driveV:drive*s,supplyV:5*s,state,circuit:lines.join('\n')+'\n'};
+ return {...m,driveV:drive*s,supplyV:supply*s,loadOhm,driveOhm,state,circuit:lines.join('\n')+'\n'};
 }
