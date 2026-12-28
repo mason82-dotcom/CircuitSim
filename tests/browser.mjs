@@ -430,6 +430,15 @@ try {
   assert.equal(mxRun.posts,16);assert.ok(mxRun.types.includes('DPDTSwitchElm'));
   assert.equal(Object.keys(mxRun.stats.seen).length,4,'Matrix logic states: '+JSON.stringify(mxRun));
   report('Synthetic LED matrix four logic states and linked DPDT',mxRun.stats,true,0);
+  const {discreteFixture}=await import('./fixtures/vsp-discrete-synthetic.mjs');
+  const {convertDiscreteRegulator}=await import('../web/vsp-discrete.mjs');
+  const dcTarget=convertDiscreteRegulator(JSON.stringify(discreteFixture()));
+  await child().evaluate(async text=>{const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);s.setSimRunning(true);},dcTarget.circuit);
+  await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>.01,null,{timeout:60000});
+  const dcRun=await child().evaluate(names=>{const s=window.CircuitJS1;s.setSimRunning(false);return {input:s.getNodeVoltage(names.inputNode),output:s.getNodeVoltage(names.outputNode),ground:s.getNodeVoltage(names.groundNode),transistors:s.getElements().filter(e=>e.getType()==='TransistorElm').length};},dcTarget.modelDetails);
+  assert.equal(dcRun.transistors,2);
+  assert.ok(Math.abs(dcRun.input-12)<.001&&Math.abs(dcRun.ground)<.001&&dcRun.output>9&&dcRun.output<11.5,'Discrete follower reference '+JSON.stringify(dcRun));
+  report('Synthetic discrete PNP/NPN follower reference',dcRun,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

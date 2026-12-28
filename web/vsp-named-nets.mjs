@@ -4,7 +4,7 @@ import {wireVertices} from './vsp-analysis.mjs';
 import {anchor} from './vsp-isolated.mjs';
 const need=(v,msg)=>{if(!v)throw Error(msg);};
 const key=p=>p.join(',');
-export function resolveNamedNets(elements,ports){
+export function resolveNamedNets(elements,ports,{explicitCrossings=false}={}){
  need(Array.isArray(elements)&&elements.length<=2000&&Array.isArray(ports)&&ports.length===elements.length,'Netzlistenformat ungültig');
  const parent=new Map(),points=new Map(),segments=[],terminals=[];
  function add(p){need(Array.isArray(p)&&p.length===2&&p.every(v=>Number.isSafeInteger(v)&&Math.abs(v)<=1000000),'Ungültiger Pin');const k=key(p);if(!parent.has(k)){parent.set(k,k);points.set(k,p);}return k;}
@@ -36,15 +36,20 @@ export function resolveNamedNets(elements,ports){
   if(!labels.has(name))labels.set(name,[]);
   labels.get(name).push({index:i,point:p,geometryRoot:root});
  }
- // Never infer T-junctions or crossing connectivity from interior coordinates.
+ const geometryEvidence={sameNetInteriorTouches:0,sameNetOverlaps:0,unconnectedCrossings:0};
+ // Optional policy accepts only already-connected overlaps or pure interior crossings; never unions geometry here.
  for(const p of points.values())for(const [a,b] of segments){
   const inner=a[0]===b[0]?p[0]===a[0]&&p[1]>Math.min(a[1],b[1])&&p[1]<Math.max(a[1],b[1]):p[1]===a[1]&&p[0]>Math.min(a[0],b[0])&&p[0]<Math.max(a[0],b[0]);
-  need(!inner,'Nicht aufgelöster Leitungsinnenpunkt');
+  if(inner){need(explicitCrossings&&find(key(p))===find(key(a)),'Nicht aufgelöster Leitungsinnenpunkt');geometryEvidence.sameNetInteriorTouches++;}
  }
  for(let i=0;i<segments.length;i++)for(let j=i+1;j<segments.length;j++){
   const [a,b]=segments[i],[c,d]=segments[j],lo=[Math.max(Math.min(a[0],b[0]),Math.min(c[0],d[0])),Math.max(Math.min(a[1],b[1]),Math.min(c[1],d[1]))],hi=[Math.min(Math.max(a[0],b[0]),Math.max(c[0],d[0])),Math.min(Math.max(a[1],b[1]),Math.max(c[1],d[1]))];
   if(lo[0]>hi[0]||lo[1]>hi[1])continue;
-  const k=key(lo);need(key(lo)===key(hi)&&[key(a),key(b)].includes(k)&&[key(c),key(d)].includes(k),'Leitungskreuzung oder Überlappung');
+  const k=key(lo),single=key(lo)===key(hi),end1=[key(a),key(b)].includes(k),end2=[key(c),key(d)].includes(k);
+  if(single&&end1&&end2)continue;
+  if(explicitCrossings&&find(key(a))===find(key(c))){geometryEvidence.sameNetOverlaps++;continue;}
+  if(explicitCrossings&&single&&!end1&&!end2&&!points.has(k)&&(a[0]===b[0])!==(c[0]===d[0])){geometryEvidence.unconnectedCrossings++;continue;}
+  throw Error('Leitungskreuzung oder Überlappung');
  }
  const geometryNetCount=new Set([...points.keys()].map(find)).size;
  for(const instances of labels.values())for(const p of instances.slice(1))join(instances[0].point,p.point);
@@ -54,5 +59,5 @@ export function resolveNamedNets(elements,ports){
  for(const t of terminals)roots.get(find(key(t.point))).terminals.push(t);
  for(const n of roots.values())need(n.terminals.length>=2,'Freies oder nicht vollständig angeschlossenes Netz '+(n.sourceName??n.name));
  const pinNets=ports.map(ps=>ps.map(p=>roots.get(find(key(p))).name));
- return {nets:[...roots.values()],pinNets,geometryNetCount,wireSegments:segments.length,namedGroups:[...labels].map(([name,instances])=>({name,instances,geometryGroupCount:new Set(instances.map(i=>i.geometryRoot)).size,target:roots.get(find(key(instances[0].point))).name}))};
+ return {nets:[...roots.values()],pinNets,geometryNetCount,geometryEvidence,wireSegments:segments.length,namedGroups:[...labels].map(([name,instances])=>({name,instances,geometryGroupCount:new Set(instances.map(i=>i.geometryRoot)).size,target:roots.get(find(key(instances[0].point))).name}))};
 }

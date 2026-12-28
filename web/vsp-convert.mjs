@@ -9,6 +9,7 @@ import {convertTriode,convertOptocoupler} from './vsp-isolated.mjs';
 import {convertFrequencyMeter,convertFM} from './vsp-signals.mjs';
 import {convertLedBar} from './vsp-ledbar.mjs';
 import {convertMatrix} from './vsp-matrix.mjs';
+import {convertDiscreteRegulator} from './vsp-discrete.mjs';
 import {scopeProperty} from './vsp-scope-property.mjs';
 
 export function convertProject(input){
@@ -20,7 +21,8 @@ export function convertProject(input){
  if(types.has('TrimmerCapacitor')&&!fm)throw Error('Trimmer nur in geprüftem FM-Topologiekandidaten unterstützt');
  const pwm=!frequency&&['IC555','MosfetN','DCMotor'].some(t=>types.has(t));
  const bar=types.has('LEDBar');
- const regulator=['Opamp','NTransistor'].some(t=>types.has(t))||(!bar&&types.has('ZenerDiode'));
+ const discrete=types.has('NamedNode')&&(types.has('NTransistor')||types.has('PTransistor'))&&!types.has('Opamp');
+ const regulator=!discrete&&(['Opamp','NTransistor'].some(t=>types.has(t))||(!bar&&types.has('ZenerDiode')));
  if(pwm&&regulator)throw Error('Gemischte Mehrpol-Topologie nicht unterstützt');
  const passive=types.has('Ground')||types.has('DCVoltage')||types.has('Rail');
  const relaxation=types.has('Diac')||types.has('SparkGap');
@@ -33,8 +35,9 @@ export function convertProject(input){
  if(bar&&(frequency||fm||pwm||regulator||relaxation||jfet||triode||opto))throw Error('Gemischte LED-Bar-Topologie nicht unterstützt');
  const matrix=types.has('LEDMatrix');
  if(matrix&&(bar||frequency||fm||pwm||regulator||relaxation||jfet||triode||opto))throw Error('Gemischte Matrix-Topologie nicht unterstützt');
- const adapter=matrix?'led-matrix':bar?'led-bar':frequency?'555-frequency':fm?'fm-slope':pwm?'pwm-motor':regulator?'opv-regulator':relaxation?'relaxation':jfet?'jfet-comparison':triode?'triode-amplifier':opto?'isolated-switch':passive?'grounded-passive':'series-rlc';
- const result=matrix?convertMatrix(input):bar?convertLedBar(input):frequency?convertFrequencyMeter(input):fm?convertFM(input):pwm?convertPWM(input):regulator?convertRegulator(input):relaxation?convertRelaxation(input):jfet?convertJfet(input):triode?convertTriode(input):opto?convertOptocoupler(input):passive?convertPassive(input):convertDecoded(input);
+ if(discrete&&(matrix||bar||frequency||fm||pwm||regulator||relaxation||jfet||triode||opto))throw Error('Gemischte diskrete Regler-Topologie nicht unterstützt');
+ const adapter=discrete?'discrete-regulator':matrix?'led-matrix':bar?'led-bar':frequency?'555-frequency':fm?'fm-slope':pwm?'pwm-motor':regulator?'opv-regulator':relaxation?'relaxation':jfet?'jfet-comparison':triode?'triode-amplifier':opto?'isolated-switch':passive?'grounded-passive':'series-rlc';
+ const result=discrete?convertDiscreteRegulator(input):matrix?convertMatrix(input):bar?convertLedBar(input):frequency?convertFrequencyMeter(input):fm?convertFM(input):pwm?convertPWM(input):regulator?convertRegulator(input):relaxation?convertRelaxation(input):jfet?convertJfet(input):triode?convertTriode(input):opto?convertOptocoupler(input):passive?convertPassive(input):convertDecoded(input);
  const byId=new Map();
  for(const e of content.elements){
   if(typeof e.uid!=='string'||!e.uid)continue;

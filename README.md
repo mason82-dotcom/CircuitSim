@@ -100,3 +100,5 @@ Experimentelle 555-Frequenzmess- und FM-Detektor-Adapter; Frequenzanzeige nach S
 Experimenteller LED-Bar-Konverter: sechs Einzel-LEDs mit separaten Widerständen und Zenerzweigen, übernommene Farbe/Helligkeit und dokumentiertes Ersatzmodell.
 
 Experimenteller Matrixadapter mit exakter Namensnetzauflösung, 8x8 LEDArray, gekoppeltem DPDT und neun Logikgattern. Modellannahmen und Originalnamen im Bericht.
+
+Diskreter Regler-Kandidat mit expliziter BJT-Pinzuordnung, benannten in/gnd/out-Netzen und optionaler konservativer Kreuzungsprüfung. Keine garantierte 5-V-Regelung.
