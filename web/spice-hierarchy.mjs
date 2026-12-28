@@ -39,13 +39,17 @@ export function flattenSubcircuits(text){
  function expand(b,bindings,stack){
   need(stack.length<8&&!stack.includes(b.name),'Rekursive/zu tiefe SUBCKT-Hierarchie');visited.add(b.name);
   const local=new Map(bindings);
+  const instanceNames=new Map(b.lines.filter(w=>w[0][0].toLowerCase()!=='x').map(w=>[w[0].toLowerCase(),w[0][0].toLowerCase()+'flat'+nextElm++]));
   const node=x=>{const n=x.toLowerCase();need(token.test(n)&&n!=='0','Globale Masse in hierarchischem SUBCKT nicht unterstützt');if(!local.has(n))local.set(n,fresh());return local.get(n);};
   for(const w of b.lines){
    const kind=w[0][0].toLowerCase();
    if(kind==='x'){const child=blocks.get(w.at(-1).toLowerCase());expand(child,child.pins.map((p,i)=>[p,node(w[i+1])]),[...stack,b.name]);continue;}
-   const count=({r:2,c:2,l:2,d:2,q:3,j:3,m:4})[kind];
-   need(count&&w.length===count+2,'Unbekannte oder nicht unterstützte Instanz '+w[0]);
-   out.push([kind+'flat'+nextElm++,...w.slice(1,count+1).map(node),w.at(-1)].join(' '));
+   const count=({r:2,c:2,l:2,d:2,q:3,j:3,m:4,e:4,g:4,f:2,h:2,v:2})[kind];
+   const controlled=kind==='f'||kind==='h';
+   need(count&&w.length===count+2+(controlled?1:0),'Unbekannte oder nicht unterstützte Instanz '+w[0]);
+   const reference=controlled?instanceNames.get(w[count+1].toLowerCase()):null;
+   if(controlled)need(reference&&reference.startsWith('v'),'Messquelle muss in derselben SUBCKT-Instanz liegen');
+   out.push([instanceNames.get(w[0].toLowerCase()),...w.slice(1,count+1).map(node),...(controlled?[reference]:[]),w.at(-1)].join(' '));
    need(out.length<=64,'Expandiertes SUBCKT zu groß');
   }
  }

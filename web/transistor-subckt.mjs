@@ -47,7 +47,17 @@ export function parseSubcircuit(text){
   }
   need(inside&&!ended,'Nicht unterstützte Direktive: '+head);
   need(token.test(head)&&!seen.has(head),'Ungültiger oder doppelter Elementname');seen.add(head);
-  const kind=head[0];need(['r','c','l','d','q','j','m'].includes(kind),'Nicht unterstütztes SUBCKT-Element '+head);
+  const kind=head[0];need(['r','c','l','d','q','j','m','e','g','f','h','v'].includes(kind),'Nicht unterstütztes SUBCKT-Element '+head);
+  if(['e','g','f','h','v'].includes(kind)){
+   const n=kind==='e'||kind==='g'?4:2;
+   const expected=n+2+(kind==='f'||kind==='h'?1:0);
+   need(words.length===expected&&words.slice(1,n+1).every(x=>token.test(x)),'Ungültige gesteuerte Quelle '+head);
+   const nodes=words.slice(1,n+1).map(x=>x.toLowerCase()),value=spiceNumber(words.at(-1));
+   need(Math.abs(value)<=1e9,'Quellenparameter außerhalb Bereich');
+   if(kind==='v')need(value===0,'Nur 0-V-Strommessquellen unterstützt');
+   if(kind==='f'||kind==='h')need(token.test(words[3]),'Ungültige Messquellenreferenz');
+   elements.push({name:head,kind,nodes,value,...(['f','h'].includes(kind)?{sensor:words[3].toLowerCase()}: {})});continue;
+  }
   const n=['r','c','l','d'].includes(kind)?2:kind==='m'?4:3;
   need(words.length===n+2&&words.slice(1,1+n).every(x=>token.test(x)),'Ungültige Pinzahl/Parameter: '+head);
   const nodes=words.slice(1,1+n).map(x=>x.toLowerCase());
@@ -61,6 +71,16 @@ export function parseSubcircuit(text){
   need(e.kind==='d'?m.id==='diode':e.kind==='q'?['npn','pnp'].includes(m.id):e.kind==='j'?['njfet','pjfet'].includes(m.id):['nmos','pmos','nmosd','pmosd'].includes(m.id),'Modelltyp passt nicht: '+e.name);
   if(e.kind==='m')need(e.nodes[2]===e.nodes[3],'MOS-Bulk muss mit Source verbunden sein; Body-Effekt nicht implementiert');
  }
+ // For F/H, replace one named ideal 0-V sensor by the native controlled
+ // source's integrated 0-V measurement branch. Shared sensors are rejected.
+ const sensors=new Map(elements.filter(e=>e.kind==='v').map(e=>[e.name,e]));
+ const usedSensors=new Set();
+ for(const e of elements.filter(e=>['f','h'].includes(e.kind))){
+  const v=sensors.get(e.sensor);need(v&&!usedSensors.has(v.name),'Fehlende oder mehrfach referenzierte 0-V-Messquelle '+e.sensor);
+  need(v.nodes[0]!==v.nodes[1],'Kurzgeschlossene Messquelle');
+  usedSensors.add(v.name);e.senseNodes=[...v.nodes];
+ }
+ need(usedSensors.size===sensors.size,'Unbenutzte 0-V-Messquelle');
  const used=new Set(elements.flatMap(e=>e.nodes));need(pins.every(p=>used.has(p)),'Unbenutzter externer Anschluss');
  need(!used.has('0')||pins.includes('0'),'Interne globale Masse nicht unterstützt');
  const connected=new Set([pins[0]]);for(let i=0;i<used.size;i++)for(const e of elements)if(e.nodes.some(n=>connected.has(n)))e.nodes.forEach(n=>connected.add(n));
@@ -94,6 +114,20 @@ export function makeSubcircuitBench(text,{outputPin,controlPin,commonPin,polarit
  resistor(loadOhm,'SUP','OUT');resistor(driveOhm,'DRIVE','CTRL');
  for(const e of sub.elements){
   if(e.kind==='r'){resistor(e.resistance,...e.nodes.map(net));continue;}
+  if(e.kind==='v')continue;
+  if(['e','g','f','h'].includes(e.kind)){
+   const [x,y]=slot(),[outp,outn]=e.nodes.map(net);
+   const currentControlled=e.kind==='f'||e.kind==='h';
+   const [inp,inn]=(currentControlled?e.senseNodes:e.nodes.slice(2)).map(net);
+   const tag=({e:'VCVS',g:'VCCS',f:'CCCS',h:'CCVS'})[e.kind];
+   // Small ChipElm: west posts (x,y),(x,y+16); east posts x+48.
+   // Current input branch positive direction follows SPICE V+ to V-;
+   // CCCS native output flows O- to O+, hence invert its gain.
+   const gain=e.kind==='f'?-e.value:e.value;
+   const expression=currentControlled?'('+gain+')*a':'('+gain+')*(a-b)';
+   add(tag,[x,y,x+48,y],{f:1,ic:2,ex:expression});
+   label(x,y,inp,-1);label(x,y+16,inn,-1);label(x+48,y,outp);label(x+48,y+16,outn);continue;
+  }
   if(['c','l','d'].includes(e.kind)){
    const [x,y]=slot(),a=e.kind==='c'?{c:e.value,iv:0,sr:0}:e.kind==='l'?{l:e.value,ic:0,sr:0}:{mo:models.get(e.model).name};
    add(e.kind,[x,y,x+64,y],a);label(x,y,net(e.nodes[0]),-1);label(x+64,y,net(e.nodes[1]));continue;
