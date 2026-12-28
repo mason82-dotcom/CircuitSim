@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Conservative evidence ledger for exact native placement variants.
+// A component appearing as a supporting element is not a dedicated test.
+import {readFile,mkdir,writeFile,appendFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,scope,filter,key});
+const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
+const all=()=>true;
+const cases=[
+ ...direct('native-logic-electrical.json',[
+  ['InverterElm',2,'binary truth table'],...['AndGateElm','NandGateElm','OrGateElm','NorGateElm','XorGateElm','XnorGateElm'].map(id=>[id,4,'two-input truth table'])
+ ]),
+ ...direct('native-sequential-electrical.json',[
+  ['DFlipFlopElm',6,'default rising-edge states'],['JKFlipFlopElm',11,'default falling-edge states'],
+  ['CounterElm',36,'four-bit count, wrap and reset'],['SipoShiftElm',20,'eight-bit shift and hold'],['PisoShiftElm',23,'eight-bit parallel load and serial shift']
+ ]),
+ ...direct('native-mixed-signal-electrical.json',[
+  ['ADCElm',20,'four-bit quantization and saturation'],['DACElm',18,'four-bit conversion and reference'],
+  ['MultiplexerElm',64,'four-to-one binary selection'],['DeMultiplexerElm',8,'one-to-four binary selection']
+ ]),
+ ...direct('native-opamp-electrical.json', [['OpAmpElm',6,'DC feedback, finite gain'],['ComparatorElm',2,'open-collector DC states']]),
+ ...direct('native-power-electrical.json', [['SCRElm',6,'DC trigger, hold and commutation'],['TriacElm',12,'same-sign gate quadrants'],['DiacElm',10,'both breakover polarities']]),
+ ...direct('native-electromechanical-electrical.json',[['RelayElm',4,'default SPDT pickup/dropout hysteresis'],['DCMotorElm',2,'stationary terminal behavior; no mechanical speed measurement']]),
+ ...direct('native-magnetic-electrical.json',[['TransformerElm',2,'linear loaded phasors'],['TappedTransformerElm',1,'symmetric center-tap phasors'],['InductorElm',2,'linear/saturated BE steps']]),
+ spec('native-triode-electrical.json','TriodeElm',4,'generic DC load lines',all),
+ ...direct('native-sensor-meter-electrical.json',[['ThermistorNTCElm',3,'static NTC points'],['LDRElm',3,'static LDR points'],['ProbeElm',1,'input loading'],['AmmeterElm',1,'DC current path'],['OhmMeterElm',1,'DC test current and load'],['WattmeterTrueElm',2,'DC and AC terminal power']]),
+ ...['ProbeElm','AmmeterElm','WattmeterTrueElm'].map(id=>spec('native-meter-display.json',id,3,'native display fields on DC, sine and square',all)),
+ spec('native-ccii-electrical.json','CC2Elm',2,'positive current-conveyor gain',r=>r.gain===1),
+ spec('native-ccii-electrical.json','CC2NegElm',2,'negative current-conveyor gain',r=>r.gain===-1),
+ spec('native-switch-electrical.json','AnalogSwitchElm',2,'switch transitions at two step sizes',all),
+ spec('nonlinear-capacitance-native.json','CapacitorElm',4,'opt-in nonlinear charge extension; not every capacitor variant',all),
+ ...[['NTransistorElm','npn',3],['PTransistorElm','pnp',3],['NMosfetElm','nmos',3],['PMosfetElm','pmos',3],['NJfetElm','njfet',2],['PJfetElm','pjfet',2]].map(([id,family,count])=>spec('transistor-electrical.json',id,count,'configured native transistor on/off and series-resistance where applicable; not all built-in models',r=>r.family===family,'results')),
+ ...[['NTransistorElm','npn'],['PTransistorElm','pnp'],['NMosfetElm','nmos'],['PMosfetElm','pmos'],['NJfetElm','njfet'],['PJfetElm','pjfet']].map(([id,family])=>spec('transistor-curves.json',id,3,'configured transfer curve; not all built-in models',r=>r.id===family)),
+ ...[['NMosfetElm','nmos'],['PMosfetElm','pmos']].map(([id,family])=>spec('transistor-charge.json',id,1,'fixed-capacitance gate charge',r=>r.id===family)),
+ ...[['VCVSElm',['vcvs','behavior-voltage-square']],['VCCSElm',['vccs','vccs-negative','behavior-current-clamped','behavior-current-negative']],['CCCSElm',['cccs','cccs-reversed-sense']],['CCVSElm',['ccvs']]].map(([id,names])=>spec('transistor-controlled.json',id,names.length,'controlled source conversion and measured transfer',r=>names.includes(r.name)))
+];
+const passed=r=>r.pass===true||(r.pass===undefined&&r.status==='PASS');
+function stage(report,rows,expected){
+ if(!report)return 'NOT_RUN';
+ if(rows.some(r=>!passed(r)))return 'FAIL';
+ if(report.pass!==true||rows.length!==expected)return 'INCOMPLETE';
+ return 'PASS';
+}
+function coverageState(groups){
+ if(!groups.length)return 'NO_DEDICATED_EVIDENCE';
+ if(groups.some(g=>g.status==='FAIL'))return 'FAIL';
+ if(groups.every(g=>g.status==='PASS'))return 'PASS_SCOPED';
+ if(groups.some(g=>g.status==='PASS'))return 'PARTIAL';
+ return groups.every(g=>g.status==='NOT_RUN')?'NOT_RUN':'INCOMPLETE';
+}
+export const evidenceFiles=[...new Set(['native-catalog.json','native-construction.json','native-preview.json',...cases.map(c=>c.file)])];
+export function buildCoverage(reports,{commit=null,runId=null}={}){
+ const catalog=reports['native-catalog.json'],construction=reports['native-construction.json'],preview=reports['native-preview.json'];
+ const placement=catalog?.placement??[],built=construction?.rows??[],previews=preview?.rows??[];
+ // Placement list and construction list are actual observations, not a hardcoded inventory.
+ // The catalogue report may be absent on a failed build; distinguish incomplete inventory.
+ const ids=[...new Set([...placement,...built].map(r=>r.id).filter(x=>typeof x==='string'))].sort();
+ const rows=ids.map(id=>{
+  const groups=cases.filter(c=>c.id===id).map(c=>{
+   const report=reports[c.file],items=(report?.[c.key??'rows']??[]).filter(c.filter);
+   return {file:c.file,scope:c.scope,expected:c.count,observed:items.length,passed:items.filter(passed).length,status:stage(report,items,c.count)};
+  });
+  const pr=previews.filter(r=>r.id===id);
+  return {id,placement:stage(catalog,placement.filter(r=>r.id===id),1),
+   construction:stage(construction,built.filter(r=>r.id===id),1),
+   preview:pr.length?stage(preview,pr,1):'NOT_RUN',electrical:coverageState(groups),evidence:groups};
+ });
+ const expected=catalog?.coverage?.placeable??construction?.expected??null;
+ const inventoryComplete=expected===150&&rows.length===expected&&placement.length===expected&&built.length===expected&&rows.every(r=>r.placement==='PASS'&&r.construction==='PASS');
+ const counts=Object.fromEntries(['PASS_SCOPED','PARTIAL','FAIL','INCOMPLETE','NOT_RUN','NO_DEDICATED_EVIDENCE'].map(s=>[s,rows.filter(r=>r.electrical===s).length]));
+ return {format:'circuitsim-native-coverage',version:1,commit,runId,expected,inventoryComplete,
+  structuralPass:rows.filter(r=>r.placement==='PASS'&&r.construction==='PASS').length,counts,
+  missingReports:evidenceFiles.filter(file=>!reports[file]),
+  mappedButUnobserved:[...new Set(cases.map(c=>c.id))].filter(id=>!ids.includes(id)),
+  scope:'PASS_SCOPED means the dedicated configured fixtures passed, not every parameter, model or variant. Supporting elements and composite substitute circuits do not confer coverage. No VoltSim equivalence inferred.',
+  rows};
+}
+async function main(){
+ const dir=resolve(process.argv[2]??'test-results'),reports={},readErrors=[];
+ for(const file of evidenceFiles){
+  try{reports[file]=JSON.parse(await readFile(resolve(dir,file),'utf8'));}
+  catch(e){if(e.code!=='ENOENT')readErrors.push({file,error:String(e.message??e)});}
+ }
+ const result={...buildCoverage(reports,{commit:process.env.GITHUB_SHA??null,runId:process.env.GITHUB_RUN_ID??null}),readErrors};
+ await mkdir(dir,{recursive:true});
+ await writeFile(resolve(dir,'native-coverage.json'),JSON.stringify(result,null,2)+'\n');
+ console.log(JSON.stringify({expected:result.expected,inventoryComplete:result.inventoryComplete,structuralPass:result.structuralPass,counts:result.counts,missingReports:result.missingReports,mappedButUnobserved:result.mappedButUnobserved,readErrors}));
+ if(process.env.GITHUB_STEP_SUMMARY){
+  const md=['## Native placement coverage','',result.scope,'','| Result | Variants |','|---|---:|','| Structural PASS | '+result.structuralPass+' / '+(result.expected??'?')+' |',...Object.entries(result.counts).map(([k,v])=>'| '+k+' | '+v+' |'),'','| Variant | Structural | Electrical |','|---|---|---|',...result.rows.map(r=>'| '+r.id.replaceAll('|','\\|')+' | '+r.construction+' | '+r.electrical+' |'),''].join('\n');
+  await appendFile(process.env.GITHUB_STEP_SUMMARY,md);
+ }
+ // Preserve the original suite gates. The ledger may be incomplete on a failed build.
+ if(readErrors.length)process.exitCode=1;
+}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url)await main();

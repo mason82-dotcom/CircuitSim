@@ -69,6 +69,9 @@ jobs:
             if node "$suite"; then echo "PASS $suite"; else echo "FAIL $suite"; FAILED=1; fi
           done
           exit "$FAILED"
+      - name: Generate per-variant native acceptance ledger
+        if: always()
+        run: node scripts/native-coverage.mjs
       - name: Upstream simulator regression suite
         working-directory: .engine/ts
         run: npm run test:app -- --dist capac.txt lrc.txt fullrect-sc.txt
