@@ -1,5 +1,18 @@
 package io.github.mason82dotcom.circuitsim;
 import android.content.Intent;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.provider.MediaStore;
+import android.app.Activity;
+import android.app.Instrumentation;
+import androidx.test.espresso.intent.Intents;
+import static androidx.test.espresso.intent.Intents.intending;
+import static androidx.test.espresso.intent.Intents.intended;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
+import java.nio.charset.StandardCharsets;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.ByteArrayOutputStream;
 import android.webkit.WebView;
 import android.content.pm.PackageManager;
 import androidx.test.uiautomator.UiDevice;
@@ -70,6 +83,54 @@ public class EngineSmokeTest {
             waitTrue(restored,"document.querySelector('#project-status').textContent==='Geladen'");
             waitTrue(restored,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===1");
         } finally { restored.runOnUiThread(restored::finish); }
+    }
+    @Test public void nativeDocumentRoundTrip() throws Exception {
+        var instr=InstrumentationRegistry.getInstrumentation();
+        var resolver=instr.getTargetContext().getContentResolver();
+        // MediaStore Downloads is a real content provider. The picker result is
+        // stubbed to a test-owned URI; no reliance on OEM picker labels or paths.
+        org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT>=29);
+        ContentValues meta=new ContentValues();
+        meta.put(MediaStore.Downloads.DISPLAY_NAME,"circuitsim-test-"+System.nanoTime()+".txt");
+        meta.put(MediaStore.Downloads.MIME_TYPE,"text/plain");
+        Uri uri=resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,meta);
+        assertNotNull(uri);
+        MainActivity a=null;
+        Intents.init();
+        try {
+            a=launch();ready(a);
+            final MainActivity screen=a;
+            Intent result=new Intent().setData(uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(new Instrumentation.ActivityResult(Activity.RESULT_OK,result));
+            evaluate(screen,"(()=>{const s=document.querySelector('#frame').contentWindow.CircuitJS1;fetch('./examples/dc-divider.txt').then(r=>r.text()).then(t=>s.importCircuit(t,false)).then(()=>s.setSimRunning(true));return true;})()");
+            waitTrue(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===2");
+            evaluate(screen,"document.querySelector('#save').click();true");
+            waitTrue(screen,"document.querySelector('#native-file-status').textContent==='Datei gespeichert'");
+            intended(hasAction(Intent.ACTION_CREATE_DOCUMENT));
+            String exported;
+            try(InputStream in=resolver.openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                assertNotNull(in);byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+                exported=out.toString("UTF-8");
+            }
+            assertTrue("nonempty circuit export",exported.length()>30);
+            evaluate(screen,"(()=>{const s=document.querySelector('#frame').contentWindow.CircuitJS1;fetch('./examples/ac-rms.txt').then(r=>r.text()).then(t=>s.importCircuit(t,false));return true;})()");
+            waitTrue(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===1");
+            intending(hasAction(Intent.ACTION_OPEN_DOCUMENT)).respondWith(new Instrumentation.ActivityResult(Activity.RESULT_OK,result));
+            evaluate(screen,"document.querySelector('#load').click();true");
+            waitTrue(screen,"document.querySelector('#native-file-status').textContent==='Schaltung importiert'");
+            intended(hasAction(Intent.ACTION_OPEN_DOCUMENT));
+            evaluate(screen,"document.querySelector('#run').click();true");
+            waitTrue(screen,"(()=>{const a=document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm');return a.length===2&&a.every(e=>Math.abs(Math.abs(e.getVoltageDiff())-5)<.005)})()");
+            // A malformed UTF-8 payload must be rejected before reaching the engine.
+            try(OutputStream out=resolver.openOutputStream(uri,"wt")){assertNotNull(out);out.write(new byte[]{(byte)0xc3,0x28});}
+            evaluate(screen,"document.querySelector('#load').click();true");
+            waitTrue(screen,"document.querySelector('#native-file-status').textContent==='Dateivorgang fehlgeschlagen'");
+            waitTrue(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===2");
+        } finally {
+            if(a!=null){final MainActivity screen=a;screen.runOnUiThread(screen::finish);}
+            Intents.release();resolver.delete(uri,null,null);
+        }
     }
     @Test public void packagedEngineAndDC() throws Exception {
         var instr=InstrumentationRegistry.getInstrumentation();

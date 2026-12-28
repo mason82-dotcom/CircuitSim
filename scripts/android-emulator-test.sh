@@ -60,5 +60,5 @@ TEST_APK="$(find apks/test -name '*.apk' -print -quit)"
 "$ADB" shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true
 "$ADB" shell dumpsys connectivity > android-test-results/connectivity.txt
 timeout 600 "$ADB" shell am instrument -w -r io.github.mason82dotcom.circuitsim.test/androidx.test.runner.AndroidJUnitRunner | tee android-test-results/instrumentation.txt
-grep -Eq '^OK \(([2-9]|[1-9][0-9]+) tests?\)' android-test-results/instrumentation.txt
+grep -Eq '^OK \(([3-9]|[1-9][0-9]+) tests?\)' android-test-results/instrumentation.txt
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' android-test-results/instrumentation.txt

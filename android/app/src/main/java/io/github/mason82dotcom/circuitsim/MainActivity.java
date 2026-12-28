@@ -10,9 +10,16 @@ import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.Toast;
 import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CodingErrorAction;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
@@ -21,11 +28,14 @@ import org.json.JSONObject;
 public final class MainActivity extends Activity {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     static final String HOME = ORIGIN + "/assets/site/index.html";
-    private static final int OPEN = 10, SAVE = 11;
+    private static final int OPEN = 10, SAVE = 11, IMPORT = 12;
+    private static final int MAX_IMPORT = 2 * 1024 * 1024;
     private static final int MAX_EXPORT = 32 * 1024 * 1024;
     WebView web;
     private ValueCallback<Uri[]> chooser;
     private byte[] pendingExport;
+    private JavaScriptReplyProxy pendingReply;
+    private final ExecutorService documentIO = Executors.newSingleThreadExecutor();
 
     private boolean local(Uri u) {
         return "https".equals(u.getScheme()) && "appassets.androidplatform.net".equals(u.getHost())
@@ -78,6 +88,7 @@ public final class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if(pendingReply!=null){cb.onReceiveValue(null);return true;}
                 if (chooser != null) chooser.onReceiveValue(null);
                 chooser = cb;
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
@@ -93,38 +104,93 @@ public final class MainActivity extends Activity {
                     if (!isMainFrame || !ORIGIN.equals(origin.toString()) || !local(Uri.parse(view.getUrl()))) return;
                     try {
                         JSONObject json = new JSONObject(message.getData());
-                        if (!"export".equals(json.optString("action"))) return;
+                        String action = json.optString("action");
+                        if (pendingReply != null || chooser != null) {
+                            send(reply,"error","Dateivorgang bereits aktiv",null); return;
+                        }
+                        if ("import".equals(action)) {
+                            pendingReply=reply;
+                            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                                .setType("*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            try { startActivityForResult(i,IMPORT); }
+                            catch(Exception e) { finishDocument("error","Dateiauswahl nicht verfügbar",null); }
+                            return;
+                        }
+                        if (!"export".equals(action)) { send(reply,"error","Unbekannter Dateivorgang",null); return; }
                         String name = json.getString("name");
                         String mime = json.getString("mime");
                         if (!name.matches("[A-Za-z0-9._-]{1,100}") || !(mime.equals("text/plain") || mime.equals("text/csv"))) {
-                            toast("Ungültiges Exportformat"); return;
+                            send(reply,"error","Ungültiges Exportformat",null); return;
                         }
                         byte[] bytes = json.getString("data").getBytes(StandardCharsets.UTF_8);
-                        if (bytes.length > MAX_EXPORT || pendingExport != null) { toast("Export zu groß oder bereits aktiv"); return; }
+                        if (bytes.length > MAX_EXPORT) { send(reply,"error","Export größer als 32 MiB",null); return; }
+                        pendingReply=reply;
                         pendingExport = bytes;
                         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                            .setType(mime).putExtra(Intent.EXTRA_TITLE,name);
+                            .setType(mime).putExtra(Intent.EXTRA_TITLE,name).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                         try { startActivityForResult(i,SAVE); }
-                        catch(Exception e) { pendingExport=null; toast("Speicherort nicht verfügbar"); }
-                    } catch (Exception e) { toast("Export fehlgeschlagen"); }
+                        catch(Exception e) { finishDocument("error","Speicherort nicht verfügbar",null); }
+                    } catch (Exception e) { if(pendingReply==reply)finishDocument("error","Dateivorgang fehlgeschlagen",null); else send(reply,"error","Ungültige Anfrage",null); }
                 });
         }
         web.loadUrl(HOME);
     }
     private void toast(String text) { Toast.makeText(this,text,Toast.LENGTH_SHORT).show(); }
+    private void send(JavaScriptReplyProxy reply,String status,String message,String text) {
+        try {
+            JSONObject result=new JSONObject().put("status",status).put("message",message);
+            if(text!=null)result.put("text",text);
+            reply.postMessage(result.toString());
+        } catch(Exception ignored) { /* Page may have been destroyed. */ }
+    }
+    private void finishDocument(String status,String message,String text) {
+        JavaScriptReplyProxy reply=pendingReply;
+        pendingReply=null;pendingExport=null;
+        if(reply!=null && !isDestroyed())send(reply,status,message,text);
+    }
+    private String readDocument(Uri uri) throws Exception {
+        try(InputStream in=getContentResolver().openInputStream(uri);
+            ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+            if(in==null)throw new IllegalStateException("no input");
+            byte[] buf=new byte[8192];int n;
+            while((n=in.read(buf))!=-1) {
+                if(out.size()+n>MAX_IMPORT)throw new IllegalArgumentException("Datei größer als 2 MiB");
+                out.write(buf,0,n);
+            }
+            String text=StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(out.toByteArray())).toString();
+            if(text.startsWith("\uFEFF"))text=text.substring(1);
+            if(text.trim().isEmpty())throw new IllegalArgumentException("Datei ist leer");
+            return text;
+        }
+    }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        if(uri!=null && !"content".equals(uri.getScheme()))uri=null;
         if(request==OPEN && chooser!=null) {
             chooser.onReceiveValue(uri==null?null:new Uri[]{uri});chooser=null;
-        } else if(request==SAVE) {
-            byte[] bytes=pendingExport;pendingExport=null;
-            if(uri!=null && bytes!=null) {
-                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")) {
-                    if(out==null)throw new IllegalStateException("no output");
-                    out.write(bytes);toast("Datei gespeichert");
-                } catch(Exception e) { toast("Datei konnte nicht gespeichert werden"); }
-            }
+        } else if((request==SAVE || request==IMPORT) && pendingReply!=null) {
+            if(uri==null){finishDocument("cancelled","Dateivorgang abgebrochen",null);return;}
+            final Uri selected=uri; final byte[] bytes=pendingExport;
+            documentIO.execute(()->{
+                String status="ok",message=request==IMPORT?"Datei gelesen":"Datei gespeichert",text=null;
+                try {
+                    if(request==IMPORT)text=readDocument(selected);
+                    else {
+                        if(bytes==null)throw new IllegalStateException("missing export");
+                        try(OutputStream out=getContentResolver().openOutputStream(selected,"wt")) {
+                            if(out==null)throw new IllegalStateException("no output");
+                            out.write(bytes);
+                        }
+                    }
+                } catch(Exception e) {
+                    status="error";message=e instanceof IllegalArgumentException?e.getMessage():"Datei konnte nicht "+(request==IMPORT?"gelesen":"gespeichert")+" werden";
+                }
+                final String s=status,m=message,t=text;
+                runOnUiThread(()->finishDocument(s,m,t));
+            });
         }
     }
     @Override public void onBackPressed() {
@@ -134,7 +200,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         if(chooser!=null){chooser.onReceiveValue(null);chooser=null;}
-        pendingExport=null;
+        pendingExport=null;pendingReply=null;documentIO.shutdownNow();
         if(web!=null){web.stopLoading();web.destroy();web=null;}
         super.onDestroy();
     }
