@@ -6,7 +6,7 @@ test('both strict relaxation topologies preserve model parameters',()=>{
  for(const diac of [true,false]){
   const x=convertProject(JSON.stringify(relaxationFixture(diac)));
   assert.equal(x.adapter,'relaxation');assert.equal(x.netCount,6);assert.equal(x.elementCount,9);
-  assert.match(x.circuit,new RegExp('\\n'+(diac?'203':'187')+' .* 0 100 100000000 20 0.001'));
+  assert.match(x.circuit,new RegExp('\\n'+(diac?'203':'187')+' .* 0 100 100000000 20 0.004'));
   assert.match(x.circuit,/\n162 .* 2 vsp_relax_led_/);assert.match(x.circuit,/\n174 .* 5 10000 0.4 Rate/);
   assert.match(x.circuit,/\np .* 3 0 0 0/);
   assert.ok(x.warnings.some(w=>w.includes('Schleifer')));

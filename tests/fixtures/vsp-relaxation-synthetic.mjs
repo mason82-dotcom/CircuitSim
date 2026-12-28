@@ -8,7 +8,7 @@ export function relaxationFixture(diac=true){
  E('Resistor',200,100,300,100,{resistance:10000,uid:'charge'}),
  E('Capacitor',300,100,300,200,{capacitance:1e-7,initialVoltage:.001,internalResistance:0,uid:'cap'}),
  E('Ground',300,200,300,225,{symbolType:0}),
- ...(diac?[E('Diac',400,100,500,100,{on_resistance:100,off_resistance:1e8,breakdown:20,hold_current:.001}),E('Resistor',500,100,600,100,{resistance:1000})]:[E('Resistor',400,100,500,100,{resistance:1000}),E('SparkGap',500,100,600,100,{onResistance:100,offResistance:1e8,BVoltage:20,HoldingCurrent:.001})]),
+ ...(diac?[E('Diac',400,100,500,100,{on_resistance:100,off_resistance:1e8,breakdown:20,hold_current:.004}),E('Resistor',500,100,600,100,{resistance:1000})]:[E('Resistor',400,100,500,100,{resistance:1000}),E('SparkGap',500,100,600,100,{onResistance:100,offResistance:1e8,BVoltage:20,HoldingCurrent:.004})]),
  E('LED',600,100,600,200,{parameters:{name:null,metadata:0,saturationCurrent:1e-10,seriesResistance:.05,emissionCoefficient:3,breakdownVoltage:0,forwardCurrent:1},R:1,G:0,B:0,maxBC:.01}),
  E('Ground',600,200,600,225,{symbolType:0}),
  ...(diac?[E('Probe',300,100,300,50,{type:'VOLT',enable_display:true})]:[E('Voltmeter',400,200,400,300,{flags:1,value_type:0,decimal_places:1}),E('Ground',400,300,400,325,{symbolType:0}),W(400,100,400,200)]),

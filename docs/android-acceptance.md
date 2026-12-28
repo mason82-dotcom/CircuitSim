@@ -78,3 +78,5 @@ CI 52301563069: web scope, 23 JS tests, 12 Python tests, Android compile/signatu
 ## Latest runtime evidence
 
 CI 52305326963 (0.2.10-dev): all 3 instrumentation tests on each API 36/37 PASS, including native document roundtrip. CI 52306153416 (0.2.11-dev): API37 PASS; API36 packagedEngineAndDC timed out despite the reported running simulation, other two tests PASS. Underlying cause not yet identified; do not claim a permanent fix or lower numeric tolerances. The subsequent original archive builds remain under acceptance.
+
+CI 52330057843 (0.2.22-dev): build, APK verification, lint, catalog, API37 PASS; API36 nativeDocumentRoundTrip timed out after successful import with running engine (time 0.736575 s) and no UI error. Added synthetic exported resistor record count, test-fixture text and bounded engine element voltage/current snapshot logging on timeout. No acceptance tolerances relaxed; cause not established.

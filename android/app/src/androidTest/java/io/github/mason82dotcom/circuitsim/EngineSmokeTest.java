@@ -43,6 +43,7 @@ public class EngineSmokeTest {
             if("true".equals(evaluate(a,js)))return;
             Thread.sleep(500);
         }
+        android.util.Log.w("CircuitSimTest","Timeout engine snapshot: "+evaluate(a,"JSON.stringify(document.querySelector(\'#frame\')?.contentWindow.CircuitJS1?.getElements().slice(0,20).map(e=>({type:e.getType(),posts:e.getPostCount(),v:e.getVoltageDiff(),i:e.getCurrent()})))"));
         fail("Timeout: "+js+"; UI: "+evaluate(a,"JSON.stringify({capture:document.querySelector(\'#capture-status\')?.textContent,file:document.querySelector(\'#native-file-status\')?.textContent,error:document.querySelector(\'#error\')?.textContent,project:document.querySelector(\'#project-status\')?.textContent,engine:document.querySelector(\'#status\')?.textContent,time:document.querySelector(\'#frame\')?.contentWindow.CircuitJS1?.getTime()})"));
     }
     private MainActivity launch() {
@@ -132,6 +133,8 @@ public class EngineSmokeTest {
                 exported=out.toString("UTF-8");
             }
             assertTrue("nonempty circuit export",exported.length()>30);
+            android.util.Log.i("CircuitSimTest","DC fixture export: "+exported.replace('\n','|'));
+            assertEquals("Exported two resistor records",2,java.util.Arrays.stream(exported.split("\\r?\\n")).filter(line->line.startsWith("r ")).count());
             loadExample(screen,"ac-rms",false);
             waitTrue(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===1");
             intending(hasAction(Intent.ACTION_OPEN_DOCUMENT)).respondWith(new Instrumentation.ActivityResult(Activity.RESULT_OK,result));

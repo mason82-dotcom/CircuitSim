@@ -95,3 +95,5 @@ Ten additional user-provided native exports were decoded locally (403 records, 4
 ## Experimental relaxation adapter (0.2.23-dev)
 
 Strict six-node topology for the DIAC and spark-gap original families, with linear pot used as rheostat (wiper at first terminal), one DC rail, two resistors, capacitor, LED, ideal voltage probe and explicit grounds. Original nonlinear switch parameters, LED model and brightness/color retained; target probe idealized, display settings omitted, pot orientation inferred and slider quantization possible. Original time step is not retained. Model code 203/187/162/174/p verified in pinned engine source. Synthetic fixtures check rejection and runtime oscillation/current swing. Simulation only; no physical construction or electrical equivalence claims. No original data or key committed.
+
+CI 52331292172 unit tests PASS; real engine synthetic DIAC test measured steady state 4.2619 V and 2.235 mA instead of oscillation: the independent 1 mA holding-current fixture latched on. Corrected the synthetic holding current to 4 mA, above the steady current; no source-original model values or acceptance limits changed. Runtime retest required.
