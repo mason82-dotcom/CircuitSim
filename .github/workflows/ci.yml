@@ -18,6 +18,25 @@ jobs:
         run: bash -n scripts/build.sh scripts/serve.sh
       - name: Build and unit tests
         run: bash scripts/build.sh
+      - name: Browser installation
+        working-directory: .engine/ts
+        run: npx playwright install --with-deps chromium
+      - name: Real engine and UI acceptance
+        run: |
+          bash scripts/serve.sh > /tmp/circuitsim-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          node tests/browser.mjs
+      - name: Upstream simulator regression suite
+        working-directory: .engine/ts
+        run: npm run test:app -- --dist capac.txt lrc.txt fullrect-sc.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-test-results
+          path: test-results/
+          if-no-files-found: warn
       - name: Prepare corresponding source
         run: |
           mkdir -p source/upstream source/circuitsim

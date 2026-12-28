@@ -28,6 +28,8 @@ test -f .engine/ts/dist/circuitjs.html
 mkdir -p dist
 cp -a .engine/ts/dist/. dist/
 install -m 0644 web/index.html web/measurements.mjs dist/
+mkdir -p dist/examples
+cp -a web/examples/. dist/examples/
 install -m 0644 .engine/COPYING.txt dist/COPYING.txt
 install -m 0644 COPYING dist/COPYING-CircuitSim.txt
 printf '%s\n' "$BASE" > dist/upstream-commit.txt

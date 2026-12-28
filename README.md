@@ -27,4 +27,8 @@ GPL-2.0-or-later; siehe COPYING. CircuitJS1 von Paul Falstad, Iain Sharp und wei
 
 ## Status
 
-P0/P1 Repositoryanalyse und Engine-Auswahl abgeschlossen; P2/P3 Integrationsbasis und CI vorbereitet. Browser-Integration, elektrische Referenzmessungen, mobile Bedienung und APK-Abnahme stehen aus, bis entsprechende Testergebnisse vorliegen. Keine Freigabe für sicherheitskritische elektrische Auslegung.
+P0/P1 Repositoryanalyse und Engine-Auswahl abgeschlossen; P2/P3 Integrationsbasis und CI vorbereitet. Der initiale CI-Build war erfolgreich. Browser-Integration und elektrische Referenzmessungen werden mit Playwright gegen den Produktionsbuild geprüft. Touch-Viewport-Tests ersetzen keinen Android-Gerätetest; APK-Abnahme bleibt offen. Keine Freigabe für sicherheitskritische elektrische Auslegung.
+
+## Referenzschaltungen
+
+DC-Spannungsteiler, RC-Ladevorgang und 50-Hz-Sinus sind im Menü direkt ladbar. Die Browser-Testpipeline prüft Messwerte, Export, Import und responsives Layout; Ergebnisse werden als JSON-Artefakt gespeichert. Für lokale Browser-Tests: `cd .engine/ts && npx playwright install chromium`, danach am Repo-Root bei laufendem Server `node tests/browser.mjs`.
