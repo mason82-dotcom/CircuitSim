@@ -3,6 +3,7 @@ import {families,modelSchema,makeTransistorBench} from './transistor-models.mjs'
 import {parseSpiceModel,readLibrary,saveLibraryEntry,deleteLibraryEntry,exportLibrary,importLibrary} from './transistor-library.mjs';
 import {deriveFixedCapacitances} from './transistor-capacitance.mjs';
 import {makeSubcircuitBench} from './transistor-subckt.mjs';
+import {setupNonlinearCapacitance} from './nonlinear-capacitance-ui.mjs';
 import {setupCurveUI} from './transistor-curves-ui.mjs';
 export function setupTransistors({replaceCircuit,report,download}){
  const $=id=>document.getElementById(id),select=$('transistor-family'),fields=$('transistor-parameters'),body=$('transistor-body'),terminal=$('transistor-terminal'),status=$('transistor-status');
@@ -52,5 +53,6 @@ export function setupTransistors({replaceCircuit,report,download}){
  status.textContent='CGS, CGD, CDS übernommen. Nur konstante Näherung am selben Arbeitspunkt.';
  });
  setupCurveUI({getModel:()=>({id:select.value,parameters:values(),options:{bodyDiode:body.checked,bodyTerminal:terminal.checked}}),report,download});
+ setupNonlinearCapacitance({download,report});
  refresh();guarded(refreshLibrary)();
 }

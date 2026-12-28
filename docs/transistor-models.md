@@ -44,3 +44,5 @@ Two real-engine gate step tests (N/P MOSFET, synthetic 100 nF/20 nF/10 nF, 1 kΩ
 
 ## Nonlinear charge-domain reference model (not native engine)
 Independent piecewise-linear differential C(V) table, exact integrated Q(V) and stored energy W(V), no extrapolation; optional reverse-bias depletion table C=CJO/(1+V/VJ)^M. Monotone implicit backward-Euler RC solver uses delta Q rather than C(V)*delta V, verifies charge and energy balance, exports CSV. No vendor fit, native solver stamping or reverse recovery claimed. Tests compare against the closed-form constant-C discrete solution and both nonlinear charge/discharge directions.
+
+Reference lab UI exposes explicit depletion parameters and resistor-fed charge/discharge direction, fixed time step, C(V) plot and full CSV. It never replaces the live circuit or asserts native-engine compatibility. Numeric defaults are synthetic examples only.

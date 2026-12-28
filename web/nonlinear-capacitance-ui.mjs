@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import {createCapacitanceLaw,depletionTable,simulateChargeRC,chargeCSV} from './nonlinear-capacitance.mjs';
+export function setupNonlinearCapacitance({download,report}){
+ const $=id=>document.getElementById(id),status=$('nlcap-status'),canvas=$('nlcap-chart'),save=$('nlcap-save');
+ let result=null;
+ const read=id=>{const s=$(id).value.trim(),v=Number(s);if(!s||!Number.isFinite(v))throw Error('Ungültiger Wert: '+id);return v;};
+ function plot(law){
+  const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+  g.clearRect(0,0,w,h);g.fillStyle='#111827';g.fillRect(0,0,w,h);
+  const x=v=>44+(w-64)*(v-law.minV)/(law.maxV-law.minV),max=Math.max(...law.points.map(p=>p[1])),y=c=>h-32-(h-54)*c/max;
+  g.strokeStyle='#64748b';g.beginPath();g.moveTo(44,14);g.lineTo(44,h-32);g.lineTo(w-20,h-32);g.stroke();
+  g.strokeStyle='#38bdf8';g.lineWidth=2;g.beginPath();law.points.forEach(([v,c],i)=>i?g.lineTo(x(v),y(c)):g.moveTo(x(v),y(c)));g.stroke();
+  g.fillStyle='#e2e8f0';g.font='12px sans-serif';g.fillText((max*1e12).toPrecision(4)+' pF',5,13);g.fillText(law.minV+' V',44,h-12);g.fillText(law.maxV+' V',w-65,h-12);
+ }
+ $('nlcap-run').onclick=()=>{
+  result=null;save.disabled=true;
+  try{
+   const maxV=read('nlcap-vmax'),law=createCapacitanceLaw(depletionTable({CJO:read('nlcap-cjo')*1e-12,VJ:read('nlcap-vj'),M:read('nlcap-m'),maxV}));
+   const direction=$('nlcap-direction').value==='discharge',resistance=read('nlcap-r'),dt=read('nlcap-dt')*1e-6,steps=read('nlcap-steps');
+   result=simulateChargeRC(law,{resistance,dt,steps,initialV:direction?maxV:0,driveV:direction?0:maxV});
+   plot(law);
+   const fmt=x=>x.toPrecision(5);
+   status.textContent='Referenzrechnung '+result.status+' · Q: '+fmt(result.deltaChargeC*1e9)+' nC · Ladungsresiduum: '+fmt(result.maxResidualC)+' C · Endspannung: '+fmt(result.rows.at(-1).v)+' V. Kein natives CircuitJS-Bauteil.';
+   save.disabled=false;
+  }catch(e){status.textContent=String(e.message??e);report(e);}
+ };
+ save.onclick=()=>{if(result)download('nonlinear-capacitance-reference.csv',chargeCSV(result),'text/csv');};
+}
