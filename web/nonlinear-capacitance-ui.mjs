@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {createCapacitanceLaw,depletionTable,simulateChargeRC,chargeCSV} from './nonlinear-capacitance.mjs';
+import {makeNonlinearMosBench,exampleMosCurves} from './mosfet-nonlinear-capacitance.mjs';
 export function setupNonlinearCapacitance({download,report}){
  const $=id=>document.getElementById(id),status=$('nlcap-status'),canvas=$('nlcap-chart'),save=$('nlcap-save');
  let result=null;
@@ -25,4 +26,16 @@ export function setupNonlinearCapacitance({download,report}){
   }catch(e){status.textContent=String(e.message??e);report(e);}
  };
  save.onclick=()=>{if(result)download('nonlinear-capacitance-reference.csv',chargeCSV(result),'text/csv');};
+ const curves=$('mos-cv-tables');
+ curves.value=JSON.stringify(exampleMosCurves,null,2);
+ $('mos-cv-export').onclick=()=>{
+  try{
+   if(curves.value.length>60000)throw Error('C(V)-Tabellen zu groß');
+   const id=$('mos-cv-type').value,b=makeNonlinearMosBench(id,JSON.parse(curves.value));
+   download(id+'-nonlinear-capacitance.circuit',b.circuit,'application/xml');
+   $('mos-cv-status').textContent='Prüfschaltung exportiert. Drei explizite C(V)-Zweipole; feste interne Kapazitäten deaktiviert.';
+  }catch(e){$('mos-cv-status').textContent=String(e.message??e);report(e);}
+ };
+ $('mos-cv-reset').onclick=()=>{curves.value=JSON.stringify(exampleMosCurves,null,2);$('mos-cv-status').textContent='Generisches Beispiel, keine Herstellerdaten.';};
+
 }
