@@ -3,10 +3,27 @@
 // evaluation, external includes, dependent sources, or implicit pin guessing.
 import {parseSpiceModel,spiceNumber} from './transistor-library.mjs';
 import {nativeDefinition} from './transistor-models.mjs';
+import {flattenSubcircuits} from './spice-hierarchy.mjs';
 const need=(v,msg)=>{if(!v)throw Error(msg);};
 const token=/^[a-z0-9_.-]{1,48}$/i;
+// Basic diode only. Avalanche, nonlinear junction charge and recovery are
+// intentionally rejected rather than approximated without evidence.
+function parseDiodeModel(line){
+ const m=/^\.model\s+([a-z0-9_.-]{1,48})\s+D\s*\(([^()]*)\)\s*$/i.exec(line);need(m,'Ungültige Diodenmodellkarte');
+ const p={};let rest=m[2].trim();
+ while(rest){
+  const a=/^([a-z]+)\s*=\s*([^\s,]+)(?:[\s,]+|$)/i.exec(rest);need(a,'Ungültiger Diodenparameter');
+  const k=a[1].toUpperCase();need(['IS','N','RS'].includes(k)&&!Object.hasOwn(p,k),'Nicht unterstützter/doppelter Diodenparameter '+k);
+  p[k]=spiceNumber(a[2]);rest=rest.slice(a[0].length).trim();
+ }
+ const parameters={IS:1e-14,N:1,RS:0,...p};
+ need(parameters.IS>=1e-20&&parameters.IS<=1e-3&&parameters.N>=.1&&parameters.N<=10&&parameters.RS>=0&&parameters.RS<=1e6,'Diodenparameter außerhalb Bereich');
+ return {name:m[1],id:'diode',parameters};
+}
 export function parseSubcircuit(text){
  need(typeof text==='string'&&text.length<=64000,'SUBCKT-Dateigröße ungültig');
+ let hierarchy=null;
+ if(/^\s*\.subckt\b/gim.test(text)&&((text.match(/^\s*\.subckt\b/gim)||[]).length>1||/^\s*x[a-z0-9_.-]*\s/gim.test(text))){hierarchy=flattenSubcircuits(text);text=hierarchy.text;}
  const lines=[];
  for(const raw of text.split(/\r?\n/)){
   const s=raw.trim();if(!s||s.startsWith('*'))continue;
@@ -18,7 +35,7 @@ export function parseSubcircuit(text){
  for(const line of lines){
   const words=line.split(/\s+/),head=words[0].toLowerCase();
   if(head==='.model'){
-   const model=parseSpiceModel(line);const k=model.name.toLowerCase();need(!models.has(k),'Doppeltes Modell '+k);
+   const model=/^\.model\s+\S+\s+D\s*\(/i.test(line)?parseDiodeModel(line):parseSpiceModel(line);const k=model.name.toLowerCase();need(!models.has(k),'Doppeltes Modell '+k);
    models.set(k,model);continue;
   }
   if(head==='.subckt'){
@@ -30,25 +47,25 @@ export function parseSubcircuit(text){
   }
   need(inside&&!ended,'Nicht unterstützte Direktive: '+head);
   need(token.test(head)&&!seen.has(head),'Ungültiger oder doppelter Elementname');seen.add(head);
-  const kind=head[0];need(['r','q','j','m'].includes(kind),'Nicht unterstütztes SUBCKT-Element '+head);
-  const n=kind==='r'?2:kind==='m'?4:3;
+  const kind=head[0];need(['r','c','l','d','q','j','m'].includes(kind),'Nicht unterstütztes SUBCKT-Element '+head);
+  const n=['r','c','l','d'].includes(kind)?2:kind==='m'?4:3;
   need(words.length===n+2&&words.slice(1,1+n).every(x=>token.test(x)),'Ungültige Pinzahl/Parameter: '+head);
   const nodes=words.slice(1,1+n).map(x=>x.toLowerCase());
-  if(kind==='r'){const resistance=spiceNumber(words.at(-1));need(resistance>0&&resistance<=1e12,'Ungültiger Widerstand');elements.push({name:head,kind,nodes,resistance});}
+  if(['r','c','l'].includes(kind)){const value=spiceNumber(words.at(-1)),max=kind==='r'?1e12:kind==='c'?10:1e6;need(value>0&&value<=max,'Ungültiges passives Bauteil');elements.push({name:head,kind,nodes,[kind==='r'?'resistance':'value']:value});}
   else {need(token.test(words.at(-1)),'Ungültiger Modellname');elements.push({name:head,kind,nodes,model:words.at(-1).toLowerCase()});}
  }
  need(name&&ended&&!inside&&elements.length>=1&&elements.length<=64&&models.size<=32,'Unvollständiges SUBCKT');
- const active=elements.filter(e=>e.kind!=='r');need(active.length,'Kein Transistor');
+ const active=elements.filter(e=>['q','j','m','d'].includes(e.kind));need(active.some(e=>e.kind!=='d'),'Kein Transistor');
  for(const e of active){
   const m=models.get(e.model);need(m,'Fehlendes Modell '+e.model);
-  need(e.kind==='q'?['npn','pnp'].includes(m.id):e.kind==='j'?['njfet','pjfet'].includes(m.id):['nmos','pmos','nmosd','pmosd'].includes(m.id),'Modelltyp passt nicht: '+e.name);
+  need(e.kind==='d'?m.id==='diode':e.kind==='q'?['npn','pnp'].includes(m.id):e.kind==='j'?['njfet','pjfet'].includes(m.id):['nmos','pmos','nmosd','pmosd'].includes(m.id),'Modelltyp passt nicht: '+e.name);
   if(e.kind==='m')need(e.nodes[2]===e.nodes[3],'MOS-Bulk muss mit Source verbunden sein; Body-Effekt nicht implementiert');
  }
  const used=new Set(elements.flatMap(e=>e.nodes));need(pins.every(p=>used.has(p)),'Unbenutzter externer Anschluss');
  need(!used.has('0')||pins.includes('0'),'Interne globale Masse nicht unterstützt');
  const connected=new Set([pins[0]]);for(let i=0;i<used.size;i++)for(const e of elements)if(e.nodes.some(n=>connected.has(n)))e.nodes.forEach(n=>connected.add(n));
  need(connected.size===used.size,'Isoliertes Teilnetz');
- return {name,pins,elements,models:[...models.values()]};
+ return {name,pins,elements,models:[...models.values()],hierarchy:hierarchy?{definitionCount:hierarchy.definitionCount,expandedElementCount:hierarchy.expandedElementCount}:null};
 }
 const attrs=o=>Object.entries(o).map(([k,v])=>k+'="'+v+'"').join(' ');
 const elm=(tag,x,a={})=>'<'+tag+' '+attrs({x:x.join(' '),f:0,...a})+'/>';
@@ -62,7 +79,9 @@ export function makeSubcircuitBench(text,{outputPin,controlPin,commonPin,polarit
  const net=n=>{if(!names.has(n))names.set(n,'NET_'+names.size);return names.get(n);};
  const models=new Map(),defs=[];
  for(const [i,m] of sub.models.entries()){
-  const d=nativeDefinition(m.id,m.parameters,m.options),name='cs_sub_'+i;
+  const name='cs_sub_'+i;
+  if(m.id==='diode'){const p=m.parameters;defs.push('<dm '+attrs({nm:name,f:0,is:p.IS,rs:p.RS,n:p.N,bv:0})+'/>');models.set(m.name.toLowerCase(),{...m,name});continue;}
+  const d=nativeDefinition(m.id,m.parameters,m.options);
   defs.push(d.definition.replace('nm="'+d.name+'"','nm="'+name+'"'));models.set(m.name.toLowerCase(),{...d,name});
  }
  const lines=['<cir f="1" ts="0.0000025" ic="10" cb="50" pb="50" vr="5">',...defs];
@@ -75,6 +94,10 @@ export function makeSubcircuitBench(text,{outputPin,controlPin,commonPin,polarit
  resistor(loadOhm,'SUP','OUT');resistor(driveOhm,'DRIVE','CTRL');
  for(const e of sub.elements){
   if(e.kind==='r'){resistor(e.resistance,...e.nodes.map(net));continue;}
+  if(['c','l','d'].includes(e.kind)){
+   const [x,y]=slot(),a=e.kind==='c'?{c:e.value,iv:0,sr:0}:e.kind==='l'?{l:e.value,ic:0,sr:0}:{mo:models.get(e.model).name};
+   add(e.kind,[x,y,x+64,y],a);label(x,y,net(e.nodes[0]),-1);label(x+64,y,net(e.nodes[1]));continue;
+  }
   const m=models.get(e.model),p=m.parameters,s=m.family.polarity;
   // SPICE terminal order: Q C B E; J D G S; M D G S B.
   const [out,ctrl,common]=e.nodes.map(net);
@@ -85,5 +108,5 @@ export function makeSubcircuitBench(text,{outputPin,controlPin,commonPin,polarit
   label(x,y,inner[1],-1);label(x+64,y-16*s,inner[0]);label(x+64,y+16*s,inner[2]);
  }
  lines.push('</cir>');
- return {name:sub.name,pins:sub.pins,elementCount:sub.elements.length,modelCount:sub.models.length,circuit:lines.join('\n')+'\n',experimental:true};
+ return {name:sub.name,pins:sub.pins,elementCount:sub.elements.length,modelCount:sub.models.length,hierarchy:sub.hierarchy,circuit:lines.join('\n')+'\n',experimental:true};
 }
