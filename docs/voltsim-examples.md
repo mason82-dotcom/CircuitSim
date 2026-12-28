@@ -15,3 +15,7 @@ User-supplied XAPK 0.3.20.2 (base plus splits), SHA256 80fa0ab895e8295c3dc65dd83
 | 555 astable oscillator | 555square.txt | Independent square-wave generator; component values may differ |
 
 No VoltSim original example was republished; five documented concepts covered, full VoltSim online catalog count and file format unknown. For authorized user-owned exports, inspect the exact files first; a format converter is not implemented. Catalog static inventory checks and import smoke tests do not establish numerical equivalence, complete hardware behavior, or physical safety.
+
+## Build artifact verification
+
+Independent comparison of CI 52301563069 web artifact 18053705580 and source artifact 18052577170: all 373 upstream examples are already shipped, byte-for-byte identical, under circuitjs/circuits/ (Vite copyPublicAssets). 335 legacy-text files, 38 XML files, 371611 total source bytes, maximum 16179 bytes (alu74181.txt). First catalog build 52302875958 incorrectly assumed dist/circuits/; corrected path in manifest generator, local fetch allowlist and tests. Full catalog UI and import audit still require new CI execution.\n

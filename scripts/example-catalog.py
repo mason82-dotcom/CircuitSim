@@ -71,11 +71,11 @@ def generate(src, dist, revision):
         if not NAME.fullmatch(p.name):
             raise ValueError(f"Unsafe circuit name: {p.name}")
         raw = p.read_bytes()
-        dest = dist / "circuits" / p.name
+        dest = dist / "circuitjs" / "circuits" / p.name
         if not dest.is_file() or dest.read_bytes() != raw:
             raise ValueError(f"Missing or changed build resource: {p.name}")
         labels = menu.get(p.name, [])
-        items.append({"id": p.name, "path": "circuits/" + p.name, "title": labels[0]["title"] if labels else p.stem,
+        items.append({"id": p.name, "path": "circuitjs/circuits/" + p.name, "title": labels[0]["title"] if labels else p.stem,
                       "category": labels[0]["category"] if labels else ["Technical / unlisted"],
                       "menuEntries": labels, "listed": bool(labels), "source": "CircuitJS1",
                       "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw),

@@ -21,11 +21,12 @@ class Catalog(unittest.TestCase):
     def test_full_inventory_and_build_integrity(self):
         with tempfile.TemporaryDirectory() as t:
             root=pathlib.Path(t);src=root/"src";dist=root/"dist"
-            for p in (src/"circuits",dist/"circuits",dist/"examples"):p.mkdir(parents=True)
+            for p in (src/"circuits",dist/"circuitjs"/"circuits",dist/"examples"):p.mkdir(parents=True)
             names=list(m.REFERENCE)+["extra.txt"]
             (src/"setuplist.txt").write_text("+A\n"+"\n".join(n+" title" for n in names[:-1])+"\n-\n")
             for n in names:
-                for folder in (src,dist):(folder/"circuits"/n).write_text("$ 1\n")
+                (src/"circuits"/n).write_text("$ 1\n")
+                (dist/"circuitjs"/"circuits"/n).write_text("$ 1\n")
             result=m.generate(src,dist,"abc")
             self.assertEqual(result["upstreamFiles"],6)
             self.assertEqual(result["unlistedFiles"],["extra.txt"])

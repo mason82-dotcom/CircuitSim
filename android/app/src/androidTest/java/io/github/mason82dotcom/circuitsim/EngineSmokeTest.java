@@ -43,7 +43,7 @@ public class EngineSmokeTest {
             if("true".equals(evaluate(a,js)))return;
             Thread.sleep(500);
         }
-        fail("Timeout: "+js);
+        fail("Timeout: "+js+"; UI: "+evaluate(a,"JSON.stringify({capture:document.querySelector(\'#capture-status\')?.textContent,file:document.querySelector(\'#native-file-status\')?.textContent,error:document.querySelector(\'#error\')?.textContent,project:document.querySelector(\'#project-status\')?.textContent,engine:document.querySelector(\'#status\')?.textContent,time:document.querySelector(\'#frame\')?.contentWindow.CircuitJS1?.getTime()})"));
     }
     private MainActivity launch() {
         var instr=InstrumentationRegistry.getInstrumentation();
@@ -63,10 +63,14 @@ public class EngineSmokeTest {
         MainActivity a=launch();
         try {
             ready(a);
-            loadExample(a,"ac-rms",false);
+            loadExample(a,"ac-rms",true);
+            waitTrue(a,"document.querySelector(\'#frame\').contentWindow.CircuitJS1.getTime()>=.002");
+            evaluate(a,"document.querySelector(\'#frame\').contentWindow.CircuitJS1.setSimRunning(false);true");
             waitTrue(a,"(()=>{const e=document.querySelector('#probe');return !!e && [...e.options].some(o=>o.textContent.includes('ResistorElm')) && !document.querySelector('#capture-start').disabled})()");
             evaluate(a,"(()=>{const p=document.querySelector('#probe');p.value=[...p.options].find(o=>o.textContent.includes('ResistorElm')).value;document.querySelector('#capture-ms').value='40';document.querySelector('#capture-start').click();return true;})()");
-            waitTrue(a,"document.querySelector('#capture-status').textContent==='Messung abgeschlossen'");
+            waitTrue(a,"document.querySelector('#capture-status').textContent!=='Bereit'");
+            waitTrue(a,"document.querySelector('#capture-status').textContent!=='Messung läuft …'");
+            assertEquals("Capture terminal status", "\"Messung abgeschlossen\"",evaluate(a,"document.querySelector('#capture-status').textContent"));
             waitTrue(a,"Math.abs(Number(document.querySelector('#m-rmsV').textContent)-10/Math.sqrt(2))<.08");
             waitTrue(a,"Math.abs(Number(document.querySelector('#m-rmsI').textContent)-.01/Math.sqrt(2))<.00008");
             waitTrue(a,"typeof window.CircuitSimNative?.postMessage==='function'");
@@ -111,6 +115,7 @@ public class EngineSmokeTest {
             intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(new Instrumentation.ActivityResult(Activity.RESULT_OK,result));
             loadExample(screen,"dc-divider",true);
             waitTrue(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===2");
+            waitTrue(screen,"!document.querySelector('#save').disabled && typeof window.CircuitSimNative?.postMessage==='function'");
             evaluate(screen,"document.querySelector('#save').click();true");
             waitTrue(screen,"document.querySelector('#native-file-status').textContent==='Datei gespeichert'");
             intended(hasAction(Intent.ACTION_CREATE_DOCUMENT));
@@ -123,6 +128,7 @@ public class EngineSmokeTest {
             loadExample(screen,"ac-rms",false);
             waitTrue(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===1");
             intending(hasAction(Intent.ACTION_OPEN_DOCUMENT)).respondWith(new Instrumentation.ActivityResult(Activity.RESULT_OK,result));
+            waitTrue(screen,"!document.querySelector('#load').disabled");
             evaluate(screen,"document.querySelector('#load').click();true");
             waitTrue(screen,"document.querySelector('#native-file-status').textContent==='Schaltung importiert'");
             intended(hasAction(Intent.ACTION_OPEN_DOCUMENT));
@@ -149,6 +155,11 @@ public class EngineSmokeTest {
             waitTrue(a,"!document.querySelector('#run')?.disabled && !!document.querySelector('#frame')?.contentWindow.CircuitJS1");
             loadExample(a,"dc-divider",true);
             waitTrue(a,"(()=>{const s=document.querySelector('#frame').contentWindow.CircuitJS1;const a=s.getElements().filter(e=>e.getType()==='ResistorElm');return a.length===2&&a.every(e=>Math.abs(Math.abs(e.getVoltageDiff())-5)<.005)})()");
+            // The complete catalog must also be available on the installed offline app.
+            waitTrue(a,"document.querySelector('#catalog-status').textContent==='Offline-Katalog bereit'");
+            assertEquals("Catalog count", "\"376 von 376 Schaltungen\"",evaluate(a,"document.querySelector('#catalog-count').textContent"));
+            evaluate(a,"(()=>{const s=document.querySelector('#catalog-source');s.value='voltsim';s.dispatchEvent(new Event('change'));return true;})()");
+            waitTrue(a,"document.querySelector('#catalog-list').options.length===5");
             // Exercise actual Android rotation while preserving the existing WebView/circuit.
             UiDevice device=UiDevice.getInstance(instr);
             try {

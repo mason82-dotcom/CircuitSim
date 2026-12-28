@@ -38,7 +38,7 @@ export function setupCatalog({getSim,replaceCircuit,report}){
    if(!confirm('Aktuelle Schaltung durch '+x.title+' ersetzen?'))return;
    loading=true;details();$('catalog-status').textContent='Wird geladen …';
    try{
-     if(!/^(circuits|examples)\/[A-Za-z0-9][A-Za-z0-9_.-]*\.txt$/.test(x.path))throw Error('Ungültiger lokaler Dateipfad');
+     if(!/^(circuitjs\/circuits|examples)\/[A-Za-z0-9][A-Za-z0-9_.-]*\.txt$/.test(x.path))throw Error('Ungültiger lokaler Dateipfad');
      const res=await fetch('./'+x.path);if(!res.ok)throw Error('Beispiel nicht verfügbar');
      await replaceCircuit(await res.text());$('catalog-status').textContent='Geladen: '+x.title;
    }catch(e){$('catalog-status').textContent='Import fehlgeschlagen';report(e);}
