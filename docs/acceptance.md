@@ -18,3 +18,5 @@ P3: CI-Build und Artefakte. P4: reale Engine-Integration, Referenzschaltungen, T
 Automatische Browser-Abnahme: `node tests/browser.mjs` gegen den lokalen Build nach `npx playwright install chromium` im Engine-Verzeichnis `ts`. Die Toleranzen sind projektspezifische Testgrenzen, keine Herstellerangaben. Mobile Chromium-Viewport-Prüfung ersetzt keinen physischen Android-Test. RMS wird nun auch im Zusatzpanel angeboten; die neue UI-Funktion muss den erweiterten CI-Test bestehen.
 
 Run [52291804001](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52291804001): DC 5 V / 5 mA, RC 3.1605568084 V, AC 7.0715097939 V, Import/Export und mobile Darstellung bestanden; 3/3 ausgewählte Upstream-Regressionen bestanden. Neue Instrumenten- und Projekttests: ausstehend.
+
+Offline-Test: vollständiger Service-Worker-Cache, neue Browserseite bei abgeschaltetem Netzwerk, DC-Beispiel und 5-V-Simulation. Resultat des neuen Tests ausstehend; Erstinstallation benötigt einen lokalen oder erreichbaren HTTPS-Webserver.
