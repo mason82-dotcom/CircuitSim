@@ -115,7 +115,7 @@ export function setupNativeCatalog({getSim,report,download,focusEditor,importLib
   s.csSetTrimmerPosition(activeGroup.value,Number($('trimmer-live-position').value)/100);
   refreshActive();
  });
- $('native-vsp-map-export'.onclick=guarded(()=>{const s=getSim();if(!s?.csCatalog)throw Error('Engine nicht bereit');const report=auditVspNativeMappings(s.csCatalog());download('voltsim-native-component-map.json',JSON.stringify(report,null,2),'application/json');status.textContent=report.sourceTypes+' bekannte VoltSim-Typen · '+report.registeredCandidates+' registrierte Zielkandidaten · keine pauschale elektrische Gleichwertigkeit.';});
+ $('native-vsp-map-export').onclick=guarded(()=>{const s=getSim();if(!s?.csCatalog)throw Error('Engine nicht bereit');const report=auditVspNativeMappings(s.csCatalog());download('voltsim-native-component-map.json',JSON.stringify(report,null,2),'application/json');status.textContent=report.sourceTypes+' bekannte VoltSim-Typen · '+report.registeredCandidates+' registrierte Zielkandidaten · keine pauschale elektrische Gleichwertigkeit.';});
  $('native-inventory-export').onclick=guarded(()=>{const s=getSim();if(!s?.csCatalog)throw Error('Engine nicht bereit');download('circuitjs-native-inventory.json',JSON.stringify({catalog:s.csCatalog(),models:s.csModels()},null,2),'application/json');});
  $('native-catalog-section').addEventListener('toggle',()=>{if($('native-catalog-section').open)guarded(refresh)();});
 }
