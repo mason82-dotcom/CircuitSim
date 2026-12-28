@@ -27,3 +27,5 @@ R/C/L/D supported with positive fixed values (zero initial state for C/L). D MOD
 
 ## Experimental linear controlled sources
 E (VCVS) and G (VCCS) use native two-input controlled sources, expression generated only from a validated finite numeric gain and a-b. F (CCCS) and H (CCVS) consume exactly one explicitly named zero-volt sensor per source; sensor replaced by the native integrated measurement branch. No shared sensors, nonzero independent sources, arbitrary expressions or behavioral models. Sensor identity is remapped independently in each hierarchy instance. The CCCS native output orientation requires inverted gain. Electrical sign and terminal geometry checks must pass before claiming acceptance.
+
+Six additional native-engine tests check output and control node voltages against independent DC calculations: E, G positive/negative, F positive/reversed sensor polarity, H. They capture a completed solver step and require actual source types and no additional VoltageElm sensor. Expected results are analytic, not measured evidence until CI completes.
