@@ -16,7 +16,8 @@ try{
  const read=()=>page.locator('#frame').evaluate(f=>{const s=f.contentWindow.CircuitJS1;return {catalog:s.csCatalog(),models:s.csModels(),circuit:s.exportCircuit()};});
  const before=await read(),coverage=catalogCoverage(before.catalog);evidence.coverage=coverage;evidence.modelGroups=before.models.map(g=>({tag:g.tag,count:g.models.length,models:g.models}));
  evidence.checks.registry=JSON.stringify([...before.catalog.registered].sort())===JSON.stringify(expected);
- evidence.checks.menu=coverage.placeable>100&&coverage.missing.length===0;
+ evidence.checks.menu=coverage.placeable===150&&coverage.missing.length===0;
+ evidence.checks.selectionTool=before.catalog.tools.some(t=>t.id==='SelectPosts')&&!before.catalog.components.some(c=>c.id==='SelectPosts');
  evidence.checks.models=['ccm','dm','tm','mm','rlm','clm','plm'].every(t=>before.models.some(g=>g.tag===t))&&['dm','tm','mm','rlm'].every(t=>before.models.some(g=>g.tag===t&&g.models.length>0));
  const classes=await page.locator('#frame').evaluate(f=>f.contentWindow.CircuitJS1.csAuditComponents());
  evidence.checks.lazy=classes.length===expected.length&&classes.every(x=>x.loaded);evidence.classes=classes;

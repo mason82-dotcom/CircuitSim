@@ -32,13 +32,14 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
     s=s.replace(anchor,anchor+'''
             csCatalog: () => ({
                 registered: [...circuitSimRegisteredClasses],
-                components: CommandPaletteRegistry.componentCommands.map(c => ({
+                tools: CommandPaletteRegistry.componentCommands.filter(c => c.item === "SelectPosts").map(c => ({id:c.item,label:c.label})),
+                components: CommandPaletteRegistry.componentCommands.filter(c => c.item !== "SelectPosts").map(c => ({
                     id: c.item, classId: c.item ? (circuitSimRegisteredClasses.includes(c.item.split(":")[0]) ? c.item.split(":")[0] : CirSim.classAliases[c.item] ?? c.item) : null, label: c.label, category: c.hint ?? c.category,
                     keywords: c.keywords
                 }))
             }),
             csPrepareComponent: async (id: string) => {
-                if (!CommandPaletteRegistry.componentCommands.some(c => c.item === id))
+                if (id === "SelectPosts" || !CommandPaletteRegistry.componentCommands.some(c => c.item === id))
                     throw Error("Unknown native component");
                 if (that.app.ui.isReadOnly()) throw Error("Editing disabled");
                 const base = id.split(":")[0];
@@ -58,7 +59,7 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
             // active circuit. Return native XML, with any model definitions dumped by
             // the element itself. The test subsequently imports it in that editor.
             csConstructPreview: async (id: string, describe = false) => {
-                if (!CommandPaletteRegistry.componentCommands.some(c => c.item === id))
+                if (id === "SelectPosts" || !CommandPaletteRegistry.componentCommands.some(c => c.item === id))
                     throw Error("Unknown native component");
                 CirSim.preloadClass(id);
                 const deadline=Date.now()+10000;
