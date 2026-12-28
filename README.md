@@ -39,7 +39,7 @@ Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Int
 
 ## Android (Entwicklerversion)
 
-Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.6-dev. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
+Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.7-dev. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
 ```sh
 bash scripts/build.sh
 cd android
@@ -50,3 +50,5 @@ APK: `android/app/build/outputs/apk/debug/app-debug.apk`. CI baut und prüft Deb
 Lokale Projekte sind nicht für Cloud-Backup oder Geräteübertragung vorgesehen. Bei einem WebView-Renderer-Ausfall wird eine Wiederherstellungsansicht angeboten; nicht gespeicherte Änderungen können verloren gehen. Unabhängige Projektdateien exportieren.
 
 Projektbackup: versioniertes JSON, max. 2 MiB, Merge ohne Überschreiben; Konflikte werden vor dem Schreiben abgelehnt. Android verwendet dieselbe native Dateischnittstelle. Browser- und Android-Abnahme der neuen Funktionen stehen aus.
+
+Vierkanal-Oszilloskop: synchrone Spannungsdifferenzen an 1–4 Zweipolen, 1–1000 ms, Einzelaufnahme mit Sofortstart oder CH1-Flankentrigger (steigend/fallend, einstellbarer Pegel), lineare Interpolation an Trigger und Fensterende, gemeinsamer Maßstab und CSV. Kein Pretrigger, keine kontinuierliche Aufnahme, keine automatische Knotenspannungsmessung. Einzelmessgerät und Mehrkanaloszilloskop dürfen nicht gleichzeitig aufnehmen. Unit- und Browserabnahme vorbereitet.

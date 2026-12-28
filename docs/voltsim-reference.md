@@ -24,3 +24,7 @@ P0: fix local project load regression and verify offline cold start. P1: Android
 ## 0.2.6-dev functional increment
 
 Single voltage channel: frequency and period via hysteretic rising crossings, FFT with Hann window and adaptive-step interpolation, spectrum display. JSON project backup/merge with strict format, size and duplicate checks; native Android document bridge reused. Six new synthetic tests and extended real-engine browser acceptance. FFT resolution depends on capture length; no trigger or multichannel acquisition yet. Android runtime and new function acceptance pending.
+
+## 0.2.7-dev scope increment
+
+Independent 1–4 synchronous differential voltage channels, CH1 rising/falling trigger and level, 1–1000 ms single-shot timebase, bounded samples, interpolated trigger/end, shared-scale envelope display, channel RMS/peak-to-peak and CSV. Five new synthetic tests plus real-engine 2-channel DC and rising-edge AC browser checks. No pretrigger, per-channel scale or continuous sweep yet. Android/device runtime verification pending.

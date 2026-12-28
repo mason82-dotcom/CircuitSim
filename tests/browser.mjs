@@ -129,6 +129,32 @@ try {
   await page.waitForFunction(()=>document.querySelector('#project-status').textContent==='1 Projekte importiert');
   assert.equal(await page.locator('#project-list option[value="AC-Test"]').count(),1);
   report('Local project persistence, deletion and backup restore',true,true,0);
+  await fresh('dc-divider');
+  await page.locator('summary').filter({hasText:'Vierkanal-Oszilloskop'}).click();
+  await page.waitForFunction(()=>document.querySelector('#scope-ch1').options.length>2);
+  const resistors=await page.locator('#scope-ch1 option').filter({hasText:'ResistorElm'}).evaluateAll(a=>a.map(e=>e.value));
+  assert.equal(resistors.length,2);
+  await page.locator('#scope-ch1').selectOption(resistors[0]);
+  await page.locator('#scope-ch2').selectOption(resistors[1]);
+  await page.locator('#scope-start').click();
+  await page.waitForFunction(()=>document.querySelector('#scope-status').textContent==='Oszilloskopaufnahme abgeschlossen',null,{timeout:65000});
+  const [scopeFile]=await Promise.all([page.waitForEvent('download'),page.locator('#scope-csv').click()]);
+  const rows=(await readFile(await scopeFile.path(),'utf8')).trim().split(/\r?\n/);
+  assert.equal(rows[0],'time_s,CH1_V,CH2_V');
+  for(const row of [rows[1],rows.at(-1)]){const [t,v1,v2]=row.split(',').map(Number);near(Math.abs(v1),5,.005,'scope CH1');near(Math.abs(v2),5,.005,'scope CH2');}
+  near(Number(rows.at(-1).split(',')[0]),.04,1e-9,'scope timebase');
+  report('Synchronized two-channel DC scope',true,true,0);
+  await fresh('ac-rms');
+  await page.locator('summary').filter({hasText:'Vierkanal-Oszilloskop'}).click();
+  await page.waitForFunction(()=>[...document.querySelector('#scope-ch1').options].some(o=>o.textContent.includes('ResistorElm')));
+  await page.locator('#scope-ch1').selectOption({label:await page.locator('#scope-ch1 option').filter({hasText:'ResistorElm'}).first().textContent()});
+  await page.locator('#scope-mode').selectOption('rising');await page.locator('#scope-level').fill('0');
+  await page.locator('#scope-start').click();
+  await page.waitForFunction(()=>document.querySelector('#scope-status').textContent==='Oszilloskopaufnahme abgeschlossen',null,{timeout:65000});
+  const [trig]=await Promise.all([page.waitForEvent('download'),page.locator('#scope-csv').click()]);
+  const tr=(await readFile(await trig.path(),'utf8')).trim().split(/\r?\n/);
+  near(Number(tr[1].split(',')[1]),0,.001,'trigger voltage');assert.ok(Number(tr[2].split(',')[1])>0,'rising edge');
+  report('Rising-edge triggered AC scope',true,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

@@ -2,10 +2,12 @@
 import {Capture,summarize,traceCSV} from './instruments.mjs';
 import {readProjects,saveProject,deleteProject,exportProjects,restoreProjects} from './projects.mjs';
 import {frequency,spectrum} from './spectrum.mjs';
+import {setupScope} from './scope-ui.mjs';
 export function setupTools({getSim,report,download,replaceCircuit,requestBackup}){
  const $=id=>document.getElementById(id);
  let current=null, last=null, lastSim=null, choices=[], captureTimer=null;
  const fmt=v=>Number.isFinite(v)?v.toPrecision(6):'—';
+ const scope=setupScope({getSim,canStart:()=>!current,report,download});
  function stop(reason,keep=false){
    if(!current)return;
    const c=current;current=null;clearTimeout(captureTimer);
@@ -47,13 +49,13 @@ export function setupTools({getSim,report,download,replaceCircuit,requestBackup}
        $('probe').replaceChildren(...choices.map((x,i)=>new Option((x.i+1)+' · '+x.e.getType(),String(i))));
        const idx=choices.findIndex(x=>x.e===prior);if(idx>=0)$('probe').value=String(idx);
      }
-     $('capture-start').disabled=!choices.length;
+     $('capture-start').disabled=!choices.length||scope.isActive();
    }catch(e){report(e);}
  }
  $('capture-start').onclick=()=>{
    try{
      const sim=getSim(),probe=choices[Number($('probe').value)];
-     if(!sim||!probe||current)return;
+     if(!sim||!probe||current||scope.isActive())return;
      const data=new Capture(Number($('capture-ms').value)/1000);
      const c={sim,data,oldStep:sim.ontimestep,oldAnalyze:sim.onanalyze};
      c.analyze=(s)=>{if(typeof c.oldAnalyze==='function')c.oldAnalyze(s);if(data.samples.length||sim.getElements()[probe.i]!==probe.e)stop('Schaltung verändert; Messung verworfen');};
@@ -86,5 +88,5 @@ export function setupTools({getSim,report,download,replaceCircuit,requestBackup}
  $('backup-load').onclick=requestBackup;
  $('backup-file').onchange=async()=>{const f=$('backup-file').files[0];$('backup-file').value='';if(!f)return;try{if(f.size>2*1024*1024)throw Error('Backup größer als 2 MiB');restoreBackup(await f.text());}catch(e){report(e);}};
  $('project-list').onchange=refresh;projects();setInterval(refresh,500);refresh();
- return {restoreBackup,stopCapture:()=>stop('Schaltung gewechselt; Messung abgebrochen')};
+ return {restoreBackup,stopCapture:()=>{stop('Schaltung gewechselt; Messung abgebrochen');scope.stop();}};
 }
