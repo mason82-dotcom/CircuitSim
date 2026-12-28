@@ -17,13 +17,15 @@ export function validateNativeLibrary(text){
 }
 export function setupNativeCatalog({getSim,report,download,focusEditor,importLibrary}){
  const $=id=>document.getElementById(id),status=$('native-catalog-status'),category=$('native-component-category'),query=$('native-component-query'),list=$('native-component-list'),models=$('native-model-list'),type=$('native-model-type');
- let components=[],groups=[];
+ let components=[],groups=[],previewFrame=null,previewBusy=false;
+ const previewButton=$('native-component-preview'),previewStatus=$('native-preview-status'),previewImage=$('native-preview-image'),previewFields=$('native-preview-fields');
+ const updateSelection=()=>{ $('native-component-place').disabled=!list.value;previewButton.disabled=!list.value||previewBusy; };
  const option=(value,label)=>{const o=document.createElement('option');o.value=value;o.textContent=label;return o;};
  const refreshComponents=()=>{
   const selected=list.value;list.replaceChildren();
   for(const r of filterComponents(components,query.value,category.value))list.append(option(r.id,r.label+' · '+r.category));
   if([...list.options].some(o=>o.value===selected))list.value=selected;
-  $('native-component-place').disabled=!list.value;
+  updateSelection();
  };
  const refreshModels=()=>{
   const q=$('native-model-query').value.toLowerCase().trim(),rows=groups.flatMap(g=>g.models.map(m=>({...m,tag:g.tag})));
@@ -43,8 +45,40 @@ export function setupNativeCatalog({getSim,report,download,focusEditor,importLib
  }
  const guarded=fn=>async()=>{try{await fn();}catch(e){status.textContent=String(e.message??e);report(e);}};
  $('native-catalog-refresh').onclick=guarded(refresh);
- query.oninput=refreshComponents;category.onchange=refreshComponents;list.onchange=()=>{$('native-component-place').disabled=!list.value;};
+ query.oninput=refreshComponents;category.onchange=refreshComponents;list.onchange=updateSelection;
  $('native-component-place').onclick=guarded(async()=>{const s=getSim();if(!s||!list.value)throw Error('Bauteil auswählen');if(!await s.csPrepareComponent(list.value))throw Error('Platzierung nicht aktiviert');status.textContent='Bauteil im Editor platzieren: '+list.value;focusEditor();});
+ async function isolatedPreview(){
+  if(!previewFrame){
+   previewFrame=document.createElement('iframe');previewFrame.title='Separate CircuitJS-Bauteilvorschau';previewFrame.setAttribute('aria-hidden','true');previewFrame.tabIndex=-1;
+   previewFrame.style.cssText='position:fixed;left:-12000px;top:0;width:800px;height:600px;visibility:hidden;pointer-events:none';
+   previewFrame.src='./circuitjs.html?running=false&lang=de&euroResistors=true';
+   document.body.append(previewFrame);
+  }
+  const deadline=performance.now()+20000;
+  while(performance.now()<deadline){
+   const s=previewFrame.contentWindow?.CircuitJS1;
+   if(s?.csConstructPreview){s.setSimRunning(false);return s;}
+   await new Promise(resolve=>setTimeout(resolve,50));
+  }
+  previewFrame.remove();previewFrame=null;throw Error('Separate Vorschau-Engine nicht bereit');
+ }
+ previewButton.onclick=async()=>{
+  if(previewBusy||!list.value)return;
+  const id=list.value;previewBusy=true;updateSelection();previewImage.hidden=true;previewImage.removeAttribute('src');previewFields.replaceChildren();
+  previewStatus.textContent='Originalbauteil wird geladen …';
+  try{
+   const s=await isolatedPreview(),p=await s.csConstructPreview(id,true);
+   const add=(name,value)=>{const a=document.createElement('dt'),b=document.createElement('dd');a.textContent=name;b.textContent=value;previewFields.append(a,b);};
+   add('Bauteil',id);add('Anschlüsse',String(p.posts));
+   for(const e of p.fields??[]){
+    const value=e.kind==='checkbox'?(e.value?'Ja':'Nein'):e.kind==='choice'?(e.choices[e.value]??'—'):e.kind==='native-control'?'Originaldialog':e.value==null?'—':String(e.value);
+    add(e.name,value+(e.disabled?' (schreibgeschützt)':''));
+   }
+   if(typeof p.png==='string'&&p.png.startsWith('data:image/png;base64,')&&p.png.length<2*1024*1024){previewImage.src=p.png;previewImage.hidden=false;}
+   previewStatus.textContent=id+' · native Standardwerte'+(p.drawError?' · Symbol nicht verfügbar: '+p.drawError:'')+(p.fieldError?' · Parameter teilweise: '+p.fieldError:'');
+  }catch(e){previewStatus.textContent=String(e.message??e);report(e);}
+  finally{previewBusy=false;updateSelection();}
+ };
  type.onchange=refreshModels;$('native-model-query').oninput=refreshModels;
  $('native-model-manager').onclick=guarded(()=>{const s=getSim();if(!s?.csOpenModelManager)throw Error('Engine nicht bereit');focusEditor();s.csOpenModelManager();});
  $('native-model-export').onclick=guarded(()=>{const s=getSim();if(!s?.csExportUserModels)throw Error('Engine nicht bereit');download('circuitjs-model-library.xml',s.csExportUserModels(),'application/xml');});

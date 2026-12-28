@@ -19,6 +19,7 @@ if marker not in s:
 import { ElementFactory } from "./ElementFactory";
 import { CirSim } from "./CirSim";
 import { ModelRegistry } from "./ModelRegistry";
+import { Graphics } from "./Graphics";
 import { allModelTypes, isUserModel, dumpModelLibrary, withDependencies } from "./ModelTypes";
 
 // CircuitSim native catalog bridge v1
@@ -56,7 +57,7 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
             // Diagnostic construction in an isolated CI editor; never insert into the
             // active circuit. Return native XML, with any model definitions dumped by
             // the element itself. The test subsequently imports it in that editor.
-            csConstructPreview: async (id: string) => {
+            csConstructPreview: async (id: string, describe = false) => {
                 if (!CommandPaletteRegistry.componentCommands.some(c => c.item === id))
                     throw Error("Unknown native component");
                 CirSim.preloadClass(id);
@@ -77,7 +78,51 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
                     const tag=elm.getXmlDumpType(),node=doc.createElement(tag);
                     elm.dumpXml(doc,node);
                     doc.documentElement.appendChild(node);
-                    return {tag,xml:new XMLSerializer().serializeToString(doc),posts:elm.getPostCount()};
+                    const result = {tag,xml:new XMLSerializer().serializeToString(doc),posts:elm.getPostCount()};
+                    if(!describe)return result;
+                    // Read the original editor fields, without calling any setter or
+                    // activating a button, file input or other custom widget.
+                    const fields: object[]=[];
+                    let fieldError: string | null=null;
+                    try{
+                        for(let i=0;i<128;i++){
+                            const e=elm.getEditInfo(i);
+                            if(e==null)break;
+                            const kind=e.checkbox?"checkbox":e.choice?"choice":e.button||e.widget||e.loadFile||e.textArea?"native-control":e.text!==null?"text":"number";
+                            fields.push({index:i,name:e.name||e.checkbox?.name||"Field "+i,kind,
+                                value:e.checkbox?e.checkbox.getState():e.choice?e.choice.getSelectedIndex():kind==="text"?e.text:kind==="number"&&Number.isFinite(e.value)?e.value:null,
+                                choices:e.choice?Array.from({length:e.choice.getItemCount()},(_,j)=>e.choice.getItem(j)):[],
+                                disabled:e.disabled,integer:e.integer,positive:e.positive,nonNegative:e.nonNegative,min:e.minVal,max:e.maxVal});
+                            if(i===127)fieldError="Field enumeration limit";
+                        }
+                    }catch(e){fieldError=String(e);}
+                    let png: string | null=null,drawError: string | null=null;
+                    try{
+                        // Draw native symbol onto an independent transparent canvas.
+                        // Crop alpha pixels; never execute arbitrary SVG or HTML.
+                        const canvas=document.createElement("canvas");
+                        canvas.width=1024;canvas.height=768;
+                        const ctx=canvas.getContext("2d")!;
+                        ctx.translate(256,192);
+                        elm.draw(new Graphics(ctx));
+                        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+                        let x0=canvas.width,y0=canvas.height,x1=-1,y1=-1;
+                        for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+                            if(!pixels[(y*canvas.width+x)*4+3])continue;
+                            x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
+                        }
+                        if(x1<0||x0===0||y0===0||x1===canvas.width-1||y1===canvas.height-1)throw Error("Empty or clipped native drawing");
+                        const crop=document.createElement("canvas");
+                        const w=x1-x0+1,h=y1-y0+1;
+                        const scale=Math.min(2,440/w,280/h);
+                        crop.width=Math.ceil(w*scale)+24;crop.height=Math.ceil(h*scale)+24;
+                        const c=crop.getContext("2d")!;
+                        c.fillStyle=that.app.menus.printableCheckItem.getState()?"#ffffff":"#101923";
+                        c.fillRect(0,0,crop.width,crop.height);
+                        c.drawImage(canvas,x0,y0,w,h,12,12,w*scale,h*scale);
+                        png=crop.toDataURL("image/png");
+                    }catch(e){drawError=String(e);}
+                    return {...result,fields,fieldError,png,drawError};
                 }finally{elm.delete();ModelRegistry.clearAllDumpedFlags();}
             },
             csAuditComponents: async () => {
