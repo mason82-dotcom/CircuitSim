@@ -80,3 +80,5 @@ Einheitlicher experimenteller VSP-Import mit Topologieerkennung, direktem Öffne
 Experimenteller Passivnetz-Adapter für explizit geerdete R/L/C-Netze mit einer idealen DC-/Sinusquelle und Verzweigungen. Geroutete Leitungen, Knotengruppen und Portzuordnungen im Bericht; mehrdeutige Kreuzungen und offene/getrennte Zweige werden abgelehnt. Keine universelle VSP-Kompatibilität.
 
 Scope-Eigenschaftscodes 0 = Spannung (V), 3 = Strom (A) anhand der bereitgestellten VoltSim-APK 0.3.20.2 nachgewiesen. Konvertierungsbericht zeigt Messgrößen und Einheiten; automatische Aufnahme noch nicht konfiguriert.
+
+Vierkanal-Scope: U/I-Auswahl, getrennte V-/A-Skalen, CSV mit Einheiten, automatische VSP-Kanalzuordnung nach Prüfung der geladenen Engine-Datensätze. Aufnahme wird nicht automatisch gestartet. Unbekannte Zuordnungen bleiben offen.

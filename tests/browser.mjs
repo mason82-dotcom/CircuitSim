@@ -267,7 +267,8 @@ try {
   assert.ok(await child().evaluate(()=>window.CircuitJS1.getElements().some(e=>e.getType()==='DCMotorElm')));
   report('Unified VSP report and direct paused editor import',true,true,0);
   const {passiveFixture}=await import('./fixtures/vsp-passive-synthetic.mjs');
-  await page.locator('#original-file').setInputFiles({name:'vsp-passive-synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(passiveFixture()))});
+  const mixedFixture=passiveFixture();const mixedContent=JSON.parse(mixedFixture.content);mixedContent.plottedValues.push({channelId:1,elementId:'branch-a',property:3});mixedFixture.content=JSON.stringify(mixedContent);
+  await page.locator('#original-file').setInputFiles({name:'vsp-passive-synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(mixedFixture))});
   await page.waitForFunction(()=>document.querySelector('#original-status').textContent==='Originaldatei archiviert');
   const passiveCard=page.locator('#original-list article').filter({hasText:'vsp-passive-synthetic.json'});
   await passiveCard.locator('summary').click();
@@ -285,6 +286,16 @@ try {
   assert.ok(Math.abs(branch[0].i-.006)<1e-6&&branch.slice(1).every(e=>Math.abs(e.i-.003)<1e-6),'branched currents '+JSON.stringify(branch));
   assert.ok(Math.abs(branch[0].i-branch[1].i-branch[2].i)<1e-6);
   report('Grounded passive VSP network and Kirchhoff current law',true,true,0);
+  assert.match(await page.locator('#scope-status').textContent(),/VSP: 2 Kanäle zugeordnet/);
+  assert.equal(await page.locator('#scope-q1').inputValue(),'voltage');
+  assert.equal(await page.locator('#scope-q2').inputValue(),'current');
+  await page.locator('#scope-ms').fill('10');await page.locator('#scope-start').click();
+  await page.waitForFunction(()=>document.querySelector('#scope-status').textContent==='Oszilloskopaufnahme abgeschlossen',null,{timeout:65000});
+  const [mix]=await Promise.all([page.waitForEvent('download'),page.locator('#scope-csv').click()]);
+  const rows=(await readFile(await mix.path(),'utf8')).trim().split(/\r?\n/);
+  assert.equal(rows[0],'time_s,CH1_V,CH2_A');
+  assert.ok(rows.slice(1).every(row=>{const [t,v,i]=row.split(',').map(Number);return Number.isFinite(t)&&Math.abs(Math.abs(v)-6)<.005&&Math.abs(Math.abs(i)-.003)<1e-6;}));
+  report('VSP automatic mixed voltage/current scope capture',true,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

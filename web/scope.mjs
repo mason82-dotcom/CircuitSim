@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Synchronized voltage capture with optional interpolated edge trigger.
+// Synchronized scalar voltage/current capture with optional interpolated edge trigger.
 export class ScopeCapture {
  constructor({channels,duration,mode='immediate',level=0,maxSamples=200000,maxWait=1}){
    if(!Number.isInteger(channels)||channels<1||channels>4||!Number.isFinite(duration)||duration<.001||duration>1||!['immediate','rising','falling'].includes(mode)||!Number.isFinite(level)||!Number.isInteger(maxSamples)||maxSamples<2||!Number.isFinite(maxWait)||maxWait<=0)throw Error('Ungültige Oszilloskop-Konfiguration');
@@ -38,7 +38,8 @@ export class ScopeCapture {
    push(q);return false;
  }
 }
-export function scopeCSV(samples,channels){
+export function scopeCSV(samples,channels,units=Array(channels).fill('V')){
  if(!samples.length)return '';
- return ['time_s',...Array.from({length:channels},(_,i)=>'CH'+(i+1)+'_V')].join(',')+'\r\n'+samples.map(p=>[p.t-samples[0].t,...p.v].join(',')).join('\r\n')+'\r\n';
+ if(units.length!==channels||units.some(u=>!['V','A'].includes(u)))throw Error('Ungültige Kanaleinheit');
+ return ['time_s',...Array.from({length:channels},(_,i)=>'CH'+(i+1)+'_'+units[i])].join(',')+'\r\n'+samples.map(p=>[p.t-samples[0].t,...p.v].join(',')).join('\r\n')+'\r\n';
 }

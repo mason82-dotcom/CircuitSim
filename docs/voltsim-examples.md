@@ -77,3 +77,7 @@ Generalizes the limited series-loop case to grounded orthogonal networks with R/
 ## Scope serialization ID evidence
 
 Read-only DEX inspection of the supplied VoltSim 0.3.20.2 XAPK established explicit ID 0 = voltage (V) and ID 3 = current (A), not enum ordinals. All six assignments in the three supplied exports use these IDs. Report now identifies the quantity and unit; other IDs remain unverified, target polarity and actual channel acquisition are not proven. See docs/vsp-scope-evidence.md.
+
+## Mixed voltage/current scope import (0.2.20-dev)
+
+Four synchronized channels can measure voltage or current on two-terminal elements; labeled nodes and rails support voltage only. Mixed units render in separate stacked scales sharing time; CSV identifies units. VSP direct import configures recognized scope quantities only after verifying full target record count/order/type and labeled node names against engine proxies. Duplicate/unknown/unsupported assignments reported; channel IDs sorted and compacted into four slots, no capture automatically started. Existing scope settings reset on VSP import; no persistence of channel config in project backups. Synthetic mixed voltage/current fixture tests 6 V and 3 mA, signed target polarity not claimed equivalent to VoltSim. Actual user original engine comparison still open.

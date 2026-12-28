@@ -5,7 +5,7 @@ import {decodeVsp,convertDecoded} from './vsp.mjs';
 import {convertRegulator} from './vsp-regulator.mjs';
 import {convertPWM} from './vsp-pwm.mjs';
 import {convertProject,conversionReport} from './vsp-convert.mjs';
-export function setupOriginals({nativeHost,nativeRequest,report,download,replaceCircuit}){
+export function setupOriginals({nativeHost,nativeRequest,report,download,replaceCircuit,configureScope}){
  const $=id=>document.getElementById(id);
  let files=[],busy=false;
  function status(s){$('original-status').textContent=s;}
@@ -49,7 +49,10 @@ export function setupOriginals({nativeHost,nativeRequest,report,download,replace
           const c=convertProject(x.data);
           output.textContent='Adapter: '+c.adapter+'\nScope-Zuordnungen: '+c.scope.filter(s=>s.status==='target-identified').length+' von '+c.scope.length+' Zielreferenzen erkannt\n'+c.scope.map(s=>'CH '+String(s.channelId)+' · '+(s.sourceLabel||s.sourceType||'unbekannt')+' · '+(s.quantity==='voltage'?'Spannung [V]':s.quantity==='current'?'Strom [A]':'Code '+String(s.property)+' unbekannt')+' · '+s.status).join('\n')+'\n'+c.warnings.join('\n');
           if(!confirm('Experimentelle Konvertierung mit Modellannahmen. Aktuelle Schaltung ersetzen?'))return;
-          await replaceCircuit(c.circuit);status('VSP-Prüfkandidat geladen');
+          await replaceCircuit(c.circuit);
+          try{const p=configureScope(c);output.textContent+='\nScope: '+p.channels.length+' zugeordnet, '+p.skipped.length+' offen\n'+p.skipped.map(s=>'CH '+s.channelId+': '+s.reason).join('\n');}
+          catch(e){output.textContent+='\nScope-Zuordnung fehlgeschlagen: '+e.message;}
+          status('VSP-Prüfkandidat geladen');
         }catch(e){status('VSP-Konvertierung abgelehnt');report(e);}finally{direct.disabled=false;}};
         const audit=document.createElement('button');audit.className='original-conversion-report';audit.textContent='Konvertierungsbericht exportieren';
         audit.onclick=()=>{try{download('vsp-konvertierung.json',JSON.stringify(conversionReport(convertProject(x.data),x.hash),null,2),'text/plain');}catch(e){report(e);}};
