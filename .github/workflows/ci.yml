@@ -1,0 +1,36 @@
+name: CircuitSim CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate scripts
+        run: bash -n scripts/build.sh scripts/serve.sh
+      - name: Build and unit tests
+        run: bash scripts/build.sh
+      - name: Prepare corresponding source
+        run: |
+          mkdir -p source/upstream source/circuitsim
+          git -C .engine archive HEAD | tar -x -C source/upstream
+          git archive HEAD | tar -x -C source/circuitsim
+          cp .engine/ts/circuitjs.html source/upstream/ts/circuitjs.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CircuitSim-web
+          path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CircuitSim-source
+          path: source/
+          if-no-files-found: error
