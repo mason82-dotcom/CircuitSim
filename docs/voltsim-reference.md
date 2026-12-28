@@ -1,0 +1,22 @@
+# VoltSim functional reference — 0.3.20.2
+
+Independent functional requirements based on static package inventory of a user-supplied XAPK. No proprietary executable, resources, strings tables, graphics, or decompiled implementation are committed. The file was not executed; presence of resource names is not proof of working features. No claims of compatibility with the proprietary project format.
+
+Package: com.fallenbug.circuitsimulator; version 0.3.20.2 (92); manifest minimum SDK 23, target SDK 37; base + arm64-v8a + xxxhdpi splits; five DEX files. Kotlin/Compose/Material3, Room, DataStore and QuickJS library observed. UI resources indicate JavaScript-defined ICs, scope acquisition/trigger/time and range measurements, custom IC exchange, project backup and hardware sensors. Actual behavior and license provenance of the proprietary package were not tested.
+
+## Functional gap analysis
+
+| Domain | Reference features indicated | CircuitSim / pinned CircuitJS1 basis | Next acceptance |
+|---|---|---|---|
+| Editor | wiring, rotate, duplicate, undo/redo, multiselect, grid | upstream editor, wrapper touch layout | device touch acceptance |
+| Analog | RLC, diode variants, BJT, JFET, MOSFET, SCR, TRIAC, transformers, controlled sources | many matching upstream element classes | per-model reference tests, identify missing variants |
+| Digital | gates, counters, FF, ADC/DAC, multiplexers, shift registers, 40xx/74xx | upstream gate/chip classes and custom logic | catalog/model truth-table audit, no claim of complete IC family parity |
+| Instruments | meter, scope, trigger, range, sample rate, frequency | wrapper RMS/trace; upstream ScopeTrigger/ScopeFFT classes | scope UX, trigger, frequency and multichannel acceptance |
+| Projects | folders, pinning, backup, custom IC import/export | local project save/load/delete; upstream subcircuits | fix initialization race, backup and folder workflows |
+| Sensors/audio | microphone, light, acceleration, gyro, magnetic field, proximity, battery, sound | upstream audio elements; physical sensors unverified | optional native permissions and calibration |
+| Script chips | user JavaScript-based ICs | upstream custom logic/subcircuit classes; no equivalent script runtime confirmed | sandboxed design and deterministic limits |
+| Distribution | native Android package | static web build / offline cache pending acceptance | independent package ID, signed release pipeline, device test |
+
+## Priorities
+
+P0: fix local project load regression and verify offline cold start. P1: Android wrapper and signed debug build using independent identity. P2: component catalog and oscilloscope workflow; reference models. P3: project backup, sensor inputs and custom ICs; no billing/ad services needed for core functionality. No use of third-party proprietary implementation or credentials.

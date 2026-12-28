@@ -30,7 +30,7 @@ export function setupTools({getSim,report,download,replaceCircuit}){
    $('trace-meta').textContent=fmt(s.time*1000)+' ms · '+a.length+' Samples · '+fmt(lo)+' bis '+fmt(hi)+' V';
  }
  function refresh(){
-   const sim=getSim();if(current&&sim!==current.sim)stop('Engine gewechselt');
+   const sim=getSim();$('project-save').disabled=!sim;$('project-load').disabled=!sim||!$('project-list').value;$('project-delete').disabled=!$('project-list').value;if(current&&sim!==current.sim)stop('Engine gewechselt');
    if(current)return;
    $('capture-start').disabled=!sim;
    if(!sim)return;
@@ -71,9 +71,9 @@ export function setupTools({getSim,report,download,replaceCircuit}){
    try{const a=readProjects(localStorage);$('project-list').replaceChildren(new Option('Projekt auswählen',''),...a.map(p=>new Option(p.name,p.name)));}
    catch(e){report(e);}
  }
- $('project-save').onclick=()=>{try{const sim=getSim();if(!sim)return;const name=$('project-name').value.trim();const exists=readProjects(localStorage).some(p=>p.name===name);if(exists&&!confirm('Projekt überschreiben?'))return;saveProject(localStorage,name,sim.exportCircuit(),exists);projects();$('project-list').value=name;$('project-status').textContent='Gespeichert';}catch(e){report(e);}};
- $('project-load').onclick=async()=>{try{const p=readProjects(localStorage).find(p=>p.name===$('project-list').value);if(p&&confirm('Aktuelle Schaltung ersetzen?')){stop('Projektwechsel');await replaceCircuit(p.circuit);$('project-name').value=p.name;$('project-status').textContent='Geladen';}}catch(e){report(e);}};
+ $('project-save').onclick=()=>{try{const sim=getSim();if(!sim)throw Error('Engine noch nicht bereit');const name=$('project-name').value.trim();const exists=readProjects(localStorage).some(p=>p.name===name);if(exists&&!confirm('Projekt überschreiben?'))return;saveProject(localStorage,name,sim.exportCircuit(),exists);projects();$('project-list').value=name;$('project-status').textContent='Gespeichert';}catch(e){report(e);}};
+ $('project-load').onclick=async()=>{try{const p=readProjects(localStorage).find(p=>p.name===$('project-list').value);if(!getSim())throw Error('Engine noch nicht bereit');if(p&&confirm('Aktuelle Schaltung ersetzen?')){stop('Projektwechsel');await replaceCircuit(p.circuit);$('project-name').value=p.name;$('project-status').textContent='Geladen';}}catch(e){report(e);}};
  $('project-delete').onclick=()=>{try{const name=$('project-list').value;if(name&&confirm('Projekt dauerhaft löschen?')){deleteProject(localStorage,name);projects();$('project-status').textContent='Gelöscht';}}catch(e){report(e);}};
- projects();setInterval(refresh,500);refresh();
+ $('project-list').onchange=refresh;projects();setInterval(refresh,500);refresh();
  return {stopCapture:()=>stop('Schaltung gewechselt; Messung abgebrochen')};
 }

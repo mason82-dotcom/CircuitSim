@@ -108,10 +108,13 @@ try {
   await page.locator('#project-save').click();
   await page.waitForFunction(()=>document.querySelector('#project-status').textContent==='Gespeichert');
   await page.reload();await simReady();
+  await page.waitForFunction(()=>!document.querySelector('#run').disabled);
   await page.locator('summary').filter({hasText:'Lokale Projekte'}).click();
   await page.locator('#project-list').selectOption('AC-Test');
   page.once('dialog',d=>d.accept());await page.locator('#project-load').click();
-  await page.waitForFunction(()=>document.querySelector('#project-status').textContent==='Geladen');
+  await page.waitForFunction(()=>document.querySelector('#project-status').textContent==='Geladen'||!!document.querySelector('#error').textContent);
+  assert.equal(await page.locator('#error').textContent(),'','project load error');
+  assert.equal(await page.locator('#project-status').textContent(),'Geladen');
   assert.equal(await child().evaluate(()=>window.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length),1);
   page.once('dialog',d=>d.accept());await page.locator('#project-delete').click();
   await page.waitForFunction(()=>document.querySelector('#project-list').options.length===1);
