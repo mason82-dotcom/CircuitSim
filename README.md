@@ -76,3 +76,5 @@ Experimenteller VSP-OPV-Regler-Adapter: strikte 7-Knoten-Topologie, beobachtete 
 Experimenteller VSP-PWM-Adapter für eine explizite 11-Knoten-Topologie mit NE555, MOSFET, Potentiometer und Motor. Neu angeordnete Netzlabels statt Original-Layout; Pin- und Motorannahmen ausgewiesen. Keine Freilaufdiode ergänzt. Elektrische Originalabnahme offen.
 
 Einheitlicher experimenteller VSP-Import mit Topologieerkennung, direktem Öffnen im pausierten Editor und Konvertierungsbericht (SHA-256, UUID-Ziele, ursprüngliche Scope-Codes). Keine automatische Messgrößenzuordnung oder allgemeine VSP-Kompatibilität.
+
+Experimenteller Passivnetz-Adapter für explizit geerdete R/L/C-Netze mit einer idealen DC-/Sinusquelle und Verzweigungen. Geroutete Leitungen, Knotengruppen und Portzuordnungen im Bericht; mehrdeutige Kreuzungen und offene/getrennte Zweige werden abgelehnt. Keine universelle VSP-Kompatibilität.

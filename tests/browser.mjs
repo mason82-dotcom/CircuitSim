@@ -266,6 +266,25 @@ try {
   assert.equal(await child().evaluate(()=>window.CircuitJS1.isRunning()),false);
   assert.ok(await child().evaluate(()=>window.CircuitJS1.getElements().some(e=>e.getType()==='DCMotorElm')));
   report('Unified VSP report and direct paused editor import',true,true,0);
+  const {passiveFixture}=await import('./fixtures/vsp-passive-synthetic.mjs');
+  await page.locator('#original-file').setInputFiles({name:'vsp-passive-synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(passiveFixture()))});
+  await page.waitForFunction(()=>document.querySelector('#original-status').textContent==='Originaldatei archiviert');
+  const passiveCard=page.locator('#original-list article').filter({hasText:'vsp-passive-synthetic.json'});
+  await passiveCard.locator('summary').click();
+  page.once('dialog',d=>d.accept());await passiveCard.locator('.original-direct').click();
+  await page.waitForFunction(()=>document.querySelector('#original-status').textContent==='VSP-Prüfkandidat geladen');
+  assert.equal(await child().evaluate(()=>window.CircuitJS1.isRunning()),false);
+  await child().evaluate(()=>window.CircuitJS1.setSimRunning(true));
+  await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>.002,null,{timeout:30000});
+  const branch=await child().evaluate(()=>{
+   const s=window.CircuitJS1;s.setSimRunning(false);
+   return s.getElements().filter(e=>e.getType()==='ResistorElm').map(e=>({v:Math.abs(e.getVoltageDiff()),i:Math.abs(e.getCurrent())}));
+  });
+  assert.equal(branch.length,3);
+  assert.ok(branch.every(e=>Math.abs(e.v-6)<.005),'branched resistor voltages '+JSON.stringify(branch));
+  assert.ok(Math.abs(branch[0].i-.006)<1e-6&&branch.slice(1).every(e=>Math.abs(e.i-.003)<1e-6),'branched currents '+JSON.stringify(branch));
+  assert.ok(Math.abs(branch[0].i-branch[1].i-branch[2].i)<1e-6);
+  report('Grounded passive VSP network and Kirchhoff current law',true,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}
