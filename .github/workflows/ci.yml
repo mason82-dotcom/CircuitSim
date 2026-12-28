@@ -43,6 +43,7 @@ jobs:
             tests/native-preview-browser.mjs \
             tests/native-construction-browser.mjs \
             tests/native-ccii-electrical.mjs \
+            tests/native-logic-electrical.mjs \
             tests/transistor-electrical.mjs \
             tests/transistor-curves-browser.mjs \
             tests/transistor-subckt-browser.mjs \

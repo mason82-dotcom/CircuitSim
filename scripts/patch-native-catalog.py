@@ -83,7 +83,8 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
                     const tag=elm.getXmlDumpType(),node=doc.createElement(tag);
                     elm.dumpXml(doc,node);
                     doc.documentElement.appendChild(node);
-                    const result = {tag,xml:new XMLSerializer().serializeToString(doc),posts:elm.getPostCount()};
+                    const result = {tag,xml:new XMLSerializer().serializeToString(doc),posts:elm.getPostCount(),
+                        coordinates:Array.from({length:elm.getPostCount()},(_,i)=>{const p=elm.getPost(i);return p?{x:p.x,y:p.y}:null;})};
                     if(!describe)return result;
                     // Read the original editor fields, without calling any setter or
                     // activating a button, file input or other custom widget.
