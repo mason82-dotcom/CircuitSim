@@ -34,7 +34,7 @@ try{
  await p.waitForFunction(()=>!document.querySelector('.gallery-open').disabled);
  p.once('dialog',d=>d.accept());await p.locator('.gallery-open').click();
  await p.waitForFunction(()=>document.querySelector('#catalog-status').textContent.startsWith('Geladen:'));
- await p.locator('#original-section summary').click();
+ await p.locator('#original-section > summary').click();
  await p.waitForFunction(()=>document.querySelector('#original-status').textContent==='Originalarchiv bereit');
  const raw=Buffer.from([0,255,195,40]);
  await p.locator('#original-file').setInputFiles({name:'offline-original.bin',mimeType:'application/octet-stream',buffer:raw});
