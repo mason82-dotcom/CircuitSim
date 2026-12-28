@@ -2,6 +2,7 @@
 import {MAX_ORIGINAL,makeOriginal,addOriginal,listOriginals,removeOriginal,decodeBase64,encodeBase64,safeFilename} from './originals.mjs';
 import {inspectOriginal} from './original-inspect.mjs';
 import {decodeVsp,convertDecoded} from './vsp.mjs';
+import {convertRegulator} from './vsp-regulator.mjs';
 export function setupOriginals({nativeHost,nativeRequest,report,download}){
  const $=id=>document.getElementById(id);
  let files=[],busy=false;
@@ -44,6 +45,11 @@ export function setupOriginals({nativeHost,nativeRequest,report,download}){
         const convert=document.createElement('button');convert.className='original-convert';convert.textContent='CircuitJS-Datei erzeugen';
         convert.onclick=()=>{try{const c=convertDecoded(x.data);output.textContent='Konvertiert: '+c.converted+' elektrische Elemente, '+c.groundCount+' Massebezüge\n'+c.warnings.join('\n');download('voltsim-konvertiert.txt',c.circuit,'text/plain');}catch(e){output.textContent='Konvertierung abgelehnt: '+e.message;report(e);}};
         analysis.append(convert);
+        if(a.counts.Opamp&&a.counts.NTransistor&&a.counts.ZenerDiode){
+          const reg=document.createElement('button');reg.className='original-regulator';reg.textContent='OPV-Regler (experimentell) exportieren';
+          reg.onclick=()=>{try{const result=convertRegulator(x.data);output.textContent='Regler-Kandidat: '+result.netCount+' Knoten · '+result.elementCount+' Elemente\n'+result.warnings.join('\n');if(confirm('Experimentelle Pin-/Modellzuordnung verstanden? Schaltung vor Verwendung prüfen.'))download('voltsim-regler-kandidat.txt',result.circuit,'text/plain');}catch(e){output.textContent='Regler-Konvertierung abgelehnt: '+e.message;report(e);}};
+          analysis.append(reg);
+        }
       }else if(data.kind==='kicad'){
         const lines=['KiCad-Version: '+(data.version||'unbekannt'),'Generator: '+(data.generator||'unbekannt'),'Symbole: '+data.symbols.length,'Leitungen: '+data.wires.length,'Knoten: '+data.junctions.length,'Labels: '+data.labels.length,'','Bauteile (max. 100 angezeigt):',...data.symbols.slice(0,100).map(s=>[s.reference,s.value,s.libId].filter(Boolean).join(' · ')),'',...data.warnings];
         output.textContent=lines.join('\n');

@@ -227,6 +227,19 @@ try {
   const types=await child().evaluate(()=>window.CircuitJS1.getElements().map(e=>e.getType()));
   assert.equal(types.length,5);assert.ok(types.includes('InductorElm')&&types.includes('ResistorElm'));
   report('Synthetic VoltSim JSON conversion and real engine import',true,true,0);
+  const {regulatorFixture}=await import('./fixtures/vsp-regulator-synthetic.mjs');
+  await page.locator('#original-file').setInputFiles({name:'vsp-regulator-synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(regulatorFixture()))});
+  await page.waitForFunction(()=>document.querySelector('#original-status').textContent==='Originaldatei archiviert');
+  const regCard=page.locator('#original-list article').filter({hasText:'vsp-regulator-synthetic.json'});
+  await regCard.locator('summary').click();
+  page.once('dialog',d=>d.accept());
+  const [regFile]=await Promise.all([page.waitForEvent('download'),regCard.locator('.original-regulator').click()]);
+  const regText=await readFile(await regFile.path(),'utf8');
+  await child().evaluate(async text=>{const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);s.setSimRunning(true);},regText);
+  await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>.025,null,{timeout:30000});
+  const regTypes=await child().evaluate(()=>window.CircuitJS1.getElements().map(e=>e.getType()));
+  assert.equal(regTypes.length,21);assert.ok(regTypes.includes('OpAmpElm')&&regTypes.includes('TransistorElm')&&regTypes.includes('ZenerElm'));
+  report('Synthetic experimental regulator engine import',true,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

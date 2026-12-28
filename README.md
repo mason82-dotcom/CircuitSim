@@ -70,3 +70,5 @@ Originalarchiv: KiCad-Schaltplananalyse (Symbole, Werte, Positionen, Leitungen, 
 VSP-Schema 1 / Serialisierung 1 erkannt; lokaler Decoder mit ausdrücklich bereitgestelltem autorisiertem Schlüssel (kein integrierter Anwendungsschlüssel). Begrenzter Konverter für idealisierte unverzweigte R/L/C-Wechselstromkreise aus entschlüsseltem JSON. Originale bleiben im Archiv; keine automatische Übernahme nicht unterstützter Modelle oder Scope-Konfiguration.
 
 VSP-Geometrieanalyse: geroutete Leitungen einschließlich Zwischenpunkten, Bauteil-/Modellinventar, geometrische Gruppen und Scope-UUIDs. Mehrpolige Bauteile werden als unaufgelöst gekennzeichnet; keine stillschweigende Netzlistenrekonstruktion oder PWM-Motor-Konvertierung.
+
+Experimenteller VSP-OPV-Regler-Adapter: strikte 7-Knoten-Topologie, beobachtete Orientierung und Parameterprüfung. Pin-/Rail-Zuordnung abgeleitet, BJT-Standardmodell und OPV-GBW angenommen. Export nur als Prüfkandidat; keine pauschale Kompatibilitätsfreigabe.
