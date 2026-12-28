@@ -8,7 +8,7 @@ test('copy-only voltage/load and half-step cases preserve all original records',
  const original=x.circuit,plan=sweepPlan(original,report);
  assert.equal(plan.length,13);
  const t=makeRegulatorCase(original,report,{inputV:16,loadOhm:100,stepFactor:.5});
- assert.equal(t.maxStep,2.5e-6);assert.equal(t.loadIndex,report.targetRecordCount);assert.equal(t.expected.length,report.targetRecordCount+3);
+ assert.equal(t.maxStep,1.25e-6);assert.equal(t.loadIndex,report.targetRecordCount);assert.equal(t.expected.length,report.targetRecordCount+3);
  assert.match(t.circuit,/\nR .* 0 0 40 16 0 0 0.5\n/);
  assert.equal(t.circuit.split('\n').filter(l=>l.startsWith('t ')).join('\n'),original.split('\n').filter(l=>l.startsWith('t ')).join('\n'));
  assert.equal(x.circuit,original);

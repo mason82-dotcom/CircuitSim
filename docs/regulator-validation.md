@@ -9,3 +9,5 @@ node scripts/validate-regulator.mjs --dist dist --circuit /path/to/Inside-the-78
 ```
 
 Output directory must not exist. Loopback-only static server, external HTTP requests blocked, service workers blocked, no network export. Exit 0: all measurements and chosen target gates passed; 1: incomplete/error; 2: complete measurements but target gate failed. Summary includes SHA-256 of candidate/report and engine commit; sourceHash is recorded from the report, not independently verified. Each CSV gives time, input, output, ground, added resistor current. Do not compare simulated supply/current to real 7805 ratings. Exact original runtime comparison still requires a separately measured VoltSim reference.
+
+The discrete adapter now chooses a conservative 2.5 µs maximum timestep, following a private target-only step-refinement study. The input/component parameters and topology are unchanged. This choice is not a universal stability guarantee. Test original files remain local; report raw measurements separately. A failed coarse-step case is retained as evidence and must not be reclassified as a pass merely because a finer step succeeds.

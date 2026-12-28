@@ -131,3 +131,5 @@ Bounded horizontal BJT geometry, NPN collector above / PNP below, mirror flag mu
 ## Local numerical validation (0.2.30-dev)
 
 Added copy-only discrete regulator sweep, real engine measurement helper, signed load-current consistency, time-weighted window and refinement gates. Target 5 V criterion separate from measurement integrity; synthetic loaded follower expected to measure correctly but fail 5 V target. Original data not uploaded; actual 7805 target runtime requires local execution. See docs/regulator-validation.md.
+
+0.2.30-dev follow-up: reduce only the discrete-regulator adapter's starting maximum timestep to 2.5 µs after a private headless target-engine sweep exposed a step-size-dependent oscillation at 5 µs. A complete repeated sweep at 2.5 µs and refinement confirmed the chosen private target gates. This is target-engine evidence, not a VoltSim original reference comparison. No original project, raw measurement data or key committed.

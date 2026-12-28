@@ -53,7 +53,8 @@ export function convertDiscreteRegulator(input){
  const reachable=new Set([names.gnd,names.in]);
  for(let k=0;k<g.nets.length;k++)for(const n of g.pinNets)if(n.some(v=>reachable.has(v)))n.forEach(v=>reachable.add(v));
  need(reachable.size===g.nets.length&&reachable.has(names.out),'Isoliertes Teilnetz');
- const w=writer('DISC_'),{emit,lab,two}=w;
+ const maxTimeStep=2.5e-6;
+ const w=writer('DISC_',maxTimeStep),{emit,lab,two}=w;
  const modelNames=new Set();
  const zmodel=e=>{const d=e.parameters,v=[d.saturationCurrent,d.seriesResistance,d.emissionCoefficient,d.breakdownVoltage,d.forwardCurrent],name='vsp_disc_z_'+v.map(n=>String(n).replace(/[^a-zA-Z0-9]/g,c=>c==='-'?'m':'p')).join('_');if(!modelNames.has(name)){w.model(name,v);modelNames.add(name);}return name;};
  let k=0;
@@ -76,7 +77,8 @@ export function convertDiscreteRegulator(input){
  const result=w.finish({nets:()=>g.nets,segments:{length:g.wireSegments}},Object.fromEntries(g.nets.map(n=>[n.name,n.name])),[
   'Diskreter Regler: B/C/E aus horizontaler Geometrie, is_flipped und Transistortyp abgeleitet; NPN/PNP-Beta erhalten, interne Kennlinie Engine-Standard. Keine VoltSim-Laufzeitverifikation.',
   'Nur explizite Verbindungen und exakt gleiche Netznamen. Reine Leitungskreuzungen ohne Eck-/Endpunkt bleiben getrennt; redundante Überlappungen nur bei bereits verbundenen Netzen akzeptiert.',
+  'Maximaler Zeitschritt 2,5 µs: gezielte Verfeinerung wegen beobachteter Schrittweitenabhängigkeit. Keine allgemeine Konvergenzgarantie.',
   'Ausgangsprobe als idealer Zweipol gegen Originalmasse. Text und ursprüngliche Anordnung nicht übernommen. Keine Garantie einer 5-V-Regelung, Laststabilität oder elektrischen Originalgleichheit.'
  ]);
- return {...result,modelDetails:{namedGroups:g.namedGroups,geometryNetCount:g.geometryNetCount,geometryEvidence:g.geometryEvidence,sourcePinCount:ports.reduce((n,p)=>n+p.length,0),sourceBjtCount:qs.length,sourceBjtModelVerified:false,inputNode:'DISC_'+names.in,outputNode:'DISC_'+names.out,groundNode:'DISC_'+names.gnd}};
+ return {...result,modelDetails:{maxTimeStep,namedGroups:g.namedGroups,geometryNetCount:g.geometryNetCount,geometryEvidence:g.geometryEvidence,sourcePinCount:ports.reduce((n,p)=>n+p.length,0),sourceBjtCount:qs.length,sourceBjtModelVerified:false,inputNode:'DISC_'+names.in,outputNode:'DISC_'+names.out,groundNode:'DISC_'+names.gnd}};
 }

@@ -13,6 +13,7 @@ test('discrete two-transistor candidate with B-C tie and named terminals',()=>{
  assert.equal(x.adapter,'discrete-regulator');assert.equal(x.netCount,4);assert.equal(x.elementCount,7);
  assert.match(x.circuit,/\nt .* 0 -1 0 0 40 default/);
  assert.match(x.circuit,/\nt .* 0 1 0 0 90 default/);
+ assert.equal(x.modelDetails.maxTimeStep,2.5e-6);assert.match(x.circuit,/^\$ 1 0\.0000025 /);
  assert.equal(x.modelDetails.sourceBjtCount,2);assert.equal(x.modelDetails.sourceBjtModelVerified,false);
  const f=discreteFixture(),c=JSON.parse(f.content);c.elements.find(e=>e.name==='NamedNode'&&e.nameText==='out').nameText='gnd';f.content=JSON.stringify(c);assert.throws(()=>convertDiscreteRegulator(JSON.stringify(f)));
 });
