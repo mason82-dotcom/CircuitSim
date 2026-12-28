@@ -20,3 +20,7 @@ Package: com.fallenbug.circuitsimulator; version 0.3.20.2 (92); manifest minimum
 ## Priorities
 
 P0: fix local project load regression and verify offline cold start. P1: Android wrapper and signed debug build using independent identity. P2: component catalog and oscilloscope workflow; reference models. P3: project backup, sensor inputs and custom ICs; no billing/ad services needed for core functionality. No use of third-party proprietary implementation or credentials.
+
+## 0.2.6-dev functional increment
+
+Single voltage channel: frequency and period via hysteretic rising crossings, FFT with Hann window and adaptive-step interpolation, spectrum display. JSON project backup/merge with strict format, size and duplicate checks; native Android document bridge reused. Six new synthetic tests and extended real-engine browser acceptance. FFT resolution depends on capture length; no trigger or multichannel acquisition yet. Android runtime and new function acceptance pending.

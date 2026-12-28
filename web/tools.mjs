@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {Capture,summarize,traceCSV} from './instruments.mjs';
-import {readProjects,saveProject,deleteProject} from './projects.mjs';
-export function setupTools({getSim,report,download,replaceCircuit}){
+import {readProjects,saveProject,deleteProject,exportProjects,restoreProjects} from './projects.mjs';
+import {frequency,spectrum} from './spectrum.mjs';
+export function setupTools({getSim,report,download,replaceCircuit,requestBackup}){
  const $=id=>document.getElementById(id);
  let current=null, last=null, lastSim=null, choices=[], captureTimer=null;
  const fmt=v=>Number.isFinite(v)?v.toPrecision(6):'—';
@@ -18,6 +19,11 @@ export function setupTools({getSim,report,download,replaceCircuit}){
    const s=summarize(a);if(!s)return;
    for(const k of ['meanV','meanI','rmsV','rmsI','power','minV','maxV','ppV','maxStep'])$('m-'+k).textContent=fmt(s[k]);
    $('trace-csv').disabled=false;
+   const f=frequency(a),sp=spectrum(a);
+   $('m-frequency').textContent=fmt(f?.hz);$('m-period').textContent=fmt(f?.period*1000);$('m-fft').textContent=fmt(sp?.peak?.hz);
+   const sc=$('spectrum'),sx=sc.getContext('2d');sx.clearRect(0,0,sc.width,sc.height);
+   if(sp?.peak){const peak=sp.peak.peakV;const limit=Math.min(sp.maxHz,Math.max(10*sp.resolution,5*sp.peak.hz));sx.fillStyle='#73a9f7';for(const b of sp.bins){if(b.hz>limit)break;const x=b.hz/limit*(sc.width-1),h=b.peakV/peak*(sc.height-12);sx.fillRect(x,sc.height-h,Math.max(1,sc.width*sp.resolution/limit*.7),h);} $('spectrum-meta').textContent='FFT 0–'+fmt(limit)+' Hz · Δf '+fmt(sp.resolution)+' Hz · Peak '+fmt(peak)+' V (geschätzt)';}
+   else $('spectrum-meta').textContent='Kein auswertbares AC-Spektrum';
    const canvas=$('trace'),ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
    const lo=Math.min(s.minV,0),hi=Math.max(s.maxV,0),range=hi-lo||1;
    const y=v=>h-12-(h-24)*(v-lo)/range;
@@ -57,7 +63,8 @@ export function setupTools({getSim,report,download,replaceCircuit}){
        try{if(data.add(sim.getTime(),probe.e.getVoltageDiff(),probe.e.getCurrent()))stop('Messung abgeschlossen',true);}catch(e){stop(e.message);}
      };
      current=c;last=null;$('trace-csv').disabled=true;
-     for(const k of ['meanV','meanI','rmsV','rmsI','power','minV','maxV','ppV','maxStep'])$('m-'+k).textContent='—';
+     for(const k of ['meanV','meanI','rmsV','rmsI','power','minV','maxV','ppV','maxStep','frequency','period','fft'])$('m-'+k).textContent='—';
+     $('spectrum').getContext('2d').clearRect(0,0,$('spectrum').width,$('spectrum').height);$('spectrum-meta').textContent='';
      $('trace').getContext('2d').clearRect(0,0,$('trace').width,$('trace').height);$('trace-meta').textContent='';
      sim.ontimestep=c.step;sim.onanalyze=c.analyze;
      $('capture-start').disabled=true;$('capture-stop').disabled=false;$('capture-status').textContent='Messung läuft …';
@@ -74,6 +81,10 @@ export function setupTools({getSim,report,download,replaceCircuit}){
  $('project-save').onclick=()=>{try{const sim=getSim();if(!sim)throw Error('Engine noch nicht bereit');const name=$('project-name').value.trim();const exists=readProjects(localStorage).some(p=>p.name===name);if(exists&&!confirm('Projekt überschreiben?'))return;saveProject(localStorage,name,sim.exportCircuit(),exists);projects();$('project-list').value=name;$('project-status').textContent='Gespeichert';}catch(e){report(e);}};
  $('project-load').onclick=async()=>{try{const p=readProjects(localStorage).find(p=>p.name===$('project-list').value);if(!getSim())throw Error('Engine noch nicht bereit');if(p&&confirm('Aktuelle Schaltung ersetzen?')){stop('Projektwechsel');await replaceCircuit(p.circuit);$('project-name').value=p.name;$('project-status').textContent='Geladen';}}catch(e){report(e);}};
  $('project-delete').onclick=()=>{try{const name=$('project-list').value;if(name&&confirm('Projekt dauerhaft löschen?')){deleteProject(localStorage,name);projects();$('project-status').textContent='Gelöscht';}}catch(e){report(e);}};
+ function restoreBackup(text){const n=restoreProjects(localStorage,text);projects();refresh();$('project-status').textContent=n+' Projekte importiert';}
+ $('backup-save').onclick=()=>{try{download('circuitsim-projekte.json',exportProjects(localStorage),'text/plain');}catch(e){report(e);}};
+ $('backup-load').onclick=requestBackup;
+ $('backup-file').onchange=async()=>{const f=$('backup-file').files[0];$('backup-file').value='';if(!f)return;try{if(f.size>2*1024*1024)throw Error('Backup größer als 2 MiB');restoreBackup(await f.text());}catch(e){report(e);}};
  $('project-list').onchange=refresh;projects();setInterval(refresh,500);refresh();
- return {stopCapture:()=>stop('Schaltung gewechselt; Messung abgebrochen')};
+ return {restoreBackup,stopCapture:()=>stop('Schaltung gewechselt; Messung abgebrochen')};
 }

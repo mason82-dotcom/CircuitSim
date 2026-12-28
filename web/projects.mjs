@@ -17,3 +17,27 @@ export function saveProject(storage,name,circuit,overwrite=false){
   storage.setItem(KEY,JSON.stringify(a));return p;
 }
 export function deleteProject(storage,name){const a=readProjects(storage);if(!a.some(p=>p.name===name))throw Error('Projekt fehlt');storage.setItem(KEY,JSON.stringify(a.filter(p=>p.name!==name)));}
+
+const MAX_BACKUP=2*1024*1024;
+function checkedBackup(text){
+  if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX_BACKUP)throw Error('Backup größer als 2 MiB');
+  const data=JSON.parse(text);
+  if(data?.format!=='circuitsim-projects'||data.version!==1||!Array.isArray(data.projects)||data.projects.length>30)throw Error('Unbekanntes Backupformat');
+  const names=new Set();
+  return data.projects.map(p=>{
+    if(!p||typeof p.name!=='string'||p.name!==p.name.trim()||!p.name||p.name.length>80||names.has(p.name)||typeof p.circuit!=='string'||!p.circuit.trim()||new TextEncoder().encode(p.circuit).length>2*1024*1024||typeof p.saved!=='string'||!Number.isFinite(Date.parse(p.saved)))throw Error('Ungültiger oder doppelter Projekteintrag');
+    names.add(p.name);return {name:p.name,circuit:p.circuit,saved:p.saved};
+  });
+}
+export function exportProjects(storage){
+  const text=JSON.stringify({format:'circuitsim-projects',version:1,projects:readProjects(storage)});
+  checkedBackup(text);return text;
+}
+export function restoreProjects(storage,text){
+  const incoming=checkedBackup(text),current=readProjects(storage);
+  // Merge only: no silent overwrite, no partial write.
+  const names=new Set(current.map(p=>p.name));
+  if(incoming.some(p=>names.has(p.name)))throw Error('Namenskonflikt: vorhandene Projekte bleiben unverändert');
+  if(current.length+incoming.length>30)throw Error('Maximal 30 Projekte');
+  storage.setItem(KEY,JSON.stringify([...current,...incoming]));return incoming.length;
+}

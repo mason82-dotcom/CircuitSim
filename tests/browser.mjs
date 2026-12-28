@@ -97,9 +97,13 @@ try {
   await fresh('ac-rms');
   await page.waitForFunction(()=>!document.querySelector('#capture-start').disabled);
   await page.locator('#probe').selectOption({label:await page.locator('#probe option').filter({hasText:'ResistorElm'}).first().textContent()});
+  await page.locator('#capture-ms').fill('100');
   await page.locator('#capture-start').click();
   await page.waitForFunction(()=>document.querySelector('#capture-status').textContent==='Messung abgeschlossen',null,{timeout:65000});
   near(Number(await page.locator('#m-rmsV').textContent()),10/Math.sqrt(2),.08,'UI RMS');
+  near(Number(await page.locator('#m-frequency').textContent()),50,.2,'UI frequency');
+  near(Number(await page.locator('#m-fft').textContent()),50,.2,'UI FFT peak');
+  report('Frequency and FFT',true,true,0);
   const [trace]=await Promise.all([page.waitForEvent('download'),page.locator('#trace-csv').click()]);
   assert.ok((await readFile(await trace.path(),'utf8')).startsWith('time_s,voltage_V,current_A'));
   report('Virtual instrument and trace CSV',true,true,0);
@@ -107,6 +111,9 @@ try {
   await page.locator('#project-name').fill('AC-Test');
   await page.locator('#project-save').click();
   await page.waitForFunction(()=>document.querySelector('#project-status').textContent==='Gespeichert');
+  const [backup]=await Promise.all([page.waitForEvent('download'),page.locator('#backup-save').click()]);
+  const backupPath=await backup.path();
+  assert.equal(JSON.parse(await readFile(backupPath,'utf8')).projects[0].name,'AC-Test');
   await page.reload();await simReady();
   await page.waitForFunction(()=>!document.querySelector('#run').disabled);
   await page.locator('summary').filter({hasText:'Lokale Projekte'}).click();
@@ -118,7 +125,10 @@ try {
   assert.equal(await child().evaluate(()=>window.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length),1);
   page.once('dialog',d=>d.accept());await page.locator('#project-delete').click();
   await page.waitForFunction(()=>document.querySelector('#project-list').options.length===1);
-  report('Local project persistence and deletion',true,true,0);
+  await page.locator('#backup-file').setInputFiles(backupPath);
+  await page.waitForFunction(()=>document.querySelector('#project-status').textContent==='1 Projekte importiert');
+  assert.equal(await page.locator('#project-list option[value="AC-Test"]').count(),1);
+  report('Local project persistence, deletion and backup restore',true,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

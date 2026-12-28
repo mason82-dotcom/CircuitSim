@@ -1,0 +1,11 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {frequency,spectrum} from '../web/spectrum.mjs';
+import {saveProject,exportProjects,restoreProjects,readProjects} from '../web/projects.mjs';
+const signal=(f,d,offset=0)=>{const a=[];let t=0,n=0;while(t<d){a.push({t,v:offset+10*Math.sin(2*Math.PI*f*t)});t+=(n++%2?0.00007:0.00005);}a.push({t:d,v:offset+10*Math.sin(2*Math.PI*f*d)});return a;};
+test('frequency with adaptive steps and DC offset',()=>{const r=frequency(signal(50,.1,3));assert.ok(r);assert.ok(Math.abs(r.hz-50)<.02);assert.ok(Math.abs(r.period-.02)<1e-5);});
+test('frequency rejects DC, insufficient cycles and invalid timestamps',()=>{assert.equal(frequency([{t:0,v:1},{t:1,v:1},{t:2,v:1}]),null);assert.equal(frequency(signal(50,.015)),null);assert.equal(frequency([{t:0,v:1},{t:0,v:2},{t:1,v:0}]),null);});
+test('FFT sine peak and amplitude, DC offset removed',()=>{const s=spectrum(signal(50,.1,4));assert.equal(s.peak.hz,50);assert.ok(Math.abs(s.peak.peakV-10)<.02);assert.equal(s.resolution,10);});
+test('FFT rejects undersampled input and DC has no peak',()=>{assert.equal(spectrum([{t:0,v:1},{t:.5,v:2},{t:1,v:3}]),null);const a=Array.from({length:101},(_,i)=>({t:i/100,v:4}));assert.equal(spectrum(a).peak,null);});
+const storage=()=>{let value=null;return {getItem:()=>value,setItem:(_,v)=>{value=v;}};};
+test('backup merge roundtrip and conflict is atomic',()=>{const a=storage(),b=storage();saveProject(a,'A','circuit A');saveProject(b,'B','circuit B');const text=exportProjects(a);assert.equal(restoreProjects(b,text),1);assert.deepEqual(readProjects(b).map(x=>x.name),['B','A']);const before=exportProjects(b);assert.throws(()=>restoreProjects(b,text));assert.equal(exportProjects(b),before);});
+test('backup rejects unsupported version and duplicate entries',()=>{const a=storage();saveProject(a,'A','circuit A');const d=JSON.parse(exportProjects(a)),b=storage();assert.throws(()=>restoreProjects(b,JSON.stringify({...d,version:2})));assert.throws(()=>restoreProjects(b,JSON.stringify({...d,projects:[...d.projects,...d.projects]})));assert.deepEqual(readProjects(b),[]);});
