@@ -41,6 +41,7 @@ jobs:
           node tests/transistor-curves-browser.mjs
           node tests/transistor-subckt-browser.mjs
           node tests/transistor-controlled-browser.mjs
+          node tests/transistor-charge-browser.mjs
           node tests/browser.mjs
           node tests/offline.mjs
           node tests/catalog-electrical.mjs

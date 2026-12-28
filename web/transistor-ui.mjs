@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {families,modelSchema,makeTransistorBench} from './transistor-models.mjs';
 import {parseSpiceModel,readLibrary,saveLibraryEntry,deleteLibraryEntry,exportLibrary,importLibrary} from './transistor-library.mjs';
+import {deriveFixedCapacitances} from './transistor-capacitance.mjs';
 import {makeSubcircuitBench} from './transistor-subckt.mjs';
 import {setupCurveUI} from './transistor-curves-ui.mjs';
 export function setupTransistors({replaceCircuit,report,download}){
@@ -42,6 +43,14 @@ export function setupTransistors({replaceCircuit,report,download}){
  if(!confirm('Aktuelle Schaltung durch experimentellen SUBCKT-Prüfaufbau ersetzen?'))return;
  await replaceCircuit(b.circuit);status.textContent=b.name+': '+b.elementCount+' Elemente, '+b.modelCount+' Modelle. Elektrische Freigabe offen.';
  }catch(e){status.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}};
+ $('transistor-cap-convert').onclick=guarded(()=>{
+ const family=families.find(x=>x.id===select.value);if(family.kind==='bjt')throw Error('Nur FET-Modelle');
+ const v=id=>{const x=$(id).value.trim();if(!x)throw Error('Alle drei Kapazitäten in pF eingeben');return Number(x)*1e-12;};
+ const p=deriveFixedCapacitances({Ciss:v('transistor-ciss'),Coss:v('transistor-coss'),Crss:v('transistor-crss')});
+ for(const input of fields.querySelectorAll('input'))if(Object.hasOwn(p,input.dataset.parameter))input.value=p[input.dataset.parameter];
+ notes=[...notes,'Konstante Ciss/Coss/Crss-Näherung am selben Arbeitspunkt; keine Herstellerfreigabe.'].slice(-10);
+ status.textContent='CGS, CGD, CDS übernommen. Nur konstante Näherung am selben Arbeitspunkt.';
+ });
  setupCurveUI({getModel:()=>({id:select.value,parameters:values(),options:{bodyDiode:body.checked,bodyTerminal:terminal.checked}}),report,download});
  refresh();guarded(refreshLibrary)();
 }
