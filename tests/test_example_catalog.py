@@ -30,5 +30,5 @@ class Catalog(unittest.TestCase):
             result=m.generate(src,dist,"abc")
             self.assertEqual(result["upstreamFiles"],6)
             self.assertEqual(result["unlistedFiles"],["extra.txt"])
-            (dist/"circuits"/names[0]).write_text("changed")
+            (dist/"circuitjs"/"circuits"/names[0]).write_text("changed")
             with self.assertRaises(ValueError):m.generate(src,dist,"abc")
