@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFile,stat} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {parseSpiceModel} from '../web/transistor-library.mjs';
+import {parseSubcircuit} from '../web/transistor-subckt.mjs';
 const need=(v,msg)=>{if(!v)throw Error(msg);};
 export function auditModelBytes(bytes,{manufacturer='',part='',source='',revision='',aspectRatio=1}={}){
  need(bytes instanceof Uint8Array&&bytes.length>0&&bytes.length<=256000,'Modell-Dateigröße ungültig');
@@ -15,7 +16,8 @@ export function auditModelBytes(bytes,{manufacturer='',part='',source='',revisio
  const statements=text.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith('*'));
  const cards=statements.filter(x=>/^\.model\b/i.test(x)).length,subcircuits=statements.filter(x=>/^\.subckt\b/i.test(x)).length;
  const summary={...report,cards,subcircuits};
- if(subcircuits||cards!==1)return {...summary,status:'REJECTED',reason:subcircuits?'SUBCKT_UNSUPPORTED':'EXACTLY_ONE_MODEL_REQUIRED'};
+ if(subcircuits){try{const sub=parseSubcircuit(text);return {...summary,status:'SUBCKT_CANDIDATE',modelName:sub.name,externalPins:sub.pins,elementCount:sub.elements.length,modelCount:sub.models.length,pinMappingVerified:false};}catch(e){return {...summary,status:'REJECTED',reason:String(e.message??e).slice(0,200)};}}
+ if(cards!==1)return {...summary,status:'REJECTED',reason:'EXACTLY_ONE_MODEL_REQUIRED'};
  try{
   const m=parseSpiceModel(text,{aspectRatio});
   return {...summary,status:'CONVERSION_CANDIDATE',modelName:m.name,family:m.id,parameterCount:Object.keys(m.parameters).length,notes:m.notes};
@@ -29,6 +31,6 @@ async function main(){
  for(let i=0;i<args.length;i+=2){const k=args[i].slice(2);need(args[i].startsWith('--')&&allowed.has(k)&&!Object.hasOwn(options,k),'Unbekannte oder doppelte Option');options[k]=k==='aspectRatio'?Number(args[i+1]):args[i+1];}
  const st=await stat(path);need(st.isFile()&&st.size>0&&st.size<=256000,'Nur lokale Dateien bis 256 kB');
  const report=auditModelBytes(await readFile(path),options);
- console.log(JSON.stringify(report,null,2));if(report.status!=='CONVERSION_CANDIDATE')process.exitCode=2;
+ console.log(JSON.stringify(report,null,2));if(!['CONVERSION_CANDIDATE','SUBCKT_CANDIDATE'].includes(report.status))process.exitCode=2;
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)main().catch(e=>{console.error(e.message);process.exitCode=1;});

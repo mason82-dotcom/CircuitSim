@@ -10,3 +10,8 @@ test('subcircuits, multi-card libraries, unsupported parameters and binary data 
  assert.equal(auditModelBytes(Uint8Array.from([255,0])).status,'REJECTED');
  assert.throws(()=>auditModelBytes(Buffer.alloc(256001)));
 });
+
+test('supported flat macro audit remains an unverified candidate',()=>{
+ const raw=Buffer.from('.SUBCKT TEST C B E\nQ1 C B E MOD\n.MODEL MOD NPN (BF=100)\n.ENDS TEST');
+ const a=auditModelBytes(raw);assert.equal(a.status,'SUBCKT_CANDIDATE');assert.deepEqual(a.externalPins,['c','b','e']);assert.equal(a.pinMappingVerified,false);assert.equal(a.electricalVerified,false);
+});
