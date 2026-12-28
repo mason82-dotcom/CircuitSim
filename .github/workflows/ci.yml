@@ -52,6 +52,7 @@ jobs:
             tests/native-magnetic-electrical.mjs \
             tests/native-triode-electrical.mjs \
             tests/native-switch-electrical.mjs \
+            tests/native-regulator-positive.mjs \
             tests/transistor-electrical.mjs \
             tests/transistor-curves-browser.mjs \
             tests/transistor-subckt-browser.mjs \
