@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createCapacitanceLaw,depletionTable,simulateChargeRC,chargeCSV} from '../web/nonlinear-capacitance.mjs';
+import {createCapacitanceLaw,depletionTable,simulateChargeRC,chargeCSV,makeNativeCapacitanceBench} from '../web/nonlinear-capacitance.mjs';
 const close=(a,b,tol=1e-12)=>assert.ok(Math.abs(a-b)<=tol,`${a} vs ${b}`);
 test('piecewise linear differential C integrates charge and energy exactly',()=>{
  const l=createCapacitanceLaw([[0,1e-9],[2,3e-9],[4,1e-9]]);
@@ -18,4 +18,10 @@ test('reverse depletion charge is monotone, discharge and refinement conserve ch
  assert.ok(l.capacitance(10)<l.capacitance(0));
  for(const [a,b] of [[0,10],[10,0]]){const r=simulateChargeRC(l,{resistance:1000,initialV:a,driveV:b,dt:1e-8,steps:1000});assert.equal(r.status,'PASS');assert.ok(Math.abs(r.rows.at(-1).v-b)<.01);}
  assert.throws(()=>simulateChargeRC(l,{resistance:1000,initialV:0,driveV:11,dt:1e-8,steps:1}));
+});
+
+test('native XML preserves explicit differential-capacitance table and dynamic source',()=>{
+ const l=createCapacitanceLaw([[0,1e-9],[10,2e-10]]),b=makeNativeCapacitanceBench(l);
+ assert.match(b,/csCv="0,1e-9;10,2e-10"/);assert.match(b,/<ExtVoltage .*wf="1"/);
+ assert.throws(()=>makeNativeCapacitanceBench(l,{driveV:11}));
 });

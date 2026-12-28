@@ -51,3 +51,5 @@ CI 52369916819: 118/118 unit tests, all 9 controlled-source cases passed. Both M
 
 ## Experimental native charge-domain capacitor
 Reproducible build patch to pinned CapacitorElm, optional csCv XML differential-capacitance table. Newton tangent conductance C(V)/dt and current offset from [Q(V)-Q(previous accepted V)]/dt. State changes only on stepFinished; uses current solver step size. Ordinary capacitors retain prior behavior. Native table uses constant positive endpoint continuation outside table (unlike strict reference lab). Native custom XML only; upstream unpatched or legacy text export is not compatible. Patch is included in corresponding source artifact. No electrical acceptance yet.
+
+Four native browser tests use a synthetic depletion table (900 pF, VJ 1.9 V, M 0.95), charge/discharge with 100 ns and 250 ns maximum step; independent Q(V) reference, actual resistor and capacitor current integrals, branch law, measured excitation, convergence coverage and XML custom table preservation. These are planned test cases, not measured PASS yet. Native table may require export safeguards before general editing/release.
