@@ -68,3 +68,5 @@ Originaldaten-Archiv: eigene/freigegebene Exportdateien lokal und bytegenau spei
 Originalarchiv: KiCad-Schaltplananalyse (Symbole, Werte, Positionen, Leitungen, Knoten und Labels). VoltSim 1.0.6 unterstützt laut Hersteller KiCad-Export. Keine automatische Schaltungskonvertierung; Hierarchie, Pins und Netzzuordnung nicht rekonstruiert. Tests mit selbst erstellten Fixtures.
 
 VSP-Schema 1 / Serialisierung 1 erkannt; lokaler Decoder mit ausdrücklich bereitgestelltem autorisiertem Schlüssel (kein integrierter Anwendungsschlüssel). Begrenzter Konverter für idealisierte unverzweigte R/L/C-Wechselstromkreise aus entschlüsseltem JSON. Originale bleiben im Archiv; keine automatische Übernahme nicht unterstützter Modelle oder Scope-Konfiguration.
+
+VSP-Geometrieanalyse: geroutete Leitungen einschließlich Zwischenpunkten, Bauteil-/Modellinventar, geometrische Gruppen und Scope-UUIDs. Mehrpolige Bauteile werden als unaufgelöst gekennzeichnet; keine stillschweigende Netzlistenrekonstruktion oder PWM-Motor-Konvertierung.

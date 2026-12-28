@@ -217,6 +217,9 @@ try {
   await page.waitForFunction(()=>document.querySelector('#original-status').textContent==='Originaldatei archiviert');
   const vspCard=page.locator('#original-list article').filter({hasText:'vsp-synthetic.json'});
   await vspCard.locator('summary').click();
+  const [analysisFile]=await Promise.all([page.waitForEvent('download'),vspCard.locator('.original-analysis-export').click()]);
+  const vspAnalysis=JSON.parse(await readFile(await analysisFile.path(),'utf8'));
+  assert.equal(vspAnalysis.segmentCount,1);assert.equal(vspAnalysis.counts.Resistor,1);
   const [conversion]=await Promise.all([page.waitForEvent('download'),vspCard.locator('.original-convert').click()]);
   const converted=await readFile(await conversion.path(),'utf8');
   await child().evaluate(async text=>{const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);s.setSimRunning(true);},converted);

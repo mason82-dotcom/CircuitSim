@@ -37,7 +37,10 @@ export function setupOriginals({nativeHost,nativeRequest,report,download}){
           analysis.append(key,decode);
         }
       }else if(data.kind==='voltsim-json'){
-        output.textContent='VoltSim-Projekt: '+data.name+'\nElementdatensätze: '+data.records;
+        const a=data.analysis;
+        output.textContent=['VoltSim-Projekt: '+data.name,'Elementdatensätze: '+data.records,'Leitungen: '+a.wires.length+' · geroutet: '+a.routedWires+' · Segmente: '+a.segmentCount,'Geometrische Gruppen: '+a.candidateNets.length,'Scope-Zuordnungen: '+a.scope.length,'','Bauteiltypen:',...Object.entries(a.counts).map(([k,v])=>k+' × '+v),'','Modellzuordnung (Kandidaten):',...a.records.filter(r=>r.label).slice(0,100).map(r=>r.label+' · '+r.name+' → '+(r.engine||'—')+' · '+r.status),'',...a.warnings].join('\n');
+        const saveAnalysis=document.createElement('button');saveAnalysis.textContent='Analyse exportieren';saveAnalysis.className='original-analysis-export';
+        saveAnalysis.onclick=()=>download('vsp-analyse.json',JSON.stringify(a,null,2),'text/plain');analysis.append(saveAnalysis);
         const convert=document.createElement('button');convert.className='original-convert';convert.textContent='CircuitJS-Datei erzeugen';
         convert.onclick=()=>{try{const c=convertDecoded(x.data);output.textContent='Konvertiert: '+c.converted+' elektrische Elemente, '+c.groundCount+' Massebezüge\n'+c.warnings.join('\n');download('voltsim-konvertiert.txt',c.circuit,'text/plain');}catch(e){output.textContent='Konvertierung abgelehnt: '+e.message;report(e);}};
         analysis.append(convert);

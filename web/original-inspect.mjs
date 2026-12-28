@@ -2,6 +2,7 @@
 // Read-only bounded inspection of KiCad 6+ schematic S-expressions.
 // Reference: https://dev-docs.kicad.org/en/file-formats/sexpr-schematic/
 import {isVsp,inspectVsp,parseDecoded} from './vsp.mjs';
+import {analyzeDecoded} from './vsp-analysis.mjs';
 const MAX_BYTES=2*1024*1024,MAX_TOKENS=250000,MAX_DEPTH=96;
 export function parseSExpression(text){
  if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX_BYTES)throw Error('Schaltplan zu groß');
@@ -59,6 +60,6 @@ export function inspectOriginal(bytes){
  if(isVsp(b))return {kind:'vsp',header,...inspectVsp(b)};
  let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(b).trim();}catch{return {kind:'binary',header};}
  if(/^\(kicad_sch(?:\s|\()/.test(text))return {kind:'kicad',header,...inspectKiCad(text)};
- if(/^[{\[]/.test(text)){try{const project=parseDecoded(text);return {kind:'voltsim-json',header,name:project.root.name,records:project.content.elements.length};}catch{/* generic JSON */}try{const data=JSON.parse(text);return {kind:'json',header,root:Array.isArray(data)?'array':typeof data,keys:Array.isArray(data)?[]:Object.keys(data).slice(0,100),length:Array.isArray(data)?data.length:null};}catch{/* unknown format */}}
+ if(/^[{\[]/.test(text)){try{const project=parseDecoded(text);return {kind:'voltsim-json',header,name:project.root.name,records:project.content.elements.length,analysis:analyzeDecoded(text)};}catch{/* generic JSON */}try{const data=JSON.parse(text);return {kind:'json',header,root:Array.isArray(data)?'array':typeof data,keys:Array.isArray(data)?[]:Object.keys(data).slice(0,100),length:Array.isArray(data)?data.length:null};}catch{/* unknown format */}}
  return {kind:'unknown',header};
 }
