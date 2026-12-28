@@ -42,7 +42,7 @@ test('native E/G sources preserve input/output order and signed gain',()=>{
  const text='.SUBCKT DEMO C B E\nQ1 C B E A\nE1 AUX E B E 2\nR1 AUX E 10k\nG1 C E B E -1m\n.MODEL A NPN (BF=100)\n.ENDS';
  const b=makeSubcircuitBench(text,opts);
  assert.match(b.circuit,/<VCVS .* ex="\(2\)\*\(a-b\)"/);
- assert.match(b.circuit,/<VCCS .* ex="\(-0.001\)\*\(a-b\)"/);
+ assert.match(b.circuit,/<VCCS .* ex="\(0.001\)\*\(a-b\)"/);
 });
 test('F/H require a unique local zero-voltage sensor, consume it once',()=>{
  const text='.SUBCKT DEMO C B E\nQ1 C B E A\nV1 B MID 0\nR1 MID E 1k\nF1 C E V1 2\n.MODEL A NPN (BF=100)\n.ENDS';

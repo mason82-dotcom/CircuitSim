@@ -38,8 +38,8 @@ try{
    const v=await page.locator('#frame').evaluate(frame=>{const w=frame.contentWindow;w.CircuitJS1.setSimRunning(false);w.CircuitJS1.ontimestep=null;return w.__controlledResult;});
    const pass=[v.out,v.sup,v.ref,v.ctrl].every(Number.isFinite)&&Math.abs(v.sup-5)<.001&&Math.abs(v.ref)<.001&&Math.abs(v.out-c.voltage)<.005&&Math.abs(v.ctrl-c.ctrl)<.005&&v.types.filter(x=>x===c.type).length===1&&!v.types.includes('VoltageElm')&&errors.length===0;
    rows.push({name:c.name,expectedV:c.voltage,actualV:v.out,expectedCtrl:c.ctrl,actualCtrl:v.ctrl,types:v.types,errors,pass});console.log(JSON.stringify(rows.at(-1)));
-   assert.ok(pass,JSON.stringify(rows.at(-1)));
-  }finally{await page.close();}
+   if(!pass)process.exitCode=1;
+  }catch(e){rows.push({name:c.name,pass:false,error:String(e.message??e)});console.error(e);process.exitCode=1;}finally{await page.close();}
  }
 }catch(e){console.error(e);process.exitCode=1;}
 finally{await mkdir('test-results',{recursive:true});await writeFile('test-results/transistor-controlled.json',JSON.stringify({pass:!process.exitCode,rows},null,2));await browser.close();}

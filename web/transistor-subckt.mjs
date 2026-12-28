@@ -122,8 +122,8 @@ export function makeSubcircuitBench(text,{outputPin,controlPin,commonPin,polarit
    const tag=({e:'VCVS',g:'VCCS',f:'CCCS',h:'CCVS'})[e.kind];
    // Small ChipElm: west posts (x,y),(x,y+16); east posts x+48.
    // Current input branch positive direction follows SPICE V+ to V-;
-   // CCCS native output flows O- to O+, hence invert its gain.
-   const gain=e.kind==='f'?-e.value:e.value;
+   // G polarity verified by CI 52368488280: +1 mS produced 8 V\n   // rather than 2 V on the independent test. Invert G; F pending.
+   const gain=['f','g'].includes(e.kind)?-e.value:e.value;
    const expression=currentControlled?'('+gain+')*a':'('+gain+')*(a-b)';
    add(tag,[x,y,x+48,y],{f:1,ic:2,ex:expression});
    label(x,y,inp,-1);label(x,y+16,inn,-1);label(x+48,y,outp);label(x+48,y+16,outn);continue;
