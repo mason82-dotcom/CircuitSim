@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Every pre-existing browser gate is assigned exactly once.
+export const shards=Object.freeze({
+  "core": [
+    "tests/native-catalog-browser.mjs",
+    "tests/native-preview-browser.mjs",
+    "tests/native-construction-browser.mjs",
+    "tests/native-ccii-electrical.mjs",
+    "tests/native-passive-controls-electrical.mjs",
+    "tests/native-switch-source-protection.mjs",
+    "tests/native-switch-voltage-electrical.mjs",
+    "tests/native-sensor-meter-electrical.mjs",
+    "tests/native-meter-display-browser.mjs",
+    "tests/native-switch-electrical.mjs",
+    "tests/browser.mjs",
+    "tests/offline.mjs",
+    "tests/catalog-electrical.mjs"
+  ],
+  "digital": [
+    "tests/native-logic-electrical.mjs",
+    "tests/native-sequential-electrical.mjs",
+    "tests/native-digital-functions-electrical.mjs",
+    "tests/native-preset-counters.mjs",
+    "tests/native-memory-electrical.mjs",
+    "tests/native-mixed-signal-electrical.mjs"
+  ],
+  "analog": [
+    "tests/native-timing-electrical.mjs",
+    "tests/native-reference-ics.mjs",
+    "tests/native-opamp-electrical.mjs",
+    "tests/native-power-electrical.mjs",
+    "tests/native-opto-electrical.mjs",
+    "tests/native-special-electrical.mjs",
+    "tests/native-diode-electrical.mjs",
+    "tests/native-electromechanical-electrical.mjs",
+    "tests/native-magnetic-electrical.mjs",
+    "tests/native-triode-electrical.mjs",
+    "tests/native-regulator-positive.mjs"
+  ],
+  "charge": [
+    "tests/native-trimmer-electrical.mjs",
+    "tests/native-dynamic-trimmer-electrical.mjs",
+    "tests/native-diffusion-electrical.mjs",
+    "tests/native-mos-capacitance-electrical.mjs",
+    "tests/native-bjt-charge-electrical.mjs",
+    "tests/transistor-electrical.mjs",
+    "tests/transistor-curves-browser.mjs",
+    "tests/transistor-subckt-browser.mjs",
+    "tests/transistor-controlled-browser.mjs",
+    "tests/transistor-charge-browser.mjs",
+    "tests/nonlinear-capacitance-browser.mjs"
+  ]
+});
+export function validateShardReports(reports){
+ const errors=[],results=[];
+ for(const [name,expected] of Object.entries(shards)){
+  const report=reports[name];
+  if(!report||report.shard!==name||!Array.isArray(report.results)){errors.push(name+': missing or malformed report');continue;}
+  const rows=report.results;
+  if(rows.length!==expected.length||rows.some((r,i)=>r.suite!==expected[i]))errors.push(name+': missing, duplicated or out-of-order suites');
+  if(rows.some(r=>r.status!==0||r.signal!==null||r.error!==null))errors.push(name+': failed suite');
+  results.push(...rows);
+ }
+ for(const name of Object.keys(reports))if(!Object.hasOwn(shards,name))errors.push(name+': unknown shard');
+ return {pass:errors.length===0,expected:Object.values(shards).flat().length,observed:results.length,passed:results.filter(r=>r.status===0&&r.signal===null&&r.error===null).length,errors,results};
+}

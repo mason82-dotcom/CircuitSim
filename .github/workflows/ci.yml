@@ -31,72 +31,9 @@ jobs:
       - name: Browser installation
         working-directory: .engine/ts
         run: npx playwright install --with-deps chromium
-      - name: Real engine and UI acceptance
-        run: |
-          bash scripts/serve.sh > /tmp/circuitsim-server.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
-          for i in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
-          FAILED=0
-          for suite in \
-            tests/native-catalog-browser.mjs \
-            tests/native-preview-browser.mjs \
-            tests/native-construction-browser.mjs \
-            tests/native-ccii-electrical.mjs \
-            tests/native-passive-controls-electrical.mjs \
-            tests/native-switch-source-protection.mjs \
-            tests/native-switch-voltage-electrical.mjs \
-            tests/native-trimmer-electrical.mjs \
-            tests/native-dynamic-trimmer-electrical.mjs \
-            tests/native-logic-electrical.mjs \
-            tests/native-sequential-electrical.mjs \
-            tests/native-digital-functions-electrical.mjs \
-            tests/native-preset-counters.mjs \
-            tests/native-timing-electrical.mjs \
-            tests/native-reference-ics.mjs \
-            tests/native-memory-electrical.mjs \
-            tests/native-mixed-signal-electrical.mjs \
-            tests/native-opamp-electrical.mjs \
-            tests/native-power-electrical.mjs \
-            tests/native-opto-electrical.mjs \
-            tests/native-special-electrical.mjs \
-            tests/native-diode-electrical.mjs \
-            tests/native-diffusion-electrical.mjs \
-            tests/native-mos-capacitance-electrical.mjs \
-            tests/native-bjt-charge-electrical.mjs \
-            tests/native-electromechanical-electrical.mjs \
-            tests/native-magnetic-electrical.mjs \
-            tests/native-triode-electrical.mjs \
-            tests/native-sensor-meter-electrical.mjs \
-            tests/native-meter-display-browser.mjs \
-            tests/native-switch-electrical.mjs \
-            tests/native-regulator-positive.mjs \
-            tests/transistor-electrical.mjs \
-            tests/transistor-curves-browser.mjs \
-            tests/transistor-subckt-browser.mjs \
-            tests/transistor-controlled-browser.mjs \
-            tests/transistor-charge-browser.mjs \
-            tests/nonlinear-capacitance-browser.mjs \
-            tests/browser.mjs \
-            tests/offline.mjs \
-            tests/catalog-electrical.mjs
-          do
-            echo "=== $suite ==="
-            if node "$suite"; then echo "PASS $suite"; else echo "FAIL $suite"; FAILED=1; fi
-          done
-          exit "$FAILED"
-      - name: Generate per-variant native acceptance ledger
-        if: always()
-        run: node scripts/native-coverage.mjs
       - name: Upstream simulator regression suite
         working-directory: .engine/ts
         run: npm run test:app -- --dist capac.txt lrc.txt fullrect-sc.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: CircuitSim-test-results
-          path: test-results/
-          if-no-files-found: warn
       - name: Prepare corresponding source
         run: |
           mkdir -p source/upstream source/circuitsim
@@ -119,9 +56,76 @@ jobs:
           name: CircuitSim-source
           path: source/
           if-no-files-found: error
+  browser-acceptance:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [core, digital, analog, charge]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: CircuitSim-web
+          path: dist
+      - name: Install pinned Playwright
+        run: |
+          git clone --no-checkout https://github.com/pfalstad/circuitjs1.git .engine
+          git -C .engine checkout --detach "$(cat upstream.lock)"
+          cd .engine/ts
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Real engine and UI acceptance
+        env:
+          ACCEPTANCE_SHARD: ${{ matrix.shard }}
+        run: |
+          bash scripts/serve.sh > /tmp/circuitsim-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/ >/dev/null
+          node scripts/run-browser-acceptance.mjs "$ACCEPTANCE_SHARD"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-acceptance-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: error
+  acceptance-ledger:
+    needs: [build, browser-acceptance]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: CircuitSim-acceptance-*
+          path: acceptance-shards
+          merge-multiple: false
+      - name: Collect and verify every browser suite
+        run: node scripts/collect-browser-acceptance.mjs
+      - name: Generate per-variant native acceptance ledger
+        if: always()
+        run: node scripts/native-coverage.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-test-results
+          path: test-results/
+          if-no-files-found: error
   android:
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build, browser-acceptance, acceptance-ledger]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -217,7 +221,7 @@ jobs:
           path: android-test-results/
           if-no-files-found: warn
   catalog-audit:
-    needs: build
+    needs: [build, browser-acceptance, acceptance-ledger]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
