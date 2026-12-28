@@ -6,6 +6,7 @@ test('triode topology, default model and two scope targets',()=>{
  const x=convertProject(JSON.stringify(triodeFixture()));
  assert.equal(x.adapter,'triode-amplifier');assert.equal(x.netCount,7);assert.equal(x.elementCount,9);
  assert.match(x.circuit,/\n173 96 240 160 240 2 93 680/);
+ assert.match(x.circuit,/\n207 144 272 112 272 0 TRIODE_CATH/);
  assert.equal(x.scope.length,2);assert.ok(x.scope.every(s=>s.status==='target-identified'&&s.quantity==='voltage'));
  assert.ok(x.warnings.some(w=>w.includes('mu=93')));
  const f=triodeFixture(),p=JSON.parse(f.content);p.elements.find(e=>e.name==='Pot').turn_pos=1;f.content=JSON.stringify(p);

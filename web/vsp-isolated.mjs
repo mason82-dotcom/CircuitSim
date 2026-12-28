@@ -79,7 +79,7 @@ export function convertTriode(input){
  emit(dc,'R',[544,64],[544,32],0,source(dc,0));lab([544,64],'BPLUS');
  const position=Math.max(.005,Math.min(.995,pot.turn_pos));
  emit(pot,'174',[320,64],[384,64],5,pot.max_resistance+' '+position+' Volume');lab([320,64],'GND',-1);lab([384,64],'IN');lab([352,80],'GRID');
- emit(tri,'173',[96,240],[160,240],2,'93 680');lab([96,240],'GRID',-1);lab([160,208],'PLATE');lab([176,272],'CATH');
+ emit(tri,'173',[96,240],[160,240],2,'93 680');lab([96,240],'GRID',-1);lab([160,208],'PLATE');lab([144,272],'CATH',-1);
  two(ra,'r',[320,160],[384,160],'BPLUS','PLATE',0,String(ra.resistance));
  two(rk,'r',[320,240],[384,240],'CATH','GND',0,String(rk.resistance));
  two(cap,'c',[544,160],[608,160],'PLATE','OUT',0,cap.capacitance+' '+cap.initialVoltage+' '+cap.initialVoltage);
