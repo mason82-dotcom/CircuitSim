@@ -61,6 +61,7 @@ jobs:
           git archive HEAD | tar -x -C source/circuitsim
           cp .engine/ts/circuitjs.html source/upstream/ts/circuitjs.html
           cp .engine/ts/main.ts source/upstream/ts/main.ts
+          cp .engine/ts/CapacitorElm.ts source/upstream/ts/CapacitorElm.ts
       - uses: actions/upload-artifact@v4
         with:
           name: CircuitSim-web

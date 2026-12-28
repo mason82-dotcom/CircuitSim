@@ -50,3 +50,17 @@ export function simulateChargeRC(law,{resistance,initialV,driveV,dt,steps}){
  return {rows,deltaChargeC:deltaCharge,integratedC:integrated,maxResidualC:maxResidual,sourceEnergyJ:sourceEnergy,resistorEnergyJ:resistorEnergy,deltaEnergyJ:deltaEnergy,numericalDissipationJ:numericalDissipation,status:maxResidual<=tolerance&&numericalDissipation>=-Math.max(1e-15,Math.abs(sourceEnergy)*1e-8)?'PASS':'FAIL',referenceOnly:true};
 }
 export function chargeCSV(result){return 'time_s,voltage_V,charge_C,current_A,capacitance_F\n'+result.rows.map(x=>[x.t,x.v,x.chargeC,x.currentA,x.capacitanceF].join(',')).join('\n')+'\n';}
+
+/** Native experimental bench uses explicit custom XML table, not a standard SPICE capacitor. */
+export function makeNativeCapacitanceBench(law,{resistance=1000,driveV=10,initialV=0,dt=1e-8}={}){
+ need([resistance,driveV,initialV,dt].every(finite)&&resistance>=1&&resistance<=1e9&&dt>=1e-10&&dt<=1e-3&&driveV>=law.minV&&driveV<=law.maxV&&initialV>=law.minV&&initialV<=law.maxV,'Ungültiger nativer C(V)-Prüfplan');
+ const cv=law.points.map(p=>p.join(',')).join(';');
+ return '<cir f="1" ts="'+dt+'" ic="10" cb="50" pb="50" vr="5">\n'+
+ '<ExtVoltage x="96 64 96 32" f="0" wf="1" maxv="0" nm="CV_STEP"/>\n'+
+ '<ln x="96 64 128 64" f="0" te="SUP"/>\n'+
+ '<r x="96 160 160 160" f="0" r="'+resistance+'"/>\n'+
+ '<ln x="96 160 64 160" f="0" te="SUP"/><ln x="160 160 192 160" f="0" te="OUT"/>\n'+
+ '<c x="320 160 384 160" f="2" c="'+law.capacitance(0)+'" iv="'+initialV+'" vd="'+initialV+'" sr="0" csCv="'+cv+'"/>\n'+
+ '<ln x="320 160 288 160" f="0" te="OUT"/><ln x="384 160 416 160" f="0" te="REF"/>\n'+
+ '<g x="544 64 544 80" f="0"/><ln x="544 64 576 64" f="0" te="REF"/>\n</cir>\n';
+}

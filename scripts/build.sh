@@ -32,6 +32,7 @@ if old in s:
 elif new not in s:
     raise SystemExit('Upstream service worker patch no longer matches')
 PY
+python3 scripts/patch-nonlinear-capacitor.py
 (cd .engine/ts && npm ci && npm test && npm run build)
 test -f .engine/ts/dist/circuitjs.html
 # Avoid stale assets in the generated offline cache. dist is owned by this build.
