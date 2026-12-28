@@ -68,7 +68,7 @@ try{
     await s.importCircuit(p.xml.replace('</cir>',parts.join('')+'</cir>'),false);
     const es=s.getElements(),res=es.filter(e=>e.getType()==='ResistorElm');
     if(!es.some(e=>e.getType()===(type??id))||res.length!==outputPins.length||es.filter(e=>e.getType()==='ExtVoltageElm').length!==inputPins.length)throw Error('Native bench import mismatch');
-    let index=0,start=s.getTime(),last=start;
+    let index=0,start=s.getTime(),last=start,accepted=0,previous=null;
     const state={rows:[],done:false,error:null};w.__sequence=state;
     const drive=i=>phases[i].inputs.forEach((v,j)=>s.setExtVoltage('STEP'+j,v*5));
     drive(0);
@@ -76,22 +76,33 @@ try{
      if(state.done)return;
      try{
       const t=s.getTime();if(t<=last)return;last=t;
-      if(t-start<.0002)return;
+      accepted++;
+      // The full adder is algebraic (no timing/propagation model).
+      // Sample after eight accepted steps, not after a wall-clock-dependent
+      // 200 us simulation dwell. Require two consecutive stable measurements.
+      if(id==='FullAdderElm'?accepted<7:t-start<.0002)return;
       const v=n=>s.getNodeVoltage(n);
-      state.rows.push({index,time:t,inputs:inputPins.map((_,i)=>v('IN'+i)),outputs:outputPins.map((_,i)=>v('OUT'+i)),currents:res.map(r=>r.getCurrent()),ref:v('REF')});
-      index++;if(index===phases.length){state.done=true;return;}start=t;drive(index);
+      const row={index,time:t,inputs:inputPins.map((_,i)=>v('IN'+i)),outputs:outputPins.map((_,i)=>v('OUT'+i)),currents:res.map(r=>r.getCurrent()),ref:v('REF'),accepted};
+      if(id==='FullAdderElm'){
+       if(accepted===7){previous=row;return;}
+       row.stable=!!previous&&['inputs','outputs','currents'].every(k=>row[k].every((x,i)=>Number.isFinite(x)&&Math.abs(x-previous[k][i])<=(k==='currents'?1e-8:1e-6)));
+      }else row.stable=true;
+      state.rows.push(row);
+      index++;if(index===phases.length){state.done=true;return;}start=t;accepted=0;previous=null;drive(index);
      }catch(e){state.error=String(e.message??e);state.done=true;}
     };s.setSimRunning(true);
    },c);
-   await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.__sequence?.done,null,{timeout:120000});
+   let timedOut=null;
+   try{await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.__sequence?.done,null,{timeout:120000});}
+   catch(e){timedOut=String(e.message??e);}
    const v=await frame.evaluate(f=>{const w=f.contentWindow;w.CircuitJS1.setSimRunning(false);w.CircuitJS1.ontimestep=null;return w.__sequence;});
    const near=(a,b,t)=>Number.isFinite(a)&&Math.abs(a-b)<=t;
    for(const a of v.rows){
     const p=c.phases[a.index];
-    const checks={inputs:a.inputs.every((x,i)=>near(x,p.inputs[i]*5,.001)),outputs:a.outputs.every((x,i)=>near(x,p.outputs[i]*5,.001)),currents:a.currents.every((x,i)=>near(x,p.outputs[i]*.005,1e-7)),ground:near(a.ref,0,.001)};
+    const checks={inputs:a.inputs.every((x,i)=>near(x,p.inputs[i]*5,.001)),outputs:a.outputs.every((x,i)=>near(x,p.outputs[i]*5,.001)),currents:a.currents.every((x,i)=>near(x,p.outputs[i]*.005,1e-7)),ground:near(a.ref,0,.001),stable:a.stable===true,accepted:c.id!=='FullAdderElm'||a.accepted===8};
     rows.push({id:c.id,description:p.description,expected:p,actual:a,checks,pass:Object.values(checks).every(Boolean)&&!v.error&&errors.length===0});
    }
-   if(v.error||v.rows.length!==c.phases.length||errors.length)rows.push({id:c.id,pass:false,error:v.error??'Incomplete phases or browser errors',errors});
+   if(timedOut||v.error||v.rows.length!==c.phases.length||errors.length)rows.push({id:c.id,pass:false,error:timedOut??v.error??'Incomplete phases or browser errors',observed:v.rows.length,expected:c.phases.length,errors});
   }catch(e){rows.push({id:c.id,pass:false,error:String(e.message??e),errors});}finally{await page.close();}
   console.log(JSON.stringify({id:c.id,expected:c.phases.length,passed:rows.filter(r=>r.id===c.id&&r.pass).length,failed:rows.filter(r=>r.id===c.id&&!r.pass)}));
  }
