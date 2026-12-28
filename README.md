@@ -72,3 +72,5 @@ VSP-Schema 1 / Serialisierung 1 erkannt; lokaler Decoder mit ausdrücklich berei
 VSP-Geometrieanalyse: geroutete Leitungen einschließlich Zwischenpunkten, Bauteil-/Modellinventar, geometrische Gruppen und Scope-UUIDs. Mehrpolige Bauteile werden als unaufgelöst gekennzeichnet; keine stillschweigende Netzlistenrekonstruktion oder PWM-Motor-Konvertierung.
 
 Experimenteller VSP-OPV-Regler-Adapter: strikte 7-Knoten-Topologie, beobachtete Orientierung und Parameterprüfung. Pin-/Rail-Zuordnung abgeleitet, BJT-Standardmodell und OPV-GBW angenommen. Export nur als Prüfkandidat; keine pauschale Kompatibilitätsfreigabe.
+
+Experimenteller VSP-PWM-Adapter für eine explizite 11-Knoten-Topologie mit NE555, MOSFET, Potentiometer und Motor. Neu angeordnete Netzlabels statt Original-Layout; Pin- und Motorannahmen ausgewiesen. Keine Freilaufdiode ergänzt. Elektrische Originalabnahme offen.

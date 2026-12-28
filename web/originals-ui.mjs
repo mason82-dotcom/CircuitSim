@@ -3,6 +3,7 @@ import {MAX_ORIGINAL,makeOriginal,addOriginal,listOriginals,removeOriginal,decod
 import {inspectOriginal} from './original-inspect.mjs';
 import {decodeVsp,convertDecoded} from './vsp.mjs';
 import {convertRegulator} from './vsp-regulator.mjs';
+import {convertPWM} from './vsp-pwm.mjs';
 export function setupOriginals({nativeHost,nativeRequest,report,download}){
  const $=id=>document.getElementById(id);
  let files=[],busy=false;
@@ -45,6 +46,11 @@ export function setupOriginals({nativeHost,nativeRequest,report,download}){
         const convert=document.createElement('button');convert.className='original-convert';convert.textContent='CircuitJS-Datei erzeugen';
         convert.onclick=()=>{try{const c=convertDecoded(x.data);output.textContent='Konvertiert: '+c.converted+' elektrische Elemente, '+c.groundCount+' Massebezüge\n'+c.warnings.join('\n');download('voltsim-konvertiert.txt',c.circuit,'text/plain');}catch(e){output.textContent='Konvertierung abgelehnt: '+e.message;report(e);}};
         analysis.append(convert);
+        if(a.counts.IC555&&a.counts.MosfetN&&a.counts.DCMotor){
+          const pwm=document.createElement('button');pwm.className='original-pwm';pwm.textContent='555-PWM-Motor (experimentell) exportieren';
+          pwm.onclick=()=>{try{const result=convertPWM(x.data);output.textContent='PWM-Kandidat: '+result.netCount+' Knoten · '+result.wireSegments+' Originalsegmente\n'+result.warnings.join('\n');if(confirm('Experimentelle Pin-/Modellzuordnung verstanden? Schaltung vor Verwendung prüfen.'))download('voltsim-pwm-kandidat.txt',result.circuit,'text/plain');}catch(e){output.textContent='PWM-Konvertierung abgelehnt: '+e.message;report(e);}};
+          analysis.append(pwm);
+        }
         if(a.counts.Opamp&&a.counts.NTransistor&&a.counts.ZenerDiode){
           const reg=document.createElement('button');reg.className='original-regulator';reg.textContent='OPV-Regler (experimentell) exportieren';
           reg.onclick=()=>{try{const result=convertRegulator(x.data);output.textContent='Regler-Kandidat: '+result.netCount+' Knoten · '+result.elementCount+' Elemente\n'+result.warnings.join('\n');if(confirm('Experimentelle Pin-/Modellzuordnung verstanden? Schaltung vor Verwendung prüfen.'))download('voltsim-regler-kandidat.txt',result.circuit,'text/plain');}catch(e){output.textContent='Regler-Konvertierung abgelehnt: '+e.message;report(e);}};

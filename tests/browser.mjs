@@ -240,6 +240,24 @@ try {
   const regTypes=await child().evaluate(()=>window.CircuitJS1.getElements().map(e=>e.getType()));
   assert.equal(regTypes.length,21);assert.ok(regTypes.includes('OpAmpElm')&&regTypes.includes('TransistorElm')&&regTypes.includes('ZenerElm'));
   report('Synthetic experimental regulator engine import',true,true,0);
+  const {pwmFixture}=await import('./fixtures/vsp-pwm-synthetic.mjs');
+  await page.locator('#original-file').setInputFiles({name:'vsp-pwm-synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(pwmFixture()))});
+  await page.waitForFunction(()=>document.querySelector('#original-status').textContent==='Originaldatei archiviert');
+  const pwmCard=page.locator('#original-list article').filter({hasText:'vsp-pwm-synthetic.json'});
+  await pwmCard.locator('summary').click();page.once('dialog',d=>d.accept());
+  const [pwmFile]=await Promise.all([page.waitForEvent('download'),pwmCard.locator('.original-pwm').click()]);
+  const pwmText=await readFile(await pwmFile.path(),'utf8');
+  await child().evaluate(async text=>{
+    const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);
+    window.__pwmStats={low:Infinity,high:-Infinity,samples:0};
+    s.ontimestep=()=>{const v=s.getNodeVoltage('PWM_OUT');if(Number.isFinite(v)){window.__pwmStats.low=Math.min(window.__pwmStats.low,v);window.__pwmStats.high=Math.max(window.__pwmStats.high,v);window.__pwmStats.samples++;}};
+    s.setSimRunning(true);
+  },pwmText);
+  await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>.08,null,{timeout:60000});
+  const pwmCheck=await child().evaluate(()=>{const s=window.CircuitJS1;s.setSimRunning(false);s.ontimestep=null;return {types:s.getElements().map(e=>e.getType()),stats:window.__pwmStats};});
+  assert.ok(['TimerElm','MosfetElm','PotElm','DCMotorElm'].every(t=>pwmCheck.types.includes(t)));
+  assert.ok(pwmCheck.stats.samples>100&&pwmCheck.stats.low<1&&pwmCheck.stats.high>4,'PWM must show both output levels: '+JSON.stringify(pwmCheck.stats));
+  report('Synthetic PWM timer output swings and motor import',true,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}
