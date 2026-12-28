@@ -34,6 +34,18 @@ try{
  const lib=await page.locator('#frame').evaluate(f=>f.contentWindow.CircuitJS1.csExportUserModels());
  evidence.checks.export=/<cir\b[^>]*\blib="1"/.test(lib);
  const after=await read();evidence.checks.circuitUnchanged=before.circuit===after.circuit;
+ // Add one synthetic native model through the wrapper's library-only path.
+ const testName='CircuitSimCatalogAuditNPN';
+ const synthetic='<cir lib="1"><tm nm="'+testName+'" f="0" is="1e-14" bf="123"/></cir>';
+ await page.locator('#native-model-text').fill(synthetic);
+ await page.locator('#native-model-import').click();
+ await page.waitForFunction(n=>document.querySelector('#frame').contentWindow.CircuitJS1.csModels().some(g=>g.tag==='tm'&&g.models.some(m=>m.name===n&&m.user)),testName);
+ const imported=await read();
+ const exported=await page.locator('#frame').evaluate(f=>f.contentWindow.CircuitJS1.csExportUserModels());
+ evidence.checks.libraryImport=imported.models.some(g=>g.tag==='tm'&&g.models.some(m=>m.name===testName))&&exported.includes(testName);
+ evidence.checks.libraryRetainsCircuit=after.circuit===imported.circuit;
+ const invalid=await page.evaluate(async()=>{const {validateNativeLibrary}=await import('./native-catalog.mjs');try{validateNativeLibrary('<cir lib="1"><r x="0 0 64 0" r="1000"/></cir>');return false;}catch{return true;}});
+ evidence.checks.rejectNonLibrary=invalid;
  evidence.checks.noExternal=blocked.length===0;evidence.checks.noErrors=errors.length===0;
  evidence.pass=Object.values(evidence.checks).every(Boolean);
  console.log(JSON.stringify({coverage,models:evidence.modelGroups.map(({tag,count})=>({tag,count})),checks:evidence.checks,failed:evidence.placement.filter(x=>!x.pass)},null,2));

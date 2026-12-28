@@ -7,7 +7,15 @@ export function catalogCoverage(catalog){
  const ids=catalog.components.map(r=>r.id),classes=catalog.components.map(r=>r.classId??r.id),registered=new Set(catalog.registered);
  return {registered:registered.size,placeable:new Set(ids).size,missing:[...new Set(catalog.components.filter((r,i)=>!registered.has(classes[i])).map(r=>r.id))],internal:[...registered].filter(id=>!classes.includes(id))};
 }
-export function setupNativeCatalog({getSim,report,download,focusEditor}){
+export function validateNativeLibrary(text){
+ if(typeof text!=='string'||text.length<1||text.length>2*1024*1024||/<!DOCTYPE|<!ENTITY/i.test(text))throw Error('Ungültige Modellbibliothek');
+ const doc=new DOMParser().parseFromString(text,'application/xml'),root=doc.documentElement;
+ if(doc.querySelector('parsererror')||root.tagName!=='cir'||root.getAttribute('lib')!=='1')throw Error('Original CircuitJS Modellbibliothek mit lib="1" erforderlich');
+ const tags=new Set(['ccm','dm','tm','mm','rlm','clm','plm']);
+ if(root.children.length<1||Array.from(root.children).some(e=>!tags.has(e.tagName)))throw Error('Datei enthält keine reine Modellbibliothek');
+ return text;
+}
+export function setupNativeCatalog({getSim,report,download,focusEditor,importLibrary}){
  const $=id=>document.getElementById(id),status=$('native-catalog-status'),category=$('native-component-category'),query=$('native-component-query'),list=$('native-component-list'),models=$('native-model-list'),type=$('native-model-type');
  let components=[],groups=[];
  const option=(value,label)=>{const o=document.createElement('option');o.value=value;o.textContent=label;return o;};
@@ -40,6 +48,7 @@ export function setupNativeCatalog({getSim,report,download,focusEditor}){
  type.onchange=refreshModels;$('native-model-query').oninput=refreshModels;
  $('native-model-manager').onclick=guarded(()=>{const s=getSim();if(!s?.csOpenModelManager)throw Error('Engine nicht bereit');focusEditor();s.csOpenModelManager();});
  $('native-model-export').onclick=guarded(()=>{const s=getSim();if(!s?.csExportUserModels)throw Error('Engine nicht bereit');download('circuitjs-model-library.xml',s.csExportUserModels(),'application/xml');});
+ $('native-model-import').onclick=guarded(async()=>{const text=validateNativeLibrary($('native-model-text').value);await importLibrary(text);refresh();status.textContent+=' · Bibliothek verarbeitet (Konflikte über Originaldialog)';});
  $('native-inventory-export').onclick=guarded(()=>{const s=getSim();if(!s?.csCatalog)throw Error('Engine nicht bereit');download('circuitjs-native-inventory.json',JSON.stringify({catalog:s.csCatalog(),models:s.csModels()},null,2),'application/json');});
  $('native-catalog-section').addEventListener('toggle',()=>{if($('native-catalog-section').open)guarded(refresh)();});
 }
