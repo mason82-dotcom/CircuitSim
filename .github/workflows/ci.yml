@@ -50,6 +50,7 @@ jobs:
             tests/native-power-electrical.mjs \
             tests/native-electromechanical-electrical.mjs \
             tests/native-magnetic-electrical.mjs \
+            tests/native-triode-electrical.mjs \
             tests/native-switch-electrical.mjs \
             tests/transistor-electrical.mjs \
             tests/transistor-curves-browser.mjs \
