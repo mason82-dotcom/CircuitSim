@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Strict flat three-terminal semiconductor macro models. No expression
+// evaluation, external includes, dependent sources, or implicit pin guessing.
+import {parseSpiceModel,spiceNumber} from './transistor-library.mjs';
+import {nativeDefinition} from './transistor-models.mjs';
+const need=(v,msg)=>{if(!v)throw Error(msg);};
+const token=/^[a-z0-9_.-]{1,48}$/i;
+export function parseSubcircuit(text){
+ need(typeof text==='string'&&text.length<=64000,'SUBCKT-Dateigröße ungültig');
+ const lines=[];
+ for(const raw of text.split(/\r?\n/)){
+  const s=raw.trim();if(!s||s.startsWith('*'))continue;
+  if(s.startsWith('+')){need(lines.length,'Verwaiste Fortsetzung');lines[lines.length-1]+=' '+s.slice(1).trim();}
+  else lines.push(s);
+ }
+ need(lines.length<=160,'SUBCKT zu groß');
+ const models=new Map(),elements=[],seen=new Set();let name=null,pins=null,ended=false,inside=false;
+ for(const line of lines){
+  const words=line.split(/\s+/),head=words[0].toLowerCase();
+  if(head==='.model'){
+   const model=parseSpiceModel(line);const k=model.name.toLowerCase();need(!models.has(k),'Doppeltes Modell '+k);
+   models.set(k,model);continue;
+  }
+  if(head==='.subckt'){
+   need(name===null&&words.length===5&&words.slice(1).every(s=>token.test(s)),'Genau ein flaches SUBCKT mit drei expliziten Pins erforderlich');
+   name=words[1];pins=words.slice(2).map(s=>s.toLowerCase());need(new Set(pins).size===3,'Doppelte SUBCKT-Pins');inside=true;continue;
+  }
+  if(head==='.ends'){
+   need(inside&&words.length<=2&&(words.length===1||words[1].toLowerCase()===name.toLowerCase()),'Ungültiges .ENDS');inside=false;ended=true;continue;
+  }
+  need(inside&&!ended,'Nicht unterstützte Direktive: '+head);
+  need(token.test(head)&&!seen.has(head),'Ungültiger oder doppelter Elementname');seen.add(head);
+  const kind=head[0];need(['r','q','j','m'].includes(kind),'Nicht unterstütztes SUBCKT-Element '+head);
+  const n=kind==='r'?2:kind==='m'?4:3;
+  need(words.length===n+2&&words.slice(1,1+n).every(x=>token.test(x)),'Ungültige Pinzahl/Parameter: '+head);
+  const nodes=words.slice(1,1+n).map(x=>x.toLowerCase());
+  if(kind==='r'){const resistance=spiceNumber(words.at(-1));need(resistance>0&&resistance<=1e12,'Ungültiger Widerstand');elements.push({name:head,kind,nodes,resistance});}
+  else {need(token.test(words.at(-1)),'Ungültiger Modellname');elements.push({name:head,kind,nodes,model:words.at(-1).toLowerCase()});}
+ }
+ need(name&&ended&&!inside&&elements.length>=1&&elements.length<=64&&models.size<=32,'Unvollständiges SUBCKT');
+ const active=elements.filter(e=>e.kind!=='r');need(active.length,'Kein Transistor');
+ for(const e of active){
+  const m=models.get(e.model);need(m,'Fehlendes Modell '+e.model);
+  need(e.kind==='q'?['npn','pnp'].includes(m.id):e.kind==='j'?['njfet','pjfet'].includes(m.id):['nmos','pmos','nmosd','pmosd'].includes(m.id),'Modelltyp passt nicht: '+e.name);
+  if(e.kind==='m')need(e.nodes[2]===e.nodes[3],'MOS-Bulk muss mit Source verbunden sein; Body-Effekt nicht implementiert');
+ }
+ const used=new Set(elements.flatMap(e=>e.nodes));need(pins.every(p=>used.has(p)),'Unbenutzter externer Anschluss');
+ need(!used.has('0')||pins.includes('0'),'Interne globale Masse nicht unterstützt');
+ const connected=new Set([pins[0]]);for(let i=0;i<used.size;i++)for(const e of elements)if(e.nodes.some(n=>connected.has(n)))e.nodes.forEach(n=>connected.add(n));
+ need(connected.size===used.size,'Isoliertes Teilnetz');
+ return {name,pins,elements,models:[...models.values()]};
+}
+const attrs=o=>Object.entries(o).map(([k,v])=>k+'="'+v+'"').join(' ');
+const elm=(tag,x,a={})=>'<'+tag+' '+attrs({x:x.join(' '),f:0,...a})+'/>';
+export function makeSubcircuitBench(text,{outputPin,controlPin,commonPin,polarity,driveV=3,supplyV=5,loadOhm=1000,driveOhm=10000}={}){
+ const sub=parseSubcircuit(text);
+ const pins=[outputPin,controlPin,commonPin].map(x=>typeof x==='string'?x.toLowerCase():'');
+ need(new Set(pins).size===3&&pins.every(x=>sub.pins.includes(x)),'Explizite C/D, B/G, E/S-Pinzuordnung erforderlich');
+ need([1,-1].includes(polarity),'Polarität explizit wählen');
+ need([driveV,supplyV,loadOhm,driveOhm].every(x=>typeof x==='number'&&Number.isFinite(x))&&Math.abs(driveV)<=25&&supplyV>=0&&supplyV<=25&&loadOhm>=10&&loadOhm<=1e9&&driveOhm>=10&&driveOhm<=1e9,'Ungültige Prüfquellen');
+ const names=new Map(pins.map((n,i)=>[n,['OUT','CTRL','REF'][i]]));
+ const net=n=>{if(!names.has(n))names.set(n,'NET_'+names.size);return names.get(n);};
+ const models=new Map(),defs=[];
+ for(const [i,m] of sub.models.entries()){
+  const d=nativeDefinition(m.id,m.parameters,m.options),name='cs_sub_'+i;
+  defs.push(d.definition.replace('nm="'+d.name+'"','nm="'+name+'"'));models.set(m.name.toLowerCase(),{...d,name});
+ }
+ const lines=['<cir f="1" ts="0.0000025" ic="10" cb="50" pb="50" vr="5">',...defs];
+ const add=(...x)=>lines.push(elm(...x)),label=(x,y,n,dir=1)=>add('ln',[x,y,x+32*dir,y],{te:n});
+ const rail=(x,y,v,n)=>{add('R',[x,y,x,y-32],{wf:0,fr:40,maxv:v,bias:0});label(x,y,n);};
+ let placed=0;
+ const slot=()=>{const i=placed++;return [96+(i%3)*224,160+Math.floor(i/3)*112];};
+ const resistor=(r,a,b)=>{const [x,y]=slot();add('r',[x,y,x+64,y],{r});label(x,y,a,-1);label(x+64,y,b);};
+ rail(96,64,supplyV*polarity,'SUP');rail(320,64,driveV*polarity,'DRIVE');add('g',[544,64,544,80]);label(544,64,'REF');
+ resistor(loadOhm,'SUP','OUT');resistor(driveOhm,'DRIVE','CTRL');
+ for(const e of sub.elements){
+  if(e.kind==='r'){resistor(e.resistance,...e.nodes.map(net));continue;}
+  const m=models.get(e.model),p=m.parameters,s=m.family.polarity;
+  // SPICE terminal order: Q C B E; J D G S; M D G S B.
+  const [out,ctrl,common]=e.nodes.map(net);
+  const serial=[out,ctrl,common],rs=e.kind==='q'?[p.RC,p.RB,p.RE]:[p.RD,0,p.RS];
+  const inner=serial.map((n,i)=>{if(!rs[i])return n;const k='SER_'+placed+'_'+i;resistor(rs[i],n,k);return k;});
+  const [x,y]=slot(),tag=e.kind==='q'?'t':e.kind==='j'?'j':'f';
+  add(tag,[x,y,x+64,y],e.kind==='q'?{pn:s,be:p.BF,mo:m.name}:{f:s<0?1:0,mo:m.name});
+  label(x,y,inner[1],-1);label(x+64,y-16*s,inner[0]);label(x+64,y+16*s,inner[2]);
+ }
+ lines.push('</cir>');
+ return {name:sub.name,pins:sub.pins,elementCount:sub.elements.length,modelCount:sub.models.length,circuit:lines.join('\n')+'\n',experimental:true};
+}
