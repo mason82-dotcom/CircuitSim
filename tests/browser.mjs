@@ -336,6 +336,21 @@ try {
     assert.ok(result.stats.n>100&&result.stats.max>18&&result.stats.peak>.001&&result.stats.max-result.stats.min>1,'Relaxation waveform: '+JSON.stringify(result.stats));
     report('Synthetic '+(diac?'DIAC':'spark gap')+' relaxation simulation',result.stats,true,0);
   }
+  const {jfetFixture}=await import('./fixtures/vsp-jfet-synthetic.mjs');
+  const {convertJfet}=await import('../web/vsp-jfet.mjs');
+  const jf=convertJfet(JSON.stringify(jfetFixture()));
+  await child().evaluate(async text=>{const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);s.setSimRunning(true);},jf.circuit);
+  await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>.01,null,{timeout:30000});
+  const jfResult=await child().evaluate(()=>{
+   const s=window.CircuitJS1;s.setSimRunning(false);
+   const e=s.getElements(),amps=e.filter(x=>x.getType()==='AmmeterElm').map(x=>Math.abs(x.getCurrent())),leds=e.filter(x=>x.getType()==='LEDElm').map(x=>Math.abs(x.getCurrent()));
+   return {amps,leds,types:e.map(x=>x.getType())};
+  });
+  assert.ok(jfResult.types.includes('JfetElm')&&jfResult.types.includes('PotElm'));
+  assert.equal(jfResult.amps.length,2);assert.equal(jfResult.leds.length,2);
+  assert.ok(jfResult.amps.every(i=>Number.isFinite(i)&&i>.0001&&i<.1),'JFET comparison current '+JSON.stringify(jfResult));
+  assert.ok(jfResult.amps.every((i,k)=>Math.abs(i-jfResult.leds[k])<1e-6),'JFET branch KCL '+JSON.stringify(jfResult));
+  report('Synthetic JFET comparison branch currents',jfResult.amps,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

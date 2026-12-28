@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-const TYPES={w:'WireElm',r:'ResistorElm',c:'CapacitorElm',l:'InductorElm',v:'VoltageElm',R:'RailElm',g:'GroundElm',a:'OpAmpElm',t:'TransistorElm',z:'ZenerElm',d:'DiodeElm',f:'MosfetElm','165':'TimerElm','174':'PotElm','207':'LabeledNodeElm','415':'DCMotorElm','162':'LEDElm','203':'DiacElm','187':'SparkGapElm',p:'ProbeElm'};
+const TYPES={w:'WireElm',r:'ResistorElm',c:'CapacitorElm',l:'InductorElm',v:'VoltageElm',R:'RailElm',g:'GroundElm',a:'OpAmpElm',t:'TransistorElm',z:'ZenerElm',d:'DiodeElm',f:'MosfetElm','165':'TimerElm','174':'PotElm','207':'LabeledNodeElm','415':'DCMotorElm','162':'LEDElm','203':'DiacElm','187':'SparkGapElm',p:'ProbeElm',j:'JfetElm','370':'AmmeterElm'};
 export function scopePlan(result,elements){
  const records=result.circuit.trim().split('\n').filter(l=>!l.startsWith('$ ')&&!l.startsWith('34 ')).map(l=>l.trim().split(/\s+/));
  const channels=[],skipped=[];

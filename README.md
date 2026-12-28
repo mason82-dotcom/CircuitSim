@@ -90,3 +90,5 @@ Relativer Phasenvergleich für beliebige synchron erfasste Kanäle mit wählbare
 Erweitertes VSP-Modellinventar für 26 zusätzliche Datensatztypen, einschließlich JFET/DIAC/Triode, Optokoppler, LED-Matrix, Logikgatter und Netznamen. Netznamen werden als separate Kandidatengruppen dokumentiert, nicht automatisch elektrisch verbunden. Kein Kompatibilitätsversprechen für nicht konvertierte Bauteile.
 
 Experimenteller Relaxationsnetz-Konverter für DIAC- und Funkenstrecken-Originalfamilien. Strenge 6-Knoten-Prüfung, übernommene Schwellenschalter-/LED-Parameter, Modellannahmen und Messgerät-Ersatz dokumentiert. Nur Simulation.
+
+Experimenteller JFET-Vergleichsadapter mit sieben Knoten, expliziter Gate-Source-Verbindung, belastetem Spannungsteiler und zwei Strommesszweigen. Modellannahme Kn=beta und Messgeräte-Idealisierung dokumentiert.
