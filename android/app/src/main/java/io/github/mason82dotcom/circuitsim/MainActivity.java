@@ -95,7 +95,16 @@ public final class MainActivity extends ComponentActivity {
                 return true;
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                return !local(r.getUrl());
+                if (local(r.getUrl())) return false;
+                String target = r.getUrl().toString();
+                // Only explicit user navigation from the wrapper may open these public references.
+                if (r.isForMainFrame() && r.hasGesture() && HOME.equals(v.getUrl()) &&
+                    ("https://www.voltsimulator.com/gallery/".equals(target) ||
+                     "https://www.voltsimulator.com/circuits/555-timer-astable/".equals(target))) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl()).addCategory(Intent.CATEGORY_BROWSABLE)); }
+                    catch (android.content.ActivityNotFoundException e) { toast("Kein Browser verfügbar"); }
+                }
+                return true;
             }
         });
         web.setWebChromeClient(new WebChromeClient() {

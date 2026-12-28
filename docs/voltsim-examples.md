@@ -18,4 +18,12 @@ No VoltSim original example was republished; five documented concepts covered, f
 
 ## Build artifact verification
 
-Independent comparison of CI 52301563069 web artifact 18053705580 and source artifact 18052577170: all 373 upstream examples are already shipped, byte-for-byte identical, under circuitjs/circuits/ (Vite copyPublicAssets). 335 legacy-text files, 38 XML files, 371611 total source bytes, maximum 16179 bytes (alu74181.txt). First catalog build 52302875958 incorrectly assumed dist/circuits/; corrected path in manifest generator, local fetch allowlist and tests. Full catalog UI and import audit still require new CI execution.\n
+Independent comparison of CI 52301563069 web artifact 18053705580 and source artifact 18052577170: all 373 upstream examples are already shipped, byte-for-byte identical, under circuitjs/circuits/ (Vite copyPublicAssets). 335 legacy-text files, 38 XML files, 371611 total source bytes, maximum 16179 bytes (alu74181.txt). First catalog build 52302875958 incorrectly assumed dist/circuits/; corrected path in manifest generator, local fetch allowlist and tests. Full catalog UI and import audit still require new CI execution.
+
+## Official gallery reference — 2026-12-28
+
+Public page https://www.voltsimulator.com/gallery/ exposes Examples and Community tabs, search, filters, a paginated load-more action and app opening. The retrieved HTML only contains the loading state and JavaScript requirement, not an enumerated set of circuits or downloadable project files. Total VoltSim gallery count remains unknown. Sections 4 and 7.3 of https://www.voltsimulator.com/about/terms.html distinguish built-in examples from community projects and restrict automated collection; community workspace rights are not a general redistribution license for another public repository. No gallery scraping or protected circuit extraction is used.
+
+Add explicitly labeled links to the official gallery and the public NE555 guide in the local library. On Android only a direct main-frame gesture from HOME can open either exact URL in an external browser; the WebView remains local-only, and the app still has no INTERNET permission. No remote dependency for simulation.
+
+CI 52303394053 (1613a21): build and separate catalog-audit job PASS; all 376 bundled CircuitSim/CircuitJS1 circuits produced IMPORT_PASS, including re-export. This verifies import smoke coverage, not electrical correctness for all examples. Android runtime still tracked separately.

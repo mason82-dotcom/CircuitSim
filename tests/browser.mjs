@@ -168,6 +168,9 @@ try {
   page.once('dialog',d=>d.accept());await page.locator('#catalog-open').click();
   await page.waitForFunction(()=>document.querySelector('#catalog-status').textContent.startsWith('Geladen:'));
   assert.ok(await child().evaluate(()=>window.CircuitJS1.getElements().some(e=>e.getType()==='InductorElm')));
+  assert.equal(await page.locator('#voltsim-gallery').getAttribute('href'),'https://www.voltsimulator.com/gallery/');
+  assert.equal(await page.locator('#voltsim-555-guide').getAttribute('href'),'https://www.voltsimulator.com/circuits/555-timer-astable/');
+  assert.ok(!external.some(u=>u.includes('voltsimulator.com')),'external references must not be fetched automatically');
   report('Complete catalog and VoltSim analogue search/import',true,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
