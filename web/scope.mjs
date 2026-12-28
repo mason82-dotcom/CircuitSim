@@ -21,6 +21,8 @@ export class ScopeCapture {
        const x=p.v[0],y=q.v[0],l=this.level;
        if((this.mode==='rising'&&x<l&&y>=l)||(this.mode==='falling'&&x>l&&y<=l)){
          start=interpolate(p,q,p.t+(q.t-p.t)*(l-x)/(y-x));
+         // The trigger channel is defined by this level; avoid floating-point drift.
+         start.v[0]=l;
        }
      }
      if(!start){if(t-this.firstTime>=this.maxWait)throw Error('Trigger nicht erreicht');return false;}

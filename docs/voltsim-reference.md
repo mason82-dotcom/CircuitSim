@@ -28,3 +28,5 @@ Single voltage channel: frequency and period via hysteretic rising crossings, FF
 ## 0.2.7-dev scope increment
 
 Independent 1–4 synchronous differential voltage channels, CH1 rising/falling trigger and level, 1–1000 ms single-shot timebase, bounded samples, interpolated trigger/end, shared-scale envelope display, channel RMS/peak-to-peak and CSV. Five new synthetic tests plus real-engine 2-channel DC and rising-edge AC browser checks. No pretrigger, per-channel scale or continuous sweep yet. Android/device runtime verification pending.
+
+CI 52301275955: 22/23 own JS tests passed; the sole failure was a falling-trigger exact equality (1.0000000000000002 V vs 1 V). CH1 at the interpolated trigger point is now explicitly assigned the requested trigger level, while other channels retain linear interpolation. Browser/Android checks were skipped by the failed unit-test gate; corrected CI pending.
