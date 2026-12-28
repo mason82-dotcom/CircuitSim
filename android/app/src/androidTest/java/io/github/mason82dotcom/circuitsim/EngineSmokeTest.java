@@ -32,6 +32,45 @@ public class EngineSmokeTest {
         }
         fail("Timeout: "+js);
     }
+    private MainActivity launch() {
+        var instr=InstrumentationRegistry.getInstrumentation();
+        var intent=new Intent(instr.getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return (MainActivity)instr.startActivitySync(intent);
+    }
+    private void ready(MainActivity a) throws Exception {
+        waitTrue(a,"!document.querySelector('#run')?.disabled && !!document.querySelector('#frame')?.contentWindow.CircuitJS1");
+    }
+    @Test public void instrumentsAndProjectPersistence() throws Exception {
+        MainActivity a=launch();
+        try {
+            ready(a);
+            evaluate(a,"(()=>{const s=document.querySelector('#frame').contentWindow.CircuitJS1;s.setSimRunning(false);fetch('./examples/ac-rms.txt').then(r=>r.text()).then(t=>s.importCircuit(t,false)).then(()=>s.setSimRunning(false));return true;})()");
+            waitTrue(a,"(()=>{const e=document.querySelector('#probe');return !!e && [...e.options].some(o=>o.textContent.includes('ResistorElm')) && !document.querySelector('#capture-start').disabled})()");
+            evaluate(a,"(()=>{const p=document.querySelector('#probe');p.value=[...p.options].find(o=>o.textContent.includes('ResistorElm')).value;document.querySelector('#capture-ms').value='40';document.querySelector('#capture-start').click();return true;})()");
+            waitTrue(a,"document.querySelector('#capture-status').textContent==='Messung abgeschlossen'");
+            waitTrue(a,"Math.abs(Number(document.querySelector('#m-rmsV').textContent)-10/Math.sqrt(2))<.08");
+            waitTrue(a,"Math.abs(Number(document.querySelector('#m-rmsI').textContent)-.01/Math.sqrt(2))<.00008");
+            waitTrue(a,"typeof window.CircuitSimNative?.postMessage==='function'");
+            evaluate(a,"(()=>{document.querySelector('#project-name').value='Android-AC-reference';document.querySelector('#project-save').click();return true;})()");
+            waitTrue(a,"document.querySelector('#project-status').textContent==='Gespeichert'");
+        } finally { a.runOnUiThread(a::finish); }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        MainActivity restored=launch();
+        try {
+            ready(restored);
+            waitTrue(restored,"[...document.querySelector('#project-list').options].some(o=>o.value==='Android-AC-reference')");
+            evaluate(restored,"(()=>{const p=document.querySelector('#project-list');p.value='Android-AC-reference';p.dispatchEvent(new Event('change'));return true;})()");
+            waitTrue(restored,"!document.querySelector('#project-load').disabled");
+            // Native confirmation dialog is deliberately exercised, not bypassed.
+            evaluate(restored,"setTimeout(()=>document.querySelector('#project-load').click(),0);true");
+            UiDevice device=UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+            var confirm=device.wait(androidx.test.uiautomator.Until.findObject(androidx.test.uiautomator.By.res("android","button1")),10000);
+            assertNotNull("project replacement confirmation",confirm);
+            confirm.click();
+            waitTrue(restored,"document.querySelector('#project-status').textContent==='Geladen'");
+            waitTrue(restored,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===1");
+        } finally { restored.runOnUiThread(restored::finish); }
+    }
     @Test public void packagedEngineAndDC() throws Exception {
         var instr=InstrumentationRegistry.getInstrumentation();
         var intent=new Intent(instr.getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

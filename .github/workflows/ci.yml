@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '22'
       - name: Validate scripts
-        run: bash -n scripts/build.sh scripts/serve.sh
+        run: bash -n scripts/build.sh scripts/serve.sh scripts/android-sdk.sh scripts/android-emulator-test.sh
       - name: Build and unit tests
         run: bash scripts/build.sh
       - name: Browser installation
@@ -76,6 +76,12 @@ jobs:
           java-version: '17'
       - name: Install stable Android SDK 37
         run: bash scripts/android-sdk.sh platform
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-Android-SDK-evidence
+          path: android-sdk-results/
+          if-no-files-found: warn
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.0'

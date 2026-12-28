@@ -2,12 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p android-test-results
+export SDK_EVIDENCE=android-test-results/sdk
 source scripts/android-sdk.sh
 API="${API:-37}"
 case "$API" in 36|37|38) ;; *) exit 2;; esac
 CHANNEL=0
 [[ "$API" != 38 ]] || CHANNEL=3
-"$SDKMANAGER" --list --channel="$CHANNEL" > android-test-results/sdk-packages.txt
+"$SDKMANAGER" --sdk_root="$ANDROID_HOME" --list --channel="$CHANNEL" > android-test-results/sdk-packages.txt
 # Choose only an exact numeric API image, or the official named Android 18 preview if listed.
 IMAGE="$(awk -F'|' -v api="$API" '
  {gsub(/^[ \t]+|[ \t]+$/,"",$1); if($1=="system-images;android-"api";google_apis;x86_64") print $1}
@@ -17,7 +18,7 @@ if [[ -z "$IMAGE" && "$API" == 38 ]]; then
 fi
 [[ -n "$IMAGE" ]] || { echo "No matching Android $API system image published in SDK repository"; exit 1; }
 printf '%s\n' "$IMAGE" > android-test-results/image.txt
-"$SDKMANAGER" --install --channel="$CHANNEL" "platform-tools" "emulator" "$IMAGE"
+"$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install --channel="$CHANNEL" "platform-tools" "emulator" "$IMAGE"
 ADB="$ANDROID_HOME/platform-tools/adb"
 EMULATOR="$ANDROID_HOME/emulator/emulator"
 AVD="circuitsim-api-$API"
@@ -43,6 +44,9 @@ ACTUAL="$("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')"
 "$ADB" shell input keyevent 82
 "$ADB" shell dumpsys webviewupdate > android-test-results/webview.txt
 "$ADB" install -r apks/app/app-debug.apk
+"$ADB" shell dumpsys package io.github.mason82dotcom.circuitsim > android-test-results/package.txt
+grep -q 'targetSdk=37' android-test-results/package.txt
+"$ADB" shell pm clear io.github.mason82dotcom.circuitsim
 TEST_APK="$(find apks/test -name '*.apk' -print -quit)"
 [[ -n "$TEST_APK" ]]
 "$ADB" install -r "$TEST_APK"
