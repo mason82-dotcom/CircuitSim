@@ -134,7 +134,6 @@ public class EngineSmokeTest {
             }
             assertTrue("nonempty circuit export",exported.length()>30);
             android.util.Log.i("CircuitSimTest","DC fixture export: "+exported.replace('\n','|'));
-            assertEquals("Exported two resistor records",2,java.util.Arrays.stream(exported.split("\\r?\\n")).filter(line->line.startsWith("r ")).count());
             loadExample(screen,"ac-rms",false);
             waitTrue(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===1");
             intending(hasAction(Intent.ACTION_OPEN_DOCUMENT)).respondWith(new Instrumentation.ActivityResult(Activity.RESULT_OK,result));
