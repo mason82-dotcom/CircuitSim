@@ -39,7 +39,7 @@ Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Int
 
 ## Android (Entwicklerversion)
 
-Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.10-dev. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
+Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.11-dev. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
 ```sh
 bash scripts/build.sh
 cd android
@@ -60,3 +60,5 @@ Alle 373 Schaltplandateien der gepinnten CircuitJS1-Version (367 Menüeinträge,
 Offline-Galerie: Karten mit lokal erzeugten vereinfachten Layoutvorschauen, Suche, Kategorie-/Herkunftsfilter, Favoriten im lokalen Speicher und direkter Schaltungsimport. 376 gebündelte Schaltungen; kein VoltSim-Serverzugriff. Listenansicht bleibt verfügbar. Favoriten sind nicht Teil des bisherigen Projektbackups.
 
 Galerievorschau mit vereinfachten Standardsymbolen für R/C/L/D/Spannungsquelle/Masse und originalen XML-Leitungsverläufen; komplexe Bauteile weiterhin generisch. Keine exakte Netzlistenvisualisierung.
+
+Technische Galerieinformationen: deutsche Kategorie für alle Beispiele, 15 individuell verfasste Erläuterungen mit theoretischen Sollwerten, sonst Kategoriehinweise; Datensatzinventar statt ungeprüfter Bauteilzählung. Numerische CI-Prüfung der Upstream-Schaltungen Ohmsches Gesetz, Spannungsteiler und Wheatstone-Brücke ergänzt.

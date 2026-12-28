@@ -32,6 +32,16 @@ class Catalog(unittest.TestCase):
         self.assertEqual(route["wires"].count("L"),2)
         basic=m.preview_geometry(b"$ 1\nr 0 0 40 0 0 1000\nc 40 0 40 40 0 1e-6\nl 40 40 0 40 0 0.1\nd 0 40 0 0 0 default")
         self.assertEqual(basic["symbols"],4)
+    def test_german_catalog_notes_and_inventory(self):
+        item={"id":"voltdivide.txt","title":"Voltage Divider","category":["Basics"],"format":"legacy-text","recordCounts":{"r":6,"w":4}}
+        d=m.describe(item)
+        self.assertEqual(d["categoryDE"],["Grundschaltungen"])
+        self.assertEqual(d["noteKind"],"specific")
+        self.assertIn("2,5 V",d["expectedDE"])
+        self.assertIn({"label":"Widerstand","count":6},d["recordInventory"])
+        item["id"]="unknown.txt"
+        self.assertEqual(m.describe(item)["noteKind"],"category")
+        self.assertEqual(m.describe(item)["expectedDE"],"")
     def test_full_inventory_and_build_integrity(self):
         with tempfile.TemporaryDirectory() as t:
             root=pathlib.Path(t);src=root/"src";dist=root/"dist"

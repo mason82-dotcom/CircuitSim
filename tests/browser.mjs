@@ -160,6 +160,9 @@ try {
   const catalog=await page.evaluate(()=>fetch('./example-catalog.json').then(r=>r.json()));
   assert.equal(catalog.upstreamFiles,373);assert.equal(catalog.upstreamListedFiles,366);
   assert.equal(catalog.items.length,376);
+  assert.ok(catalog.items.every(x=>x.descriptionDE&&x.categoryDE.length));
+  assert.equal(catalog.items.filter(x=>x.noteKind==='specific').length,15);
+  assert.ok(catalog.items.find(x=>x.id==='voltdivide.txt').expectedDE.includes('2,5 V'));
   assert.equal(await page.locator('.gallery-card').count(),12);
   await page.locator('#gallery-more').click();
   assert.equal(await page.locator('.gallery-card').count(),24);

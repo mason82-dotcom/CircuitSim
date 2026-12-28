@@ -35,3 +35,7 @@ CI 52303394053 (1613a21): build and separate catalog-audit job PASS; all 376 bun
 ## 0.2.10-dev preview refinement
 
 Common resistor, capacitor, inductor, diode, voltage-source and ground symbols now generated from actual top-level coordinates; XML routed wires use their stored polyline. Other elements retain generic markers; this is a simplified thumbnail, not a fully rendered schematic. The 400-record cap and blank fallback remain. Unit tests cover routed wire geometry and common symbols. 0.2.9 browser and offline gallery acceptance PASS (52304534120).
+
+## 0.2.11-dev technical descriptions and electrical tests
+
+Every local example has German category metadata and a source-based description (generic category description where no authored note exists). Fifteen individually authored technical notes include theoretical values, assumptions and topology caveats; other entries are not individually electrically characterized. Record inventory is explicitly distinguished from a complete component/netlist count. Separate engine tests on the actual upstream ohms.txt, voltdivide.txt and wheatstone.txt use the pinned values and measured element voltages/currents; the balanced bridge diagonal is inferred from equal upper drops. Tests do not establish all 376 circuits electrically validated. Results are archived in catalog-electrical.json. No original VoltSim data added.

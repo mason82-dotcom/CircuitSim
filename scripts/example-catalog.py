@@ -146,6 +146,64 @@ def preview_geometry(raw):
         symbols += 1
     return {"wires":"".join(wire),"parts":"".join(part),"count":len(segments),"truncated":len(segments)>400,"symbols":symbols}
 
+
+# Preserve the original hierarchy for provenance and add German display labels.
+CATEGORY_DE = {
+    "Basics":"Grundschaltungen", "A/C Circuits":"Wechselstromtechnik",
+    "Passive Filters":"Passive Filter", "Other Passive Circuits":"Weitere passive Schaltungen",
+    "Series/Parallel":"Reihen- und Parallelschaltung", "Transformers":"Transformatoren",
+    "Saturable Core":"Sättigbare Kerne", "Relays":"Relais", "Coupled LC's":"Gekoppelte LC-Kreise",
+    "Diodes":"Dioden", "Zener Diodes":"Z-Dioden", "Voltage Multipliers":"Spannungsvervielfacher",
+    "Op-Amps":"Operationsverstärker", "Amplifiers":"Verstärker", "Oscillators":"Oszillatoren",
+    "Chaotic Circuits":"Chaotische Schaltungen", "Transistors":"Bipolartransistoren",
+    "Multivibrators":"Multivibratoren", "Differential Amplifiers":"Differenzverstärker",
+    "Push-Pull Follower":"Gegentaktstufen", "MOSFETs":"MOSFETs", "555 Timer Chip":"NE555-Timer",
+    "Active Filters":"Aktive Filter", "Logic Families":"Logikfamilien", "Ternary":"Ternäre Logik",
+    "Combinational Logic":"Kombinatorische Logik", "Sequential Logic":"Sequenzielle Logik",
+    "Flip-Flops":"Flipflops", "Counters":"Zähler", "Shift Registers":"Schieberegister",
+    "TD4 CPU":"TD4-Prozessor", "Analog/Digital":"Analog-/Digitaltechnik", "Power Converters":"Leistungswandler",
+    "Phase-Locked Loops":"Phasenregelkreise (PLL)", "Transmission Lines":"Übertragungsleitungen",
+    "Controlled Sources":"Gesteuerte Quellen", "Subcircuits":"Teilschaltungen",
+    "Misc Devices":"Spezielle Bauelemente", "JFETs":"JFETs", "Tunnel Diodes":"Tunneldioden",
+    "Memristors":"Memristoren", "Triodes":"Trioden", "Silicon-Controlled Rectifiers":"Thyristoren",
+    "Current Conveyor":"Stromförderer", "Spark Gap":"Funkenstrecke",
+    "Operational Transconductance Amplifier (OTA)":"Transkonduktanzverstärker (OTA)",
+    "Light Bulb":"Glühlampe", "Varactor":"Kapazitätsdiode", "Norton Amplifier":"Norton-Verstärker",
+    "2-D Scope":"XY-Oszilloskop", "Technical / unlisted":"Technische Beispiele", "Other":"Sonstige",
+}
+# Authored notes refer to the pinned source file, not to VoltSim originals.
+NOTES = {
+    "ohms.txt": ("Ohmsches Gesetz", "Zwei Widerstände (100 Ω und 1 kΩ) an derselben variablen Spannungsquelle. Bei gleicher Spannung ist der Strom im 100-Ω-Zweig zehnmal größer.", "U = R · I; I₁/I₂ = 10 (bei U ≠ 0)."),
+    "voltdivide.txt": ("Spannungsteiler", "Eine 10-V-Quelle speist zwei parallele Zweige mit je zwei bzw. vier 10-kΩ-Widerständen in Reihe.", "Je Widerstand 5 V bzw. 2,5 V; Zweigströme 0,5 mA und 0,25 mA."),
+    "wheatstone.txt": ("Wheatstone-Brücke", "5 V Versorgung. Die beiden Teiler bestehen aus 200 Ω / 100 Ω und 400 Ω / 200 Ω. Das Verhältnis ist auf beiden Seiten gleich.", "Brückenspannung ideal 0 V; Teilspannungen 3,333 V und 1,667 V."),
+    "filt-lopass.txt": ("RC-Tiefpass", "R = 187 Ω, C = 10 µF. Ausgang am Kondensator; eine gewobbelte Quelle variiert die Frequenz.", "τ = 1,87 ms; f₉ = 1/(2πRC) ≈ 85,1 Hz (Grenzfrequenz)."),
+    "filt-hipass.txt": ("RC-Hochpass", "C = 10 µF in Reihe, R = 35 Ω gegen Masse. Ausgang über R; die Quellfrequenz wird variiert.", "τ = 0,35 ms; f_g ≈ 454,7 Hz."),
+    "bandpass.txt": ("RLC-Bandpass", "Ein 250-Ω-Serienwiderstand speist einen LC-Parallelschwingkreis (0,5 H und 31,7 µF).", "Ideale Resonanzfrequenz 1/(2π√LC) ≈ 40,0 Hz."),
+    "amp-invert.txt": ("Invertierender OPV", "Eingangswiderstand 1 kΩ, Rückkopplung 3 kΩ. Die Quelle erzeugt einen Sinus.", "Ideale lineare Verstärkung −3; Aussteuergrenzen beachten."),
+    "amp-noninvert.txt": ("Nichtinvertierender OPV", "Rückkopplung 2 kΩ, Widerstand gegen Masse 1 kΩ. Sinus am nichtinvertierenden Eingang.", "Ideale lineare Verstärkung +3; Aussteuergrenzen beachten."),
+    "555square.txt": ("NE555-Rechteckgenerator", "Timer mit 300-nF-Kondensator und Widerstandsnetzwerk. Beobachte Ausgang und Kondensatorspannung gemeinsam.", "Die Topologie ist nicht die klassische Zweier-Widerstands-Astabilschaltung; keine Standardformel ungeprüft anwenden."),
+    "555pulsemod.txt": ("NE555-Pulsweitenmodulation", "Steuerspannung und Timer-RC-Netzwerk beeinflussen die Pulsdauer. Ausgang und Steuereingang sind im Beispiel als Messsignale vorgesehen.", "Tastgrad D = t_ein/T; die genaue Kennlinie ist modellabhängig."),
+    "samplenhold.txt": ("Sample-and-Hold", "MOSFET-Schalter, Speicherkondensator und OPV-Puffer. Der Schalter koppelt das Eingangssignal zeitweise an den Kondensator.", "Haltephase: Spannung am Kondensator beobachten; Leckstrom und Schaltermodell bestimmen die Abweichung."),
+    "deccounter.txt": ("Dezimalzähler", "Flipflops und Logik bilden einen Zähler mit Anzeige. Beobachte den Zustandswechsel beim Takt.", "Dezimaler Zählzyklus: Zustandsfolge 0 bis 9."),
+    "local:dc-divider.txt": ("DC-Spannungsteiler", "10 V an zwei 1-kΩ-Widerständen in Reihe.", "5 V und 5 mA je Widerstand."),
+    "local:rc-charge.txt": ("RC-Ladevorgang", "5 V laden einen 100-µF-Kondensator über 1 kΩ.", "τ = 100 ms; U_C(τ) ≈ 3,161 V."),
+    "local:ac-rms.txt": ("AC-Sinus 50 Hz", "Ein Sinus mit 10 V Spitzenspannung liegt an 1 kΩ.", "U_eff ≈ 7,071 V; I_eff ≈ 7,071 mA; P = 50 mW."),
+}
+ELEMENT_DE = {"r":"Widerstand","c":"Kondensator","l":"Spule","d":"Diode","v":"Spannungsquelle",
+              "w":"Leitung","rw":"Geroutete Leitung","g":"Masse","s":"Schalter","a":"Operationsverstärker",
+              "f":"MOSFET","t":"Bipolartransistor","j":"JFET","R":"Spannungsschiene","165":"NE555",
+              "172":"Variable Spannungsquelle","170":"Wobbelquelle"}
+def describe(item):
+    note = NOTES.get(item["id"])
+    cat = [CATEGORY_DE.get(x,x) for x in item["category"]]
+    parts = [{"label":label,"count":item["recordCounts"][code]} for code,label in ELEMENT_DE.items() if code in item["recordCounts"]]
+    return {"categoryDE":cat,"titleDE":note[0] if note else item["title"],
+            "descriptionDE":note[1] if note else "Beispiel aus der Kategorie " + " / ".join(cat) + ". Originaltitel: " + item["title"] + ".",
+            "expectedDE":note[2] if note else "",
+            "noteKind":"specific" if note else "category",
+            "recordInventory":parts,
+            "inventoryScope":"XML-Datensätze einschließlich Modellinhalten" if item["format"]=="xml" else "Text-Datensätze, keine vollständige Bauteilliste"}
+
 def generate(src, dist, revision):
     menu = parse_menu((src / "setuplist.txt").read_text(encoding="utf-8-sig"))
     files = sorted((src / "circuits").glob("*.txt"))
@@ -178,6 +236,8 @@ def generate(src, dist, revision):
                       "category": ["CircuitSim-Referenztests"], "menuEntries": [], "listed": True,
                       "source": "CircuitSim", "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw),
                       "voltSimAnalogues": [], "preview": preview_geometry(raw), **inspect(raw)})
+    for item in items:
+        item.update(describe(item))
     return {"version": 1, "upstreamCommit": revision, "upstreamFiles": len(files),
             "upstreamMenuEntries": sum(map(len, menu.values())), "upstreamListedFiles": len(menu),
             "unlistedFiles": sorted(names - set(menu)), "items": items}
