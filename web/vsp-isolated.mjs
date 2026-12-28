@@ -5,11 +5,11 @@ import {wireVertices} from './vsp-analysis.mjs';
 const need=(v,msg)=>{if(!v)throw Error(msg);};
 const num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
 const key=p=>p.join(',');
-function anchor(e,end=false){
+export function anchor(e,end=false){
  const p=[e[end?'x2':'x']??0,e[end?'y2':'y']??0];
  need(p.every(v=>Number.isSafeInteger(v)&&Math.abs(v)<=100000),'Ungültige Koordinaten');return p;
 }
-function setup(input,allowed){
+export function setup(input,allowed){
  const {root,content}=parseDecoded(input),items=content.elements;
  need(root.chipLayout==null&&(root.bundledPresets===undefined||root.bundledPresets==='[]'),'Benutzerdefinierte Modelle nicht unterstützt');
  need(items.length<=100&&items.every(e=>allowed.includes(e.name)),'Nicht unterstütztes Bauteil oder Netz zu groß');
@@ -49,15 +49,16 @@ function setup(input,allowed){
  const nets=nodes=>Object.entries(nodes).map(([name,n])=>({name,vertices:[...points].filter(([k])=>find(k)===n).map(([,p])=>p)}));
  return {by,one,port,axis,ground,pair,either,validate,nets,segments};
 }
-function source(e,wave){need(e.waveform===wave&&num(e.maxVoltage,.001,1000)&&num(e.frequency,.001,1e6)&&e.bias===0&&e.phaseShift===0&&e.dutyCycle===.5&&e.internalResistance===0,'Quellmodell nicht unterstützt');return [wave,e.frequency,e.maxVoltage,0,0,.5].join(' ');}
-function writer(prefix){
- const lines=['$ 1 0.000005 10.391409633455755 50 5 50'],mapping=[];let index=0,physical=0;
+export function source(e,wave){need(e.waveform===wave&&num(e.maxVoltage,.001,1000)&&num(e.frequency,.001,1e6)&&e.bias===0&&e.phaseShift===0&&e.dutyCycle===.5&&e.internalResistance===0,'Quellmodell nicht unterstützt');return [wave,e.frequency,e.maxVoltage,0,0,.5].join(' ');}
+export function writer(prefix,step=.000005){
+ const lines=['$ 1 '+step+' 10.391409633455755 50 5 50'],mapping=[];let index=0,physical=0;
  function emit(e,code,a,b,flags,tail=''){lines.push([code,...a,...b,flags,...(tail?[tail]:[])].join(' '));if(e){mapping.push({uid:e.uid??null,label:e.label??null,index,code});physical++;}index++;}
  const lab=(p,n,dir=1)=>emit(null,'207',p,[p[0]+32*dir,p[1]],0,prefix+n);
  const two=(e,code,a,b,n,m,flags,tail)=>{emit(e,code,a,b,flags,tail);lab(a,n,-1);lab(b,m);};
  function ground(gs,a){emit(gs[0],'g',a,[a[0],a[1]+16],0);lab(a,'GND');const i=mapping.at(-1).index;for(const e of gs.slice(1))mapping.push({uid:e.uid??null,label:e.label??null,index:i,code:'g'});}
  function finish(g,nodes,warnings){return {circuit:lines.join('\n')+'\n',mapping,nets:g.nets(nodes).map(n=>({...n,name:prefix+n.name})),netCount:Object.keys(nodes).length,elementCount:physical,wireSegments:g.segments.length,experimental:true,warnings};}
- return {emit,lab,two,ground,finish};
+ const model=(name,values)=>lines.splice(1,0,'34 '+name+' 0 '+values.join(' '));
+ return {emit,lab,two,ground,finish,model};
 }
 export function convertTriode(input){
  const g=setup(input,['Wire','Text','Ground','Rail','ACRail','Pot','Resistor','Capacitor','Triode']);

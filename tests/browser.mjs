@@ -376,6 +376,30 @@ try {
   }
   assert.ok(lampCurrents[0]<1e-5&&lampCurrents[1]>.001,'Optocoupler lamp currents '+JSON.stringify(lampCurrents));
   report('Synthetic isolated optocoupler switch off/on',lampCurrents,true,0);
+  const {frequencyFixture,fmFixture}=await import('./fixtures/vsp-signals-synthetic.mjs');
+  const {convertFrequencyMeter,convertFM}=await import('../web/vsp-signals.mjs');
+  const {frequency:measureFrequency}=await import('../web/spectrum.mjs');
+  const fTarget=convertFrequencyMeter(JSON.stringify(frequencyFixture()));
+  await child().evaluate(async text=>{
+    const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);
+    window.__freqSamples=[];s.ontimestep=()=>{if(s.getTime()>.08&&window.__freqSamples.length<200000)window.__freqSamples.push({t:s.getTime(),v:s.getNodeVoltage('FREQ_OUT')});};s.setSimRunning(true);
+  },fTarget.circuit);
+  await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>.35,null,{timeout:60000});
+  const fRun=await child().evaluate(()=>{const s=window.CircuitJS1;s.setSimRunning(false);s.ontimestep=null;return {samples:window.__freqSamples,types:s.getElements().map(e=>e.getType())};});
+  const fMeasured=measureFrequency(fRun.samples);
+  assert.ok(fRun.types.includes('TimerElm')&&fRun.types.includes('ProbeElm'));
+  assert.ok(fMeasured&&fMeasured.hz>25&&fMeasured.hz<45,'555 measured frequency: '+JSON.stringify(fMeasured));
+  report('Synthetic 555 frequency meter oscillation',fMeasured,true,0);
+  const fmTarget=convertFM(JSON.stringify(fmFixture()));
+  await child().evaluate(async text=>{
+   const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);
+   window.__fmStats={n:0,rfMin:Infinity,rfMax:-Infinity,outMin:Infinity,outMax:-Infinity};
+   s.ontimestep=()=>{const r=s.getNodeVoltage('FM_RF'),o=s.getNodeVoltage('FM_OUT');if(Number.isFinite(r)&&Number.isFinite(o)){const a=window.__fmStats;a.n++;a.rfMin=Math.min(a.rfMin,r);a.rfMax=Math.max(a.rfMax,r);a.outMin=Math.min(a.outMin,o);a.outMax=Math.max(a.outMax,o);}};s.setSimRunning(true);
+  },fmTarget.circuit);
+  await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>.005,null,{timeout:60000});
+  const fmRun=await child().evaluate(()=>{const s=window.CircuitJS1;s.setSimRunning(false);s.ontimestep=null;return {stats:window.__fmStats,types:s.getElements().map(e=>e.getType())};});
+  assert.ok(fmRun.types.includes('FMElm')&&fmRun.stats.n>100&&fmRun.stats.rfMax>7&&fmRun.stats.rfMin<-7&&fmRun.stats.outMax>0,'FM candidate runtime: '+JSON.stringify(fmRun));
+  report('Synthetic FM source and detector finite waveform',fmRun.stats,true,0);
   assert.deepEqual(errors,[],'uncaught browser errors');
 } catch(e) {console.error(e);await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/browser-failure.png',fullPage:true}).catch(()=>{});process.exitCode=1;}
 finally {await mkdir('test-results',{recursive:true});await writeFile('test-results/browser.json',JSON.stringify({results,externalRequestsBlocked:[...new Set(external)],pageErrors:errors,pass:!process.exitCode},null,2));await browser.close();}

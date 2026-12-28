@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {ScopeCapture,scopeCSV} from './scope.mjs';
 import {summarize} from './instruments.mjs';
+import {frequency} from './spectrum.mjs';
 import {scopePlan} from './vsp-scope-plan.mjs';
 import {analyzeAC,relativePhases} from './ac-analysis.mjs';
 const colors=['#4ce0c4','#f3be58','#83acff','#ec8abd'];
@@ -44,8 +45,9 @@ export function setupScope({getSim,canStart,report,download}){
    }
    $('scope-meta').textContent=fmt(duration*1000)+' ms · '+samples.length+' Samples · '+ranges.join(' | ')+' (getrennt nach Einheit)';
    $('scope-legend').replaceChildren(...labels.map((label,i)=>{
-     const p=document.createElement('p'),s=summarize(samples.map(x=>({t:x.t,v:x.v[i],i:0})));
-     p.style.color=colors[i];p.textContent='CH'+(i+1)+' · '+label+' · RMS '+fmt(s.rmsV)+' '+units[i]+' · Spitze-Spitze '+fmt(s.ppV)+' '+units[i];return p;
+     const p=document.createElement('p'),a=samples.map(x=>({t:x.t,v:x.v[i],i:0})),s=summarize(a),f=frequency(a);
+     if(f)p.dataset.frequency=String(f.hz);
+     p.style.color=colors[i];p.textContent='CH'+(i+1)+' · '+label+' · RMS '+fmt(s.rmsV)+' '+units[i]+' · Spitze-Spitze '+fmt(s.ppV)+' '+units[i]+(f?' · f '+fmt(f.hz)+' Hz':' · f —');return p;
    }));
    const pairs=[];
    for(let v=0;v<units.length;v++)for(let i=0;i<units.length;i++)

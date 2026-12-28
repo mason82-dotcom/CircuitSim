@@ -94,3 +94,5 @@ Experimenteller Relaxationsnetz-Konverter für DIAC- und Funkenstrecken-Original
 Experimenteller JFET-Vergleichsadapter mit sieben Knoten, expliziter Gate-Source-Verbindung, belastetem Spannungsteiler und zwei Strommesszweigen. Modellannahme Kn=beta und Messgeräte-Idealisierung dokumentiert.
 
 Experimentelle Trioden-/Optokoppler-Adapter: strikte sieben Knotengruppen, getrenntes Ausgangsnetz, dokumentierte Standardkennlinien, Pot-Endlagen und Lampenparameter. Keine physikalische Isolationsfreigabe.
+
+Experimentelle 555-Frequenzmess- und FM-Detektor-Adapter; Frequenzanzeige nach Scope-Aufnahme, HF-Zeitschritt begrenzt, statisch belegte Trimmer-Teilkapazitäten (fixierter Ersatz, invertierte Grenzen unverändert).

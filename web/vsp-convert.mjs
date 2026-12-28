@@ -6,15 +6,17 @@ import {convertPassive} from './vsp-passive.mjs';
 import {convertRelaxation} from './vsp-relaxation.mjs';
 import {convertJfet} from './vsp-jfet.mjs';
 import {convertTriode,convertOptocoupler} from './vsp-isolated.mjs';
+import {convertFrequencyMeter,convertFM} from './vsp-signals.mjs';
 import {scopeProperty} from './vsp-scope-property.mjs';
 
 export function convertProject(input){
  const {root,content}=parseDecoded(input);
  const types=new Set(content.elements.map(e=>e.name));
- if(types.has('FMSource')||types.has('TrimmerCapacitor'))throw Error('FM-Konvertierung gesperrt: Trimmer-Stellkennlinie/Anschlüsse und HF-Zeitschritt noch nicht validiert. Analysebericht verfügbar.');
  // Dispatch by observed topology markers, not by filename. Never fall back
  // to another adapter when a candidate fails strict model/geometry checks.
- const pwm=['IC555','MosfetN','DCMotor'].some(t=>types.has(t));
+ const frequency=types.has('IC555')&&types.has('Freqmeter'),fm=types.has('FMSource');
+ if(types.has('TrimmerCapacitor')&&!fm)throw Error('Trimmer nur in geprüftem FM-Topologiekandidaten unterstützt');
+ const pwm=!frequency&&['IC555','MosfetN','DCMotor'].some(t=>types.has(t));
  const regulator=['Opamp','NTransistor','ZenerDiode'].some(t=>types.has(t));
  if(pwm&&regulator)throw Error('Gemischte Mehrpol-Topologie nicht unterstützt');
  const passive=types.has('Ground')||types.has('DCVoltage')||types.has('Rail');
@@ -24,8 +26,9 @@ export function convertProject(input){
  if(jfet&&(pwm||regulator||relaxation))throw Error('Gemischte JFET-Topologie nicht unterstützt');
  const triode=types.has('Triode'),opto=types.has('OptoCoupler');
  if((triode&&opto)||((triode||opto)&&(pwm||regulator||relaxation||jfet)))throw Error('Gemischte Spezialtopologie nicht unterstützt');
- const adapter=pwm?'pwm-motor':regulator?'opv-regulator':relaxation?'relaxation':jfet?'jfet-comparison':triode?'triode-amplifier':opto?'isolated-switch':passive?'grounded-passive':'series-rlc';
- const result=pwm?convertPWM(input):regulator?convertRegulator(input):relaxation?convertRelaxation(input):jfet?convertJfet(input):triode?convertTriode(input):opto?convertOptocoupler(input):passive?convertPassive(input):convertDecoded(input);
+ if((frequency||fm)&&(pwm||regulator||relaxation||jfet||triode||opto||frequency&&fm))throw Error('Gemischte Signaltopologie nicht unterstützt');
+ const adapter=frequency?'555-frequency':fm?'fm-slope':pwm?'pwm-motor':regulator?'opv-regulator':relaxation?'relaxation':jfet?'jfet-comparison':triode?'triode-amplifier':opto?'isolated-switch':passive?'grounded-passive':'series-rlc';
+ const result=frequency?convertFrequencyMeter(input):fm?convertFM(input):pwm?convertPWM(input):regulator?convertRegulator(input):relaxation?convertRelaxation(input):jfet?convertJfet(input):triode?convertTriode(input):opto?convertOptocoupler(input):passive?convertPassive(input):convertDecoded(input);
  const byId=new Map();
  for(const e of content.elements){
   if(typeof e.uid!=='string'||!e.uid)continue;
@@ -50,6 +53,6 @@ export function convertProject(input){
 export function conversionReport(result,sourceHash){
  return {format:'circuitsim-vsp-conversion',version:1,sourceHash,adapter:result.adapter,
   name:result.name,experimental:true,mapping:result.mapping,scope:result.scope,warnings:result.warnings,
-  nets:result.nets??null,netCount:result.netCount??null,elementCount:result.elementCount??result.converted??null,
+  modelDetails:result.modelDetails??null,nets:result.nets??null,netCount:result.netCount??null,elementCount:result.elementCount??result.converted??null,
   targetRecordCount:result.circuit.trim().split('\n').filter(l=>!l.startsWith('$ ')&&!l.startsWith('34 ')).length};
 }

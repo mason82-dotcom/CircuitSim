@@ -109,3 +109,9 @@ Strict seven-node triode and optocoupler topologies, explicit wire geometry, sep
 ## FM preflight (0.2.26-dev)
 
 Native FMElm 201 accepts carrier, modulation frequency, amplitude and deviation. RF analysis reports peak instantaneous frequency and a provisional maximum timestep of 1/(32*(carrier+deviation)). Trimmer bounds and position are preserved, reversed bounds flagged, no assumed interpolation or third-pin mapping. Explicit conversion rejection until model and numerical convergence validated. Three independent synthetic tests. 0.2.25 CI 52334946380 all five jobs passed.
+
+## FM and NE555 frequency candidates (0.2.26-dev)
+
+Strict 7-node 555 astable/frequency meter adapter and 5-node FM detector adapter. Shared topology checks reject ambiguous geometry. Frequency meter is an ideal voltage probe, not a native frequency display (pinned ProbeElm has an uncomputed frequency field); scope legend now shows measured frequency when stable. FM source uses maximum time step 1/(64*(carrier+deviation)), bounded by 5 us. Trimmer static formula derived from supplied APK: C1=max(Cmax*p,Cmin), C2=max(Cmax*(1-p),Cmin), C2 shorted in this topology, C1 frozen. Inverted bounds retained and warned. ModelDetails report records effective values and step. See docs/vsp-trimmer-evidence.md. Independent synthetic topology, frequency and finite FM waveform tests; no original runtime equivalence or demodulation performance claim.
+
+The earlier RF preflight remains available. Its general readiness flag remains false; the narrowly validated candidate can be exported only with explicit experimental warnings, not as a full adjustable FM converter. Static formula evidence is distinct from runtime pin/model verification.
