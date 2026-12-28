@@ -9,6 +9,8 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-timing-electrical.json',[['SchmittElm',8,'noninverting threshold hysteresis'],['InvertingSchmittElm',8,'inverting threshold hysteresis'],['MonostableElm',2,'non-retriggerable and retriggerable pulse width'],['TimerElm',11,'555 comparator/reset/discharge and astable RC timing at two timesteps']]),
+ ...direct('native-reference-ics.json',[['SubcircuitElm:~LM317-v2',3,'original regulator composite at three input supplies'],['SubcircuitElm:~TL431',3,'original shunt reference composite at three currents']]),
  ...direct('native-preset-counters.json',[['Counter2Elm',41,'9316 count wrap enables parallel load and reset'],['Counter193Elm',69,'74193 binary up/down wrap, carry/borrow and asynchronous load/reset'],['Counter74177Elm',26,'default separate-clock ripple, transparent load and clear']]),
  ...direct('native-memory-electrical.json',[['SRAMElm',73,'default 16x4 write/read overwrite and XML state retention'],['ROMElm',20,'default 16x4 read and output disable, XML contents retention']]),
  ...direct('native-digital-functions-electrical.json',[['HalfAdderElm',4,'complete binary truth table'],['FullAdderElm',512,'complete four-bit addition with carry-in/out'],['SevenSegDecoderElm',16,'all hexadecimal digits in default seven-segment mode'],['TFlipFlopElm',11,'default toggle and hold sequence'],['LatchElm',16,'default four-bit rising-edge capture and hold'],['DecadeElm',28,'default ten-stage ring counter reset inhibit wrap and recovery']]),

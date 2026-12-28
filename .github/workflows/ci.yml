@@ -51,6 +51,8 @@ jobs:
             tests/native-sequential-electrical.mjs \
             tests/native-digital-functions-electrical.mjs \
             tests/native-preset-counters.mjs \
+            tests/native-timing-electrical.mjs \
+            tests/native-reference-ics.mjs \
             tests/native-memory-electrical.mjs \
             tests/native-mixed-signal-electrical.mjs \
             tests/native-opamp-electrical.mjs \
