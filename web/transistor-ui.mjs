@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {families,modelSchema,makeTransistorBench} from './transistor-models.mjs';
 import {parseSpiceModel,readLibrary,saveLibraryEntry,deleteLibraryEntry} from './transistor-library.mjs';
-export function setupTransistors({replaceCircuit,report}){
+import {setupCurveUI} from './transistor-curves-ui.mjs';
+export function setupTransistors({replaceCircuit,report,download}){
  const $=id=>document.getElementById(id),select=$('transistor-family'),fields=$('transistor-parameters'),body=$('transistor-body'),terminal=$('transistor-terminal'),status=$('transistor-status');
  for(const f of families){const o=document.createElement('option');o.value=f.id;o.textContent=f.label;select.append(o);}
  const refresh=()=>{
@@ -33,5 +34,6 @@ export function setupTransistors({replaceCircuit,report}){
    await replaceCircuit(bench.circuit);status.textContent='Prüfschaltung geladen. Start drücken; Modell im Editor editierbar.';
   }catch(e){status.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}
  };
+ setupCurveUI({getModel:()=>({id:select.value,parameters:values(),options:{bodyDiode:body.checked,bodyTerminal:terminal.checked}}),report,download});
  refresh();guarded(refreshLibrary)();
 }
