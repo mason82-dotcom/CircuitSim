@@ -1,0 +1,5 @@
+# Cutoff stability follow-up
+
+Initial independent comparison (52521386873): 34/36 PASS. All mean-voltage/current comparisons passed; 2N3904 and BC547BP cutoff windows failed the original stability check. Reproduce the baseline (2.5 us) and investigate half and quarter time step (1.25 us, 0.625 us), with 2N2222 as matched passing control. At each of nine runs capture the 5–6, 10–11 and 20–21 ms windows; 27 windows total. Preserve raw timestamped branch/terminal data, accepted-step extrema, current/voltage extrema, sign changes of successive current slopes and the existing evaluatePoint result. No production model changes, threshold relaxation or replacement of the original 36-point gate. Later windows and finer steps are diagnostic evidence, not permission to discard a failed initial window. Determine whether the oscillation is timestep-dependent before modifying the integrator.
+
+BD139: original ngspice and CircuitSim reduced-model saturation results agree (−84.026 mV vs −83.772 mV). This confirms the reduced model behavior, not physical accuracy. Do not infer a corrected manufacturer saturation curve from agreement between engines.
