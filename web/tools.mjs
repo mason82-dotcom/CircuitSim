@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {Capture,summarize,traceCSV} from './instruments.mjs';
-import {readProjects,saveProject,deleteProject,exportProjects,restoreProjects} from './projects.mjs';
+import {readProjects,saveProject,deleteProject,exportProjects,restoreBackup as restoreStored,MAX_BACKUP} from './projects.mjs';
 import {frequency,spectrum} from './spectrum.mjs';
 import {setupScope} from './scope-ui.mjs';
 export function setupTools({getSim,report,download,replaceCircuit,requestBackup}){
@@ -83,10 +83,10 @@ export function setupTools({getSim,report,download,replaceCircuit,requestBackup}
  $('project-save').onclick=()=>{try{const sim=getSim();if(!sim)throw Error('Simulationskern noch nicht bereit');const name=$('project-name').value.trim();const exists=readProjects(localStorage).some(p=>p.name===name);if(exists&&!confirm('Projekt überschreiben?'))return;saveProject(localStorage,name,sim.exportCircuit(),exists);projects();$('project-list').value=name;$('project-status').textContent='Gespeichert';}catch(e){report(e);}};
  $('project-load').onclick=async()=>{try{const p=readProjects(localStorage).find(p=>p.name===$('project-list').value);if(!getSim())throw Error('Simulationskern noch nicht bereit');if(p&&confirm('Aktuelle Schaltung ersetzen?')){stop('Projektwechsel');await replaceCircuit(p.circuit);$('project-name').value=p.name;$('project-status').textContent='Geladen';}}catch(e){report(e);}};
  $('project-delete').onclick=()=>{try{const name=$('project-list').value;if(name&&confirm('Projekt dauerhaft löschen?')){deleteProject(localStorage,name);projects();$('project-status').textContent='Gelöscht';}}catch(e){report(e);}};
- function restoreBackup(text){const n=restoreProjects(localStorage,text);projects();refresh();$('project-status').textContent=n+' Projekte importiert';}
+ function restoreBackup(text){const n=restoreStored(localStorage,text);projects();refresh();if(n.favorites)window.dispatchEvent(new Event('circuitsim:favorites'));$('project-status').textContent=n.projects+' Projekte'+(n.favorites?' und '+n.favorites+' Favoriten':'')+' importiert';}
  $('backup-save').onclick=()=>{try{download('circuitsim-projekte.json',exportProjects(localStorage),'text/plain');}catch(e){report(e);}};
  $('backup-load').onclick=requestBackup;
- $('backup-file').onchange=async()=>{const f=$('backup-file').files[0];$('backup-file').value='';if(!f)return;try{if(f.size>2*1024*1024)throw Error('Backup größer als 2 MiB');restoreBackup(await f.text());}catch(e){report(e);}};
+ $('backup-file').onchange=async()=>{const f=$('backup-file').files[0];$('backup-file').value='';if(!f)return;try{if(f.size>MAX_BACKUP)throw Error('Backup größer als 32 MiB');restoreBackup(await f.text());}catch(e){report(e);}};
  $('project-list').onchange=refresh;projects();setInterval(refresh,500);refresh();
  return {restoreBackup,configureScope:scope.configure,stopCapture:()=>{stop('Schaltung gewechselt; Messung abgebrochen');scope.stop();}};
 }

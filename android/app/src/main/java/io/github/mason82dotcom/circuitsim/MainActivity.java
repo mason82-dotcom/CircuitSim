@@ -33,7 +33,7 @@ import org.json.JSONObject;
 public final class MainActivity extends ComponentActivity {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     static final String HOME = ORIGIN + "/assets/site/index.html";
-    private static final int OPEN = 10, SAVE = 11, IMPORT = 12, ORIGINAL = 13;
+    private static final int OPEN = 10, SAVE = 11, IMPORT = 12, ORIGINAL = 13, BACKUP = 14;
     private static final int MAX_IMPORT = 2 * 1024 * 1024;
     private static final int MAX_EXPORT = 32 * 1024 * 1024;
     WebView web;
@@ -129,11 +129,11 @@ public final class MainActivity extends ComponentActivity {
                         if (pendingReply != null || chooser != null) {
                             send(reply,"error","Dateivorgang bereits aktiv",null); return;
                         }
-                        if ("import".equals(action) || "importOriginal".equals(action)) {
+                        if ("import".equals(action) || "importOriginal".equals(action) || "importBackup".equals(action)) {
                             pendingReply=reply;
                             Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                                 .setType("*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                            try { startActivityForResult(i,"importOriginal".equals(action)?ORIGINAL:IMPORT); }
+                            try { startActivityForResult(i,"importOriginal".equals(action)?ORIGINAL:"importBackup".equals(action)?BACKUP:IMPORT); }
                             catch(Exception e) { finishDocument("error","Dateiauswahl nicht verfügbar",null); }
                             return;
                         }
@@ -177,29 +177,29 @@ public final class MainActivity extends ComponentActivity {
         pendingReply=null;pendingExport=null;
         if(reply!=null && !isDestroyed())send(reply,status,message,text);
     }
-    private byte[] readDocumentBytes(Uri uri) throws Exception {
+    private byte[] readDocumentBytes(Uri uri,int limit) throws Exception {
         try(InputStream in=getContentResolver().openInputStream(uri);
             ByteArrayOutputStream out=new ByteArrayOutputStream()) {
             if(in==null)throw new IllegalStateException("Keine Eingabedatei");
             byte[] buf=new byte[8192];int n;
             while((n=in.read(buf))!=-1) {
-                if(out.size()+n>MAX_IMPORT)throw new IllegalArgumentException("Datei größer als 2 MiB");
+                if(out.size()+n>limit)throw new IllegalArgumentException("Datei größer als "+limit/(1024*1024)+" MiB");
                 out.write(buf,0,n);
             }
             if(out.size()==0)throw new IllegalArgumentException("Datei ist leer");
             return out.toByteArray();
         }
     }
-    private String readDocument(Uri uri) throws Exception {
+    private String readDocument(Uri uri,int limit) throws Exception {
         String text=StandardCharsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
-            .decode(ByteBuffer.wrap(readDocumentBytes(uri))).toString();
+            .decode(ByteBuffer.wrap(readDocumentBytes(uri,limit))).toString();
         if(text.startsWith("\uFEFF"))text=text.substring(1);
         if(text.trim().isEmpty())throw new IllegalArgumentException("Datei ist leer");
         return text;
     }
     private String readOriginal(Uri uri) throws Exception {
-        byte[] bytes=readDocumentBytes(uri);
+        byte[] bytes=readDocumentBytes(uri,MAX_IMPORT);
         String name="original.bin";
         try(android.database.Cursor cursor=getContentResolver().query(uri,
                 new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)) {
@@ -217,14 +217,15 @@ public final class MainActivity extends ComponentActivity {
         if(uri!=null && !"content".equals(uri.getScheme()))uri=null;
         if(request==OPEN && chooser!=null) {
             chooser.onReceiveValue(uri==null?null:new Uri[]{uri});chooser=null;
-        } else if((request==SAVE || request==IMPORT || request==ORIGINAL) && pendingReply!=null) {
+        } else if((request==SAVE || request==IMPORT || request==BACKUP || request==ORIGINAL) && pendingReply!=null) {
             if(uri==null){finishDocument("cancelled","Dateivorgang abgebrochen",null);return;}
             final Uri selected=uri; final byte[] bytes=pendingExport;
             documentIO.execute(()->{
-                boolean reading=request==IMPORT||request==ORIGINAL;
+                boolean reading=request==IMPORT||request==BACKUP||request==ORIGINAL;
                 String status="ok",message=reading?"Datei gelesen":"Datei gespeichert",text=null;
                 try {
-                    if(request==IMPORT)text=readDocument(selected);
+                    if(request==IMPORT)text=readDocument(selected,MAX_IMPORT);
+                    else if(request==BACKUP)text=readDocument(selected,MAX_EXPORT);
                     else if(request==ORIGINAL)text=readOriginal(selected);
                     else {
                         if(bytes==null)throw new IllegalStateException("Exportdaten fehlen");
@@ -249,7 +250,7 @@ public final class MainActivity extends ComponentActivity {
         panel.setPadding(pad,pad,pad,pad);
         panel.setGravity(android.view.Gravity.CENTER);
         TextView text=new TextView(this);
-        text.setText((crashed?"Simulationsansicht abgestürzt.":"Simulationsansicht vom System beendet.")+"\nNicht gespeicherte Änderungen können verloren sein. Gespeicherte Projekte bleiben im lokalen Speicher, sofern dieser intakt ist.");
+        text.setText((crashed?"Simulationsansicht abgestürzt.":"Simulationsansicht vom System beendet.")+"\nDie letzte automatische Sicherung wird nach dem Neuladen angeboten. Gespeicherte Projekte bleiben im lokalen Speicher, sofern dieser intakt ist.");
         text.setTextSize(16);
         panel.addView(text);
         Button restart=new Button(this);restart.setText("CircuitSim neu laden");
@@ -260,7 +261,7 @@ public final class MainActivity extends ComponentActivity {
     private void handleBack() {
         if(web==null){finish();return;}
         if(web.canGoBack())web.goBack();
-        else new AlertDialog.Builder(this).setMessage("CircuitSim beenden? Ungespeicherte Schaltung geht verloren.")
+        else new AlertDialog.Builder(this).setMessage("CircuitSim beenden? Die letzte automatische Sicherung wird beim nächsten Start angeboten.")
             .setNegativeButton("Abbrechen",null).setPositiveButton("Beenden",(d,w)->finish()).show();
     }
     @Override protected void onDestroy() {

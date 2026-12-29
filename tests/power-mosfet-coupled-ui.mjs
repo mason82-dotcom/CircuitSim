@@ -3,8 +3,10 @@ import {createRequire} from 'node:module';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {powerModels} from '../web/power-mosfet.mjs';
 import {makePowerDynamicsDemo} from '../web/power-mosfet-dynamics.mjs';
+import {makePowerMillerDemo} from '../web/power-mosfet-miller.mjs';
 
-const root='test-results/power-mosfet-coupled/ui',base=process.env.CIRCUITSIM_URL||'http://127.0.0.1:8080',origin=new URL(base).origin;
+const millerUI=process.env.CIRCUITSIM_MILLER_UI==='1';
+const root=millerUI?'test-results/power-mosfet-miller-coupled/ui':'test-results/power-mosfet-coupled/ui',base=process.env.CIRCUITSIM_URL||'http://127.0.0.1:8080',origin=new URL(base).origin;
 await mkdir(root,{recursive:true});
 const rows=[],blocked=[],models=powerModels(),near=(a,b,t)=>Number.isFinite(a)&&Math.abs(a-b)<=t;
 let browser,fatal=null;
@@ -13,10 +15,11 @@ try{
  browser=await chromium.launch({headless:true});
  const context=await browser.newContext({serviceWorkers:'block',acceptDownloads:true,viewport:{width:1440,height:1000}});
  await context.route('**/*',r=>{const url=r.request().url();if(new URL(url).origin===origin||/^(data:|blob:|about:)/.test(url))return r.continue();blocked.push(url);return r.abort();});
- for(const {part} of models)for(const mode of ['coupled-source','coupled-zero-tt']){
-  const b=makePowerDynamicsDemo(part,mode),name=part+'-'+mode,rec={part,mode,pass:false},page=await context.newPage(),errors=[],dialogs=[];
+ for(const {part} of models)for(const mode of millerUI?['miller-source','miller-zero-tt']:['coupled-source','coupled-zero-tt']){
+  const b=(millerUI?makePowerMillerDemo:makePowerDynamicsDemo)(part,mode),name=part+'-'+mode,rec={part,mode,pass:false},page=await context.newPage(),errors=[],dialogs=[];
+  let acceptReplacement=!millerUI;
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('dialog',d=>{dialogs.push({type:d.type(),message:d.message()});if(d.type()==='confirm'&&d.message().includes('dynamischen Leistungs-MOSFET-Prüfaufbau'))d.accept().catch(()=>{});else{errors.push(d.message());d.dismiss().catch(()=>{});}});
+  page.on('dialog',d=>{dialogs.push({type:d.type(),message:d.message()});if(d.type()==='confirm'&&d.message().includes('dynamischen Leistungs-MOSFET-Prüfaufbau'))(acceptReplacement?d.accept():d.dismiss()).catch(()=>{});else{errors.push(d.message());d.dismiss().catch(()=>{});}});
   try{
    await page.goto(base+'/');
    await page.waitForFunction(()=>!document.querySelector('#run')?.disabled&&typeof document.querySelector('#frame')?.contentWindow?.CircuitJS1?.csNonlinearCapacitors==='function',{},{timeout:30000});
@@ -29,34 +32,42 @@ try{
    // Separately compare the independent Node tables with a binary64
    // rounding bound, not an electrical model tolerance.
    const browserExpected=await page.evaluate(async({part,mode})=>{
-    const {makePowerDynamicsDemo}=await import('./power-mosfet-dynamics.mjs');
-    const b=makePowerDynamicsDemo(part,mode);
+    const b=mode.startsWith('miller-')?(await import('./power-mosfet-miller.mjs')).makePowerMillerDemo(part,mode):(await import('./power-mosfet-dynamics.mjs')).makePowerDynamicsDemo(part,mode);
     return {part:b.part,tt:b.tt,periodic:b.periodic,circuit:b.circuit,points:Object.fromEntries(Object.entries(b.laws).map(([k,l])=>[k,l.points]))};
    },{part,mode});
    const downloadPromise=page.waitForEvent('download',{timeout:15000});
    await page.locator('#power-dynamics-report').click();
    const download=await downloadPromise,raw=await readFile(await download.path(),'utf8'),report=JSON.parse(raw);
    await writeFile(root+'/'+name+'-export.json',raw);
+   let cancelPreserved=true;
+   if(millerUI){
+    const read=()=>page.locator('#frame').evaluate(f=>f.contentWindow.CircuitJS1.exportCircuit());
+    const before=await read();await page.locator('#power-dynamics-load').click();
+    await page.waitForFunction(()=>!document.querySelector('#power-dynamics-load')?.disabled);
+    cancelPreserved=before===await read()&&dialogs.length===1;
+    acceptReplacement=true;
+   }
    await page.locator('#power-dynamics-load').click();
    await page.waitForFunction(()=>document.querySelector('#power-info')?.textContent.includes('Gekoppelte Diode und MOSFET')&&!document.querySelector('#power-dynamics-load')?.disabled,null,{timeout:30000});
    const startState=await page.locator('#frame').evaluate(f=>{
     const w=f.contentWindow,s=w.CircuitJS1,es=s.getElements(),xml=s.exportCircuit(),doc=new w.DOMParser().parseFromString(xml,'application/xml');
-    const counts=Object.fromEntries(['ResistorElm','MosfetElm','DiodeElm','CapacitorElm','ExtVoltageElm','RailElm'].map(k=>[k,es.filter(e=>e.getType()===k).length]));
+    const counts=Object.fromEntries(['ResistorElm','MosfetElm','DiodeElm','CapacitorElm','ExtVoltageElm','RailElm','CCCSElm','VCVSElm'].map(k=>[k,es.filter(e=>e.getType()===k).length]));
     const pulse=[...doc.querySelectorAll('R[wf="5"]')].map(e=>({rise:Number(e.getAttribute('riseTime')),frequency:Number(e.getAttribute('fr'))}));
     return {xml,counts,pulse,running:s.isRunning(),dt:Number(doc.documentElement.getAttribute('ts')),tables:[...doc.querySelectorAll('c[csCv]')].map(e=>e.getAttribute('csCv'))};
    });
-   await page.locator('#frame').evaluate(f=>{
+   await page.locator('#frame').evaluate((f,miller)=>{
     const w=f.contentWindow,s=w.CircuitJS1,start=s.getTime(),state={rows:[],done:false,error:null};w.__coupledUI=state;
     let last=0;
     s.ontimestep=()=>{try{
      if(state.done)return;const t=s.getTime()-start;if(t<=last)return;last=t;
      const v=n=>s.getNodeVoltage('SW_'+n),q=s.csNonlinearCapacitors();
-     if(q.length!==3)throw Error('Missing native charge state');
+     if(q.length!==(miller?5:3))throw Error('Missing native charge state');
      const row={t,supply:v('SUP'),gate:v('DRIVE'),d:v('D'),gi:v('GI'),q:q.map(x=>x.charge)};
+     if(miller){const ml=n=>s.getNodeVoltage('ML_'+n);Object.assign(row,{di:v('DI'),mirror:ml('10'),sense4:ml('4'),sense11:ml('11'),sense6:ml('6')});}
      if(!Object.values(row).flat().every(Number.isFinite)||state.rows.length>=20000)throw Error('Invalid periodic demo sample');
      state.rows.push(row);if(t>=7.7e-6)state.done=true;
     }catch(e){state.error=String(e.message??e);state.done=true;}};
-   });
+   },millerUI);
    await page.locator('#run').click();
    await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.__coupledUI?.done,null,{timeout:90000});
    await page.locator('#pause').click();
@@ -84,23 +95,30 @@ try{
     }
     return {branch:k,points:x.length,different,maxRelative,pass:maxRelative<=8*Number.EPSILON};
    });
-   const expectedModelNames=startState.xml.includes(b.modelName)&&startState.xml.includes(b.diodeName);
+   const expectedModelNames=startState.xml.includes(b.modelName)&&startState.xml.includes(b.diodeName)&&(!millerUI||b.aux.modelNames.every(n=>startState.xml.includes(n)));
    const reportTables=Object.values(report.points??{}).map(l=>l.map(p=>p.join(',')).join(';'));
    const exportConsistency=await page.evaluate(({circuit,tables})=>{
     const doc=new DOMParser().parseFromString(circuit,'application/xml');
     return !doc.querySelector('parsererror')&&JSON.stringify([...doc.querySelectorAll('c[csCv]')].map(e=>e.getAttribute('csCv')))===JSON.stringify(tables);
    },{circuit:report.circuit,tables:reportTables});
+   // The Miller charge delays the drain recovery: ngspice also gives 2.33 V (IRFZ44N)
+   // and 3.21 V (IRFZ46N) 0.5 us after gate-off. Require a started recovery there and
+   // the unchanged 4.9 V limit on the settled plateau.
+   const turnOff=millerUI?samples[3].d>samples[2].d+1&&samples[4].d>4.9:samples[3].d>4.9;
    rec.checks={
     download:download.suggestedFilename()===part+'-dynamics-model.json'&&report.part===part&&report.tt===b.tt&&report.periodic===true&&report.circuit===browserExpected.circuit&&JSON.stringify(report.points)===JSON.stringify(browserExpected.points),
     exportConsistency,
-    crossRuntimeTables:comparisons.length===3&&comparisons.every(c=>c.pass),
-    confirmed:dialogs.length===1&&dialogs[0].type==='confirm',
-    topology:startState.counts.ResistorElm===7&&startState.counts.MosfetElm===1&&startState.counts.DiodeElm===1&&startState.counts.CapacitorElm===3&&startState.counts.ExtVoltageElm===0&&startState.pulse.length===2,
+    crossRuntimeTables:comparisons.length===(millerUI?5:3)&&comparisons.every(c=>c.pass),
+    confirmed:dialogs.length===(millerUI?2:1)&&dialogs.every(d=>d.type==='confirm'),
+    cancelPreserved,
+    topology:startState.counts.ResistorElm===(millerUI?9:7)&&startState.counts.MosfetElm===1&&startState.counts.DiodeElm===(millerUI?4:1)&&startState.counts.CapacitorElm===(millerUI?5:3)&&startState.counts.ExtVoltageElm===0&&startState.pulse.length===2&&startState.counts.CCCSElm===(millerUI?2:0)&&startState.counts.VCVSElm===(millerUI?1:0),
     rails:startState.pulse.every(p=>near(p.rise,b.edge,1e-15)&&near(p.frequency,1/b.end,1e-6)),
     model:expectedModelNames&&JSON.stringify(startState.tables)===JSON.stringify(tables)&&JSON.stringify(startState.tables)===JSON.stringify(reportTables),
     timing:near(startState.dt,b.dt,1e-15)&&minStep>0&&maxStep<=b.dt*1.001&&a.at(-1).t>=7.7e-6,
     plateaus:samples.every(r=>near(r.t,r.targetT,b.dt*1.001)&&near(r.supply,r.expectedSupply,.001)&&near(r.gate,r.expectedGate,.001)),
-    switching:samples[0].d<-.3&&samples[1].d>4.9&&samples[2].d<.5&&samples[3].d>4.9&&samples[5].d<-.3,
+    switching:samples[0].d<-.3&&samples[1].d>4.9&&samples[2].d<.5&&turnOff&&samples[5].d<-.3,
+    mirror:!millerUI||a.every(r=>near(r.mirror,r.di-r.gi,1e-6)&&near(r.sense4,0,1e-7)&&near(r.sense11,r.sense6,1e-7)),
+    millerExport:!millerUI||report.miller===true&&Object.keys(report.aux?.sourceElements??{}).length===9&&report.aux.circuit===undefined&&report.auxLaws===undefined,
     stopped:!startState.running&&!data.running,
     noErrors:errors.length===0
    };
