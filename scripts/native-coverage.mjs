@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-transmission-line.json',[['TransLineElm',6,'lossless matched-source step propagation, matched and mismatched terminations, signed reflection and two numerical resolutions']]),
  ...direct('native-polar-gyrator-electrical.json',[['PolarCapacitorElm',4,'linear capacitor charge balance with explicit ESR, forward and permitted reverse bias at two timesteps'],['GyratorElm',4,'signed loaded DC two-port transfer, input resistance transformation and power conservation']]),
  ...direct('native-battery-electrical.json',[['BatteryElm',4,'custom SOC/OCV table, bidirectional terminal current, R0 and polarization RC, coulomb counting, SOC XML retention at two timesteps']]),
  ...direct('native-io-electrical.json',[['LogicInputElm',5,'binary and ternary driven positions with configured voltage levels and signed loads'],['LogicOutputElm',6,'binary threshold indication and optional one-megohm input pulldown'],['ExtVoltageElm',3,'named JavaScript source at negative zero and positive voltages under load'],['VarRailElm',4,'imported native slider positions, nonzero minimum and loaded voltage']]),

@@ -39,6 +39,7 @@ export const shards=Object.freeze({
     "tests/native-state-resonance-electrical.mjs",
     "tests/native-battery-electrical.mjs",
     "tests/native-polar-gyrator-electrical.mjs",
+    "tests/native-transmission-line.mjs",
     "tests/native-power-electrical.mjs",
     "tests/native-opto-electrical.mjs",
     "tests/native-special-electrical.mjs",
