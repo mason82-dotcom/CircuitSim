@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-wattmeter-legacy.json',[['WattmeterElm',4,'original four-terminal wattmeter, DC and reversed sensing polarity, sinusoidal and unequal-duty square-wave power, full-cycle mean and terminal current balance']]),
  ...direct('native-ganged-multiplexer.json',[['GangedMultiplexerElm',4,'shared-select multiplexers with one, two and four lanes, inverted outputs and active-high strobe, independent loaded output checks and model XML']]),
  ...direct('native-lamp-electrothermal.json',[['LampElm',4,'native filament resistance, previous-step power heating and cooling balance, inrush, two lamp ratings and timesteps, warm temperature XML roundtrip']]),
  ...direct('native-subcircuit-hierarchy.json',[['SubcircuitElm',4,'user model with independent loaded instances, flat and nested model definitions, signed DC transfer, KCL and fresh-page XML roundtrip']]),
