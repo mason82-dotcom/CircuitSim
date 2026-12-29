@@ -36,7 +36,7 @@ try{
     const es=s.getElements(),device=es.find(e=>e.getType()===c.id),res=es.find(e=>e.getType()==='ResistorElm');
     if(!device||!res)throw Error('Native battery import mismatch');
     const parse=()=>new w.DOMParser().parseFromString(s.exportCircuit(),'application/xml').documentElement.querySelector(p.tag);
-    const initial=parse(),start=s.getTime(),state={samples:[],done:false,error:null,params:Object.fromEntries([...initial.attributes].map(a=>[a.name,a.value])),table:initial.textContent,roundtrip:null};w.__battery=state;
+    const initial=parse(),start=s.getTime(),state={samples:[],done:false,error:null,params:Object.fromEntries([...initial.attributes].map(a=>[a.name,a.value])),table:initial.textContent,roundtrip:null,snapshot:null};w.__battery=state;
     let last=start;
     s.ontimestep=()=>{
      if(state.done)return;
@@ -47,7 +47,7 @@ try{
       const z={t:now-start,soc:Number(saved.getAttribute('soc')),out:v('OUT'),ref:v('REF'),bias:v('BIAS'),current:res.getCurrent(),batteryCurrent:device.getCurrent(),ocv:device.getVoltage(2)-v('REF'),polarization:device.getVoltage(3)-v('OUT')};
       if(!Object.values(z).every(Number.isFinite))throw Error('Nonfinite battery sample');
       state.samples.push(z);
-      if(z.t>=.03)state.done=true;
+      if(z.t>=.03){state.snapshot=s.exportCircuit();state.done=true;}
       if(state.samples.length>2000)throw Error('Battery sample limit');
      }catch(e){state.error=String(e.message??e);state.done=true;}
     };s.setSimRunning(true);
@@ -55,8 +55,8 @@ try{
    await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.__battery?.done,null,{timeout:60000});
    const state=await frame.evaluate(async f=>{
     const w=f.contentWindow,s=w.CircuitJS1;s.setSimRunning(false);s.ontimestep=null;
-    const state=w.__battery,xml=s.exportCircuit(),read=x=>new w.DOMParser().parseFromString(x,'application/xml').querySelector('[soc]')?.getAttribute('soc')??null;
-    const before=read(xml);await s.importCircuit(xml,false);state.roundtrip={before,after:read(s.exportCircuit())};return state;
+    const state=w.__battery,xml=state.snapshot,read=x=>new w.DOMParser().parseFromString(x,'application/xml').querySelector('[soc]')?.getAttribute('soc')??null;
+    if(xml){const before=read(xml);await s.importCircuit(xml,false);state.roundtrip={before,after:read(s.exportCircuit())};}return state;
    });
    const a=state.samples,near=(x,y,t)=>Number.isFinite(x)&&Math.abs(x-y)<=t;
    if(a.length<3)throw Error('Insufficient battery samples: '+state.error);
@@ -75,7 +75,7 @@ try{
    const checks={errors:errors.length===0&&!state.error,samples:a.length>=Math.floor(.03/c.dt)-2,ground:a.every(z=>near(z.ref,0,1e-8)&&near(z.bias,c.bias,1e-8)),
     params:Number(p.r0)===params.r0&&Number(p.r1)===params.r1&&Number(p.c1)===params.c1&&Number(p.cap)===params.capacityAh&&Number(p.bt)===-1&&Number(p.isoc)===params.initial,
     table:state.table.trim()===table.map(([x,v])=>100*x+'='+v).join('\n'),soc:socResidual<1e-8,polarization:rcResidual<1e-5,ocv:ocvResidual<1e-5,terminal:terminalResidual<1e-7,branch:branchResidual<1e-7,
-    direction:a.every(z=>c.bias===0?z.current>0:z.current<0)&&(c.bias===0?last.soc<first.soc:last.soc>first.soc),roundtrip:rt.before!==null&&rt.after!==null&&near(Number(rt.before),last.soc,1e-8)&&near(Number(rt.before),Number(rt.after),1e-12)};
+    direction:a.every(z=>c.bias===0?z.current>0:z.current<0)&&(c.bias===0?last.soc<first.soc:last.soc>first.soc),roundtrip:!!rt&&rt.before!==null&&rt.after!==null&&near(Number(rt.before),last.soc,1e-8)&&near(Number(rt.before),Number(rt.after),1e-12)};
    rows.push({...c,checks,evidence:{samples:a.length,first,last,socResidual,rcResidual,ocvResidual,terminalResidual,branchResidual,roundtrip:rt},pass:Object.values(checks).every(Boolean)});
   }catch(e){rows.push({...c,pass:false,error:String(e.message??e),errors});}finally{await page.close();}
   console.log(JSON.stringify(rows.at(-1)));
