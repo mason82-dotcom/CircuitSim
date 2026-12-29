@@ -66,7 +66,7 @@ try{
   const on=makeTransistorBench(model.id,model.parameters,model.options,'on',null,model.name);
   const transition=makeTransistorBench(model.id,model.parameters,model.options,'on',{driveV:model.id==='npn'||model.id==='pnp'?0.72:model.id==='njfet'||model.id==='pjfet'?model.parameters.VT/2:model.parameters.VT+.35,supplyV:5,loadOhm:1000,driveOhm:off.driveOhm},model.name);
   for(const [state,bench] of [['off',off],['transition',transition],['on',on]]){
-   const rec={part:model.part,state,scope:'reduced-model-dc-only',driveV:bench.driveV,supplyV:bench.supplyV,loadOhm:bench.loadOhm,driveOhm:bench.driveOhm,sourceRevision:model.sourceRevision,pass:false};
+   const rec={part:model.part,state,scope:'reduced-model-dc-only',driveV:bench.driveV,supplyV:bench.supplyV,loadOhm:bench.loadOhm,driveOhm:bench.driveOhm,requestedTimeStep:bench.timeStep,sourceRevision:model.sourceRevision,pass:false};
    let page=null;
    const errors=[];
    try{
@@ -87,7 +87,7 @@ try{
     rec.engine=result.row;
     rec.errors=errors;
     rec.deltas={outputA:result.row.outputA-rec.reference.outputA,controlA:result.row.controlA-rec.reference.controlA,terminalV:result.row.terminalV-rec.reference.terminalV,controlV:result.row.controlV-rec.reference.controlV};
-    rec.checks={settled:result.row.status==='PASS',modelPresent:result.modelPresent,noErrors:errors.length===0,
+    rec.checks={settled:result.row.status==='PASS',fineStep:bench.timeStep===1.25e-6&&result.row.checks.step===true&&result.row.timeStepEvidence.max<=1.25e-6*1.001,modelPresent:result.modelPresent,noErrors:errors.length===0,
      outputCurrent:checks(result.row.outputA,rec.reference.outputA,20e-6,.05),
      controlCurrent:checks(result.row.controlA,rec.reference.controlA,5e-6,.1),
      terminalVoltage:checks(result.row.terminalV,rec.reference.terminalV,.02,.05),

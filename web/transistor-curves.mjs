@@ -12,7 +12,7 @@ export function curvePlan(id,parameters={},options={},config={}){
  need(drives.length*supplies.length<=153,'Zu viele Prüfpunkte');
  const loadOhm=config.loadOhm??1000,driveOhm=config.driveOhm??(bjt?10000:1000);
  return drives.flatMap((driveV,series)=>supplies.map((supplyV,i)=>{
-  const bench=makeTransistorBench(id,parameters,options,'on',{driveV,supplyV,loadOhm,driveOhm});
+  const bench=makeTransistorBench(id,parameters,options,'on',{driveV,supplyV,loadOhm,driveOhm},config.displayName??null);
   return {index:mode==='transfer'?series:series*supplies.length+i,series:mode==='transfer'?0:series,bench,mode};
  }));
 }
@@ -49,12 +49,12 @@ export async function acquirePoint(sim,point,{signal,timeoutMs=15000}={}){
  const es=sim.getElements(),type=b.family.kind==='bjt'?'TransistorElm':b.family.kind==='mos'?'MosfetElm':'JfetElm';
  need(es.filter(e=>e.getType()===type).length===(b.family.pair?2:1),'Transistor-Import abweichend');
  const resistors=es.filter(e=>e.getType()==='ResistorElm');need(resistors.length===2+b.seriesResistorCount,'Prüfwiderstände fehlen');
- const samples=[],start=sim.getTime();let last=-Infinity,done=false,error=null;
+ const samples=[],start=sim.getTime();let last=-Infinity,done=false,error=null,minStep=Infinity,maxStep=0;
  const old=sim.ontimestep;
  try{
   sim.ontimestep=()=>{
    try{
-    if(done)return;const t=sim.getTime()-start;if(t<.005)return;if(t<=last){if(t<last)throw Error('Zeit rückläufig');return;}last=t;
+    if(done)return;const t=sim.getTime()-start;if(t<.005)return;if(t<=last){if(t<last)throw Error('Zeit rückläufig');return;}if(Number.isFinite(last)){const step=t-last;minStep=Math.min(minStep,step);maxStep=Math.max(maxStep,step);}last=t;
     const v=n=>sim.getNodeVoltage(n);
     const row=[t,v('SUP'),v('DRIVE'),v('OUT'),v('CTRL'),v('REF'),resistors[0].getCurrent(),resistors[1].getCurrent()];
     need(row.every(finite),'Nicht endliche Engine-Messwerte');samples.push(row);
@@ -65,6 +65,8 @@ export async function acquirePoint(sim,point,{signal,timeoutMs=15000}={}){
   const started=Date.now();
   while(!done){if(signal?.aborted)throw Error('Kennlinienmessung abgebrochen');if(Date.now()-started>timeoutMs)throw Error('Kennlinienmessung Zeitlimit');await new Promise(r=>setTimeout(r,20));}
   if(error)throw error;
-  return evaluatePoint(point,samples);
+  const result=evaluatePoint(point,samples);
+  const stepOK=Number.isFinite(minStep)&&minStep>0&&Number.isFinite(b.timeStep)&&maxStep<=b.timeStep*1.001;
+  return {...result,timeStepEvidence:{requested:b.timeStep,min:minStep,max:maxStep},checks:{...result.checks,step:stepOK},status:result.status==='PASS'&&stepOK?'PASS':'FAIL'};
  }finally{sim.setSimRunning(false);sim.ontimestep=old??null;}
 }

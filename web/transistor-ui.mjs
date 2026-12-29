@@ -59,7 +59,7 @@ export function setupTransistors({replaceCircuit,report,download}){
    const p=values();
    const bench=makeTransistorBench(select.value,p,{bodyDiode:body.checked,bodyTerminal:terminal.checked},$('transistor-state').value,null,name.value.trim()||null);
    if(!confirm('Aktuelle Schaltung durch Transistor-Prüfschaltung ersetzen?'))return;
-   await replaceCircuit(bench.circuit);status.textContent='Prüfschaltung geladen. Start drücken; Modell im Editor editierbar.';
+   await replaceCircuit(bench.circuit);status.textContent='Prüfschaltung geladen · Zeitschritt '+(bench.timeStep*1e6).toLocaleString('de-DE')+' µs. Start drücken; Modell im Editor editierbar.';
   }catch(e){status.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}
  };
  $('transistor-backup-export').onclick=guarded(()=>download('transistor-library.json',exportLibrary(localStorage),'application/json'));
@@ -77,7 +77,7 @@ export function setupTransistors({replaceCircuit,report,download}){
  notes=[...notes,'Konstante Ciss/Coss/Crss-Näherung am selben Arbeitspunkt; keine Herstellerfreigabe.'].slice(-10);
  status.textContent='CGS, CGD, CDS übernommen. Nur konstante Näherung am selben Arbeitspunkt.';
  });
- setupCurveUI({getModel:()=>({id:select.value,parameters:values(),options:{bodyDiode:body.checked,bodyTerminal:terminal.checked}}),report,download});
+ setupCurveUI({getModel:()=>({id:select.value,displayName:name.value.trim()||null,parameters:values(),options:{bodyDiode:body.checked,bodyTerminal:terminal.checked}}),report,download});
  setupNonlinearCapacitance({download,report});
  setupRecovery({download,report});
  refresh();guarded(refreshLibrary)();

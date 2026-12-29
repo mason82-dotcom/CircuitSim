@@ -16,6 +16,7 @@ test('named commercial parts have pinned source and explicit unsupported paramet
   for(const state of ['on','off']){
    const b=makeTransistorBench(m.id,m.parameters,m.options,state,null,m.name);
    assert.equal(b.name,'cs_candidate_'+m.name);
+   assert.equal(b.timeStep,1.25e-6);assert.match(b.circuit,/ts="0\.00000125"/);
    assert.ok(b.circuit.includes('mo="'+b.name+'"'));
   }
  }

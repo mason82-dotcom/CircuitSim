@@ -64,7 +64,10 @@ export function makeTransistorBench(id,parameters={},options={},state='on',point
  const drive=point===null?defaultDrive:point.driveV,supply=point===null?5:point.supplyV;
  const loadOhm=point===null?1000:point.loadOhm,driveOhm=point===null?(f.kind==='bjt'?10000:1000):point.driveOhm;
  need([drive,supply,loadOhm,driveOhm].every(v=>typeof v==='number'&&Number.isFinite(v))&&Math.abs(drive)<=25&&supply>=0&&supply<=25&&loadOhm>=10&&loadOhm<=1e9&&driveOhm>=10&&driveOhm<=1e9,'Ungültiger Kennlinien-Prüfpunkt');
- const lines=['<cir f="1" ts="0.0000025" ic="10" cb="50" pb="50" vr="5">',m.definition];
+ // Named candidates use the finer, measured cutoff-stability profile.
+ // This is a workbench setting, not a change to native integration or model physics.
+ const timeStep=displayName===null?2.5e-6:1.25e-6;
+ const lines=['<cir f="1" ts="'+timeStep+'" ic="10" cb="50" pb="50" vr="5">',m.definition];
  const add=(...x)=>lines.push(elm(...x)),label=(x,y,n,dir=1)=>add('ln',[x,y,x+32*dir,y],{te:n});
  const rail=(x,y,v,n)=>{add('R',[x,y,x,y-32],{wf:0,fr:40,maxv:v,bias:0});label(x,y,n);};
  const resistor=(x,y,r,a,b)=>{add('r',[x,y,x+64,y],{r});label(x,y,a,-1);label(x+64,y,b);};
@@ -95,5 +98,5 @@ export function makeTransistorBench(id,parameters={},options={},state='on',point
  if(f.pair){transistor(96,272,'CTRL','OUT','MID');transistor(320,272,'MID','OUT','REF');}
  else transistor(96,272,'CTRL','OUT','REF');
  lines.push('</cir>');
- return {...m,driveV:drive*s,supplyV:supply*s,loadOhm,driveOhm,seriesResistorCount,state,circuit:lines.join('\n')+'\n'};
+ return {...m,driveV:drive*s,supplyV:supply*s,loadOhm,driveOhm,timeStep,seriesResistorCount,state,circuit:lines.join('\n')+'\n'};
 }

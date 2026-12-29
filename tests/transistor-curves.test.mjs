@@ -15,3 +15,10 @@ test('measured terminal voltage and current are not supply settings; fail closed
  const wrong=a.map(x=>[...x]);wrong[2][6]=0;assert.equal(evaluatePoint(p,wrong).status,'FAIL');
  assert.match(curveCSV([m]),/terminal_normalized_V/);
 });
+
+test('named models retain the finer timestep throughout curve generation',()=>{
+ const named=curvePlan('npn',{BF:300},{},{count:3,displayName:'Qucs_2N3904'});
+ assert.equal(named.length,3);for(const p of named){assert.equal(p.bench.timeStep,1.25e-6);assert.equal(p.bench.name,'cs_candidate_Qucs_2N3904');assert.match(p.bench.circuit,/ts="0\.00000125"/);}
+ assert.equal(curvePlan('npn',{}, {},{count:2})[0].bench.timeStep,2.5e-6);
+ assert.throws(()=>curvePlan('npn',{}, {},{count:2,displayName:'<invalid>'}));
+});

@@ -34,7 +34,7 @@ export function setupCurveUI({getModel,report,download}){
   let frame,sim;try{
    const m=getModel(),count=Number($('curve-points').value);
    if(!Number.isInteger(count)||count<3||count>21)throw Error('3–21 Punkte je Reihe erforderlich');
-   const points=curvePlan(m.id,m.parameters,m.options,{mode:mode.value,count});
+   const points=curvePlan(m.id,m.parameters,m.options,{mode:mode.value,count,displayName:m.displayName??null});
    controller=new AbortController();const {signal}=controller;
    rows=[];metadata={family:m.id,mode:mode.value,planned:points.length};draw();run.disabled=true;stop.disabled=false;save.disabled=true;
    // Separate engine: never replace or run the user's main circuit.
