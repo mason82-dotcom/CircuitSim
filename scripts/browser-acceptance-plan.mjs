@@ -30,6 +30,7 @@ export const shards=Object.freeze({
     "tests/native-sequential-electrical.mjs",
     "tests/native-digital-functions-electrical.mjs",
     "tests/native-custom-logic.mjs",
+    "tests/native-ganged-multiplexer.mjs",
     "tests/native-sequence-generator.mjs",
     "tests/native-display-electrical.mjs",
     "tests/native-preset-counters.mjs",
