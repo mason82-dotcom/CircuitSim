@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-lamp-electrothermal.json',[['LampElm',4,'native filament resistance, previous-step power heating and cooling balance, inrush, two lamp ratings and timesteps, warm temperature XML roundtrip']]),
  ...direct('native-subcircuit-hierarchy.json',[['SubcircuitElm',4,'user model with independent loaded instances, flat and nested model definitions, signed DC transfer, KCL and fresh-page XML roundtrip']]),
  ...direct('native-custom-logic.json',[['UserDefinedLogicElm',4,'native CustomLogicElm alias with user model registry, exhaustive two-input truth table, rising and falling edge memory, tri-state loading and model XML roundtrip']]),
  ...direct('native-named-controlled.json',[['ControlledVoltageElm',4,'two-terminal named-node and ammeter expressions, signed linear/quadratic/clamped transfer and measured load current'],['ControlledCurrentElm',4,'two-terminal named-node and ammeter expressions, signed linear/quadratic/clamped transfer and measured load voltage']]),
