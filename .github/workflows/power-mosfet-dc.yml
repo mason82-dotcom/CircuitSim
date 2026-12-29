@@ -1,0 +1,40 @@
+name: Power MOSFET static model comparison
+on:
+  push:
+    branches:
+      - test/power-mosfet-dc
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install ngspice
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ngspice
+          ngspice --version
+      - name: Build
+        run: bash scripts/build.sh
+      - name: Install Chromium
+        working-directory: .engine/ts
+        run: npx playwright install --with-deps chromium
+      - name: Compare 25 static points
+        run: |
+          bash scripts/serve.sh > /tmp/circuitsim-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/ >/dev/null
+          node tests/power-mosfet-dc.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-power-mosfet-dc
+          path: test-results/power-mosfet-dc/
+          if-no-files-found: warn

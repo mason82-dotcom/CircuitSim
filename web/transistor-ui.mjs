@@ -2,6 +2,7 @@
 import {families,modelSchema,makeTransistorBench} from './transistor-models.mjs';
 import {parseSpiceModel,readLibrary,saveLibraryEntry,deleteLibraryEntry,exportLibrary,importLibrary} from './transistor-library.mjs';
 import {commercialModels,inspectManufacturerFile} from './commercial-models.mjs';
+import {powerModels,makePowerBench} from './power-mosfet.mjs';
 import {deriveFixedCapacitances} from './transistor-capacitance.mjs';
 import {makeSubcircuitBench} from './transistor-subckt.mjs';
 import {setupNonlinearCapacitance} from './nonlinear-capacitance-ui.mjs';
@@ -32,6 +33,17 @@ export function setupTransistors({replaceCircuit,report,download}){
  $('commercial-load').onclick=guarded(()=>{const m=selectedCommercial();if(!m)throw Error('Modell auswählen');showModel({...m,notes:[...m.notes,'Qucs '+m.sourceRevision.slice(0,12)+' · '+m.sourceUrl]});commercialInfo.textContent=m.part+' übernommen. Modell lokal speichern oder Prüfschaltung laden.';});
  $('commercial-report').onclick=guarded(()=>{const m=selectedCommercial();if(!m)throw Error('Modell auswählen');download(m.name+'-quellbericht.json',JSON.stringify(m,null,2)+'\n','application/json');});
  commercialDetails();
+ const power=powerModels(),powerSelect=$('power-model'),powerInfo=$('power-info');
+ powerSelect.replaceChildren(...power.map(m=>new Option(m.part+' · statische Reduktion',m.part)));
+ const powerSelected=()=>power.find(m=>m.part===powerSelect.value);
+ const powerDetails=()=>{const m=powerSelected();if(m)powerInfo.textContent=m.notes.join(' ');};
+ powerSelect.onchange=powerDetails;powerDetails();
+ $('power-report').onclick=guarded(()=>{const m=powerSelected();if(!m)throw Error('Typ auswählen');download(m.part+'-DC-quellbericht.json',JSON.stringify(m,null,2)+'\n','application/json');});
+ $('power-load').onclick=async()=>{const button=$('power-load');button.disabled=true;try{
+ const b=makePowerBench(powerSelect.value,$('power-state').value);
+ if(!confirm('Aktuelle Schaltung durch statische Leistungs-MOSFET-Prüfschaltung ersetzen?'))return;
+ await replaceCircuit(b.circuit);powerInfo.textContent=b.part+' · '+b.state+' · DC-Prüfschaltung geladen; keine Herstellerfreigabe.';
+ }catch(e){powerInfo.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}};
  let manufacturerResult=null,scanGeneration=0;
  const manufacturerFile=$('manufacturer-file'),manufacturerCards=$('manufacturer-card'),manufacturerStatus=$('manufacturer-status'),manufacturerBlocked=$('manufacturer-blocked'),manufacturerLoad=$('manufacturer-load');
  const resetManufacturer=()=>{scanGeneration++;manufacturerResult=null;manufacturerCards.replaceChildren();manufacturerBlocked.textContent='';manufacturerLoad.disabled=true;manufacturerStatus.textContent='Datei erneut prüfen';};

@@ -6,6 +6,7 @@ on:
     branches-ignore:
       - feature/circuitsim-bootstrap
       - test/commercial-spice-dc
+      - test/power-mosfet-dc
   pull_request:
   workflow_dispatch:
     inputs:
