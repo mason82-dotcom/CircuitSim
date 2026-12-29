@@ -125,7 +125,8 @@ export function releaseCoverageErrors(result){
  if(!result.inventoryComplete)errors.push('Native placement/construction inventory incomplete');
  if(result.missingReports.length)errors.push('Missing evidence: '+result.missingReports.join(', '));
  if(result.mappedButUnobserved.length)errors.push('Unobserved mapped variants: '+result.mappedButUnobserved.join(', '));
- for(const state of ['FAIL','PARTIAL','INCOMPLETE','NOT_RUN'])if(result.counts[state])errors.push(state+': '+result.counts[state]);
+ for(const state of ['FAIL','PARTIAL','INCOMPLETE','NOT_RUN','NO_DEDICATED_EVIDENCE'])if(result.counts[state])errors.push(state+': '+result.counts[state]);
+ if(result.expected!==150||result.counts.PASS_SCOPED!==result.expected)errors.push('All 150 native variants must have scoped PASS evidence');
  if(result.readErrors?.length)errors.push('Unreadable evidence: '+result.readErrors.map(e=>e.file).join(', '));
  return errors;
 }
