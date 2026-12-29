@@ -4,6 +4,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 const {chromium}=createRequire(new URL('../.engine/ts/package.json',import.meta.url))('playwright');
 const catalog=JSON.parse(await readFile('dist/example-catalog.json','utf8'));
+if(catalog.annotationLocalization?.language!=='de'||catalog.annotationLocalization.files!==catalog.items.length||!catalog.items.every(x=>x.annotationLanguage==='de'&&/^[a-f0-9]{64}$/.test(x.originalSha256)&&x.annotationReview))throw Error('Missing German example localization provenance');
 const base=process.env.CIRCUITSIM_URL||'http://127.0.0.1:8080';
 const origin=new URL(base).origin,results=[];
 const browser=await chromium.launch({headless:true});
@@ -45,7 +46,7 @@ try{
 }finally{
  await mkdir('test-results',{recursive:true});
  const failures=results.filter(r=>r.status!=='IMPORT_PASS');
- await writeFile('test-results/catalog-audit.json',JSON.stringify({upstreamCommit:catalog.upstreamCommit,expected:catalog.items.length,checked:results.length,passed:results.length-failures.length,failures:failures.length,results},null,2));
+ await writeFile('test-results/catalog-audit.json',JSON.stringify({upstreamCommit:catalog.upstreamCommit,annotationLocalization:catalog.annotationLocalization,expected:catalog.items.length,checked:results.length,passed:results.length-failures.length,failures:failures.length,results},null,2));
  await browser.close();
  if(results.length!==catalog.items.length||failures.length)process.exitCode=1;
 }
