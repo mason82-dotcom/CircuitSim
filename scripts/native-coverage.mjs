@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-connectivity-electrical.json',[['WireElm',2,'single-bit ideal wire under signed DC load'],['GroundElm',4,'all four native ground symbols under load, reference voltage and XML retention'],['LabeledNodeElm',3,'same-name net continuity, signed load and different-name isolation']]),
  ...direct('native-state-resonance-electrical.json',[['MemristorElm',2,'lagged explicit drift law, polarity reversal, saturation and XML width'],['CrystalElm',3,'scaled motional RLC and parallel capacitance, complex gain at three frequencies'],['SparkGapElm',10,'bipolar ignition holding and extinction load-line states'],['TimeDelayRelayElm',2,'on/off delays, short pulse and gap rejection and contact/input load']]),
  ...direct('native-signal-timing-electrical.json',[['DelayBufferElm',2,'inertial pulse suppression and 500 us delay at two timesteps'],['PhaseCompElm',13,'rising-edge phase state, loaded high/low/high-Z, simultaneous and threshold input'],['VCOElm',4,'two control voltages at two timesteps, RC charge/discharge and loaded output']]),
  ...direct('native-amplifier-variants.json',[['OpAmpSwapElm',4,'original swapped input placement and finite DC closed-loop gain'],['OpAmpRealElm',6,'741 and LM324-v2 settled follower/noninverting gain and rail current balance'],['NortonAmpElm',3,'unity current mirror with feedback at three input currents'],['OTAElm',6,'two bias currents and three differential inputs, approximate tanh transfer']]),
@@ -92,21 +93,33 @@ export function buildCoverage(reports,{commit=null,runId=null}={}){
   scope:'PASS_SCOPED means the dedicated configured fixtures passed, not every parameter, model or variant. Supporting elements and composite substitute circuits do not confer coverage. No VoltSim equivalence inferred.',
   rows};
 }
+export function releaseCoverageErrors(result){
+ const errors=[];
+ if(!result.inventoryComplete)errors.push('Native placement/construction inventory incomplete');
+ if(result.missingReports.length)errors.push('Missing evidence: '+result.missingReports.join(', '));
+ if(result.mappedButUnobserved.length)errors.push('Unobserved mapped variants: '+result.mappedButUnobserved.join(', '));
+ for(const state of ['FAIL','PARTIAL','INCOMPLETE','NOT_RUN'])if(result.counts[state])errors.push(state+': '+result.counts[state]);
+ if(result.readErrors?.length)errors.push('Unreadable evidence: '+result.readErrors.map(e=>e.file).join(', '));
+ return errors;
+}
 async function main(){
- const dir=resolve(process.argv[2]??'test-results'),reports={},readErrors=[];
+ const args=process.argv.slice(2),strict=args.includes('--release'),dir=resolve(args.find(a=>a!=='--release')??'test-results'),reports={},readErrors=[];
  for(const file of evidenceFiles){
   try{reports[file]=JSON.parse(await readFile(resolve(dir,file),'utf8'));}
   catch(e){if(e.code!=='ENOENT')readErrors.push({file,error:String(e.message??e)});}
  }
  const result={...buildCoverage(reports,{commit:process.env.GITHUB_SHA??null,runId:process.env.GITHUB_RUN_ID??null}),readErrors};
+ const releaseErrors=releaseCoverageErrors(result);
+ result.releaseEvidenceComplete=releaseErrors.length===0;
+ result.releaseErrors=releaseErrors;
  await mkdir(dir,{recursive:true});
  await writeFile(resolve(dir,'native-coverage.json'),JSON.stringify(result,null,2)+'\n');
- console.log(JSON.stringify({expected:result.expected,inventoryComplete:result.inventoryComplete,structuralPass:result.structuralPass,counts:result.counts,missingReports:result.missingReports,mappedButUnobserved:result.mappedButUnobserved,readErrors}));
+ console.log(JSON.stringify({expected:result.expected,inventoryComplete:result.inventoryComplete,structuralPass:result.structuralPass,counts:result.counts,missingReports:result.missingReports,mappedButUnobserved:result.mappedButUnobserved,readErrors,releaseErrors}));
  if(process.env.GITHUB_STEP_SUMMARY){
   const md=['## Native placement coverage','',result.scope,'','| Result | Variants |','|---|---:|','| Structural PASS | '+result.structuralPass+' / '+(result.expected??'?')+' |',...Object.entries(result.counts).map(([k,v])=>'| '+k+' | '+v+' |'),'','| Variant | Structural | Electrical |','|---|---|---|',...result.rows.map(r=>'| '+r.id.replaceAll('|','\\|')+' | '+r.construction+' | '+r.electrical+' |'),''].join('\n');
   await appendFile(process.env.GITHUB_STEP_SUMMARY,md);
  }
  // Preserve the original suite gates. The ledger may be incomplete on a failed build.
- if(readErrors.length)process.exitCode=1;
+ if(readErrors.length||(strict&&releaseErrors.length))process.exitCode=1;
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url)await main();

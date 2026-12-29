@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {buildCoverage} from '../scripts/native-coverage.mjs';
+import {buildCoverage,releaseCoverageErrors} from '../scripts/native-coverage.mjs';
 function reports(ids){
  const rows=ids.map(id=>({id,pass:true}));
  return {'native-catalog.json':{pass:true,coverage:{placeable:ids.length},placement:rows},'native-construction.json':{pass:true,expected:ids.length,rows}};
@@ -25,4 +25,11 @@ test('failed or incomplete suite cannot be represented as scoped PASS',()=>{
 test('missing results cannot fabricate structural or electrical coverage',()=>{
  const x=buildCoverage({});
  assert.equal(x.expected,null);assert.equal(x.inventoryComplete,false);assert.equal(x.structuralPass,0);assert.equal(x.rows.length,0);
+});
+
+test('release evidence rejects incomplete reports but permits explicitly untested variants',()=>{
+ const clean={inventoryComplete:true,missingReports:[],mappedButUnobserved:[],readErrors:[],counts:{PASS_SCOPED:99,NO_DEDICATED_EVIDENCE:51}};
+ assert.deepEqual(releaseCoverageErrors(clean),[]);
+ for(const change of [{inventoryComplete:false},{missingReports:['test.json']},{mappedButUnobserved:['WrongElm']},{readErrors:[{file:'bad.json'}]},...['FAIL','PARTIAL','INCOMPLETE','NOT_RUN'].map(state=>({counts:{...clean.counts,[state]:1}}))])assert.notEqual(releaseCoverageErrors({...clean,...change}).length,0);
+ assert.notEqual(releaseCoverageErrors(buildCoverage({})).length,0);
 });
