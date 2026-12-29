@@ -48,17 +48,18 @@ export function normalizeModel(id,parameters={},options={}){
 const attrs=o=>Object.entries(o).map(([k,v])=>k+'="'+v+'"').join(' ');
 const elm=(tag,x,a={})=>'<'+tag+' '+attrs({x:x.join(' '),f:0,...a})+'/>';
 const inv=v=>v===0?0:1/v;
-export function nativeDefinition(id,parameters={},options={}){
+export function nativeDefinition(id,parameters={},options={},displayName=null){
  const m=normalizeModel(id,parameters,options),p=m.parameters,f=m.family;
- const name='cs_'+id;
+ need(displayName===null||typeof displayName==='string'&&/^[a-zA-Z0-9_.-]{1,48}$/.test(displayName),'Ungültiger Modellname');
+ const name=displayName===null?'cs_'+id:'cs_candidate_'+displayName;
  const a=f.kind==='bjt'?{nm:name,f:0,is:p.IS,ikf:inv(p.IKF),ise:p.ISE,ne:p.NE,ikr:inv(p.IKR),isc:p.ISC,nc:p.NC,nf:p.NF,nr:p.NR,vaf:inv(p.VAF),var:inv(p.VAR),br:p.BR,cje:p.CJE,vje:p.VJE,mje:p.MJE,cjc:p.CJC,vjc:p.VJC,mjc:p.MJC,tf:p.TF,tr:p.TR}:{nm:name,f:f.kind==='jfet'?1:0,vt:p.VT,be:p.BETA,la:p.LAMBDA,cgs:f.polarity===1?p.CGS:p.CGD,cgd:f.polarity===1?p.CGD:p.CGS,sb:m.bodyDiode?1:0,dsy:0,bd:m.bodyDiode?1:0,bt:m.bodyTerminal?1:0,sbd:m.bodyDiode?1:0};
  return {...m,name,definition:'<'+(f.kind==='bjt'?'tm':'mm')+' '+attrs(a)+'/>'};
 }
 // Separate bench, current-limited by resistors. Signed supply and gate drive;
 // P-channel VT is stored internally in normalized, not physical Vgs convention.
-export function makeTransistorBench(id,parameters={},options={},state='on',point=null){
+export function makeTransistorBench(id,parameters={},options={},state='on',point=null,displayName=null){
  need(['on','off'].includes(state),'Ungültiger Prüfzustand');
- const m=nativeDefinition(id,parameters,options),f=m.family,p=m.parameters,s=f.polarity;
+ const m=nativeDefinition(id,parameters,options,displayName),f=m.family,p=m.parameters,s=f.polarity;
  const defaultDrive=f.kind==='bjt'?(state==='on'?3:0):(f.kind==='jfet'||f.depletion?(state==='on'?0:p.VT-1):(state==='on'?p.VT+2:0));
  const drive=point===null?defaultDrive:point.driveV,supply=point===null?5:point.supplyV;
  const loadOhm=point===null?1000:point.loadOhm,driveOhm=point===null?(f.kind==='bjt'?10000:1000):point.driveOhm;

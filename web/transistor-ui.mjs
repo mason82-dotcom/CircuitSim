@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {families,modelSchema,makeTransistorBench} from './transistor-models.mjs';
 import {parseSpiceModel,readLibrary,saveLibraryEntry,deleteLibraryEntry,exportLibrary,importLibrary} from './transistor-library.mjs';
+import {commercialModels,inspectManufacturerFile} from './commercial-models.mjs';
 import {deriveFixedCapacitances} from './transistor-capacitance.mjs';
 import {makeSubcircuitBench} from './transistor-subckt.mjs';
 import {setupNonlinearCapacitance} from './nonlinear-capacitance-ui.mjs';
@@ -23,6 +24,29 @@ export function setupTransistors({replaceCircuit,report,download}){
  const refreshLibrary=()=>{library.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Gespeicherte Modelle …';library.append(blank);for(const m of readLibrary(localStorage)){const o=document.createElement('option');o.value=m.name;o.textContent=m.name+' · '+m.id;library.append(o);}};
  const showModel=m=>{select.value=m.id;refresh();name.value=m.name;notes=m.notes??[];for(const i of fields.querySelectorAll('input'))i.value=m.parameters[i.dataset.parameter];body.checked=m.options.bodyDiode;terminal.disabled=!body.checked;terminal.checked=m.options.bodyTerminal;status.textContent=notes.join(' ')||'Lokales Modell geladen';};
  const guarded=fn=>()=>{try{fn();}catch(e){status.textContent=String(e.message??e);report(e);}};
+ const commercial=commercialModels(),commercialSelect=$('commercial-model'),commercialInfo=$('commercial-model-info');
+ commercialSelect.replaceChildren(...commercial.map(m=>new Option(m.part+' · '+m.id.toUpperCase()+' · reduzierte Qucs-Quelle',m.name)));
+ const selectedCommercial=()=>commercial.find(m=>m.name===commercialSelect.value);
+ const commercialDetails=()=>{const m=selectedCommercial();if(m)commercialInfo.textContent=m.notes.join(' ');};
+ commercialSelect.onchange=commercialDetails;
+ $('commercial-load').onclick=guarded(()=>{const m=selectedCommercial();if(!m)throw Error('Modell auswählen');showModel({...m,notes:[...m.notes,'Qucs '+m.sourceRevision.slice(0,12)+' · '+m.sourceUrl]});commercialInfo.textContent=m.part+' übernommen. Modell lokal speichern oder Prüfschaltung laden.';});
+ $('commercial-report').onclick=guarded(()=>{const m=selectedCommercial();if(!m)throw Error('Modell auswählen');download(m.name+'-quellbericht.json',JSON.stringify(m,null,2)+'\n','application/json');});
+ commercialDetails();
+ let manufacturerResult=null,scanGeneration=0;
+ const manufacturerFile=$('manufacturer-file'),manufacturerCards=$('manufacturer-card'),manufacturerStatus=$('manufacturer-status'),manufacturerBlocked=$('manufacturer-blocked'),manufacturerLoad=$('manufacturer-load');
+ const resetManufacturer=()=>{scanGeneration++;manufacturerResult=null;manufacturerCards.replaceChildren();manufacturerBlocked.textContent='';manufacturerLoad.disabled=true;manufacturerStatus.textContent='Datei erneut prüfen';};
+ manufacturerFile.onchange=resetManufacturer;
+ $('transistor-aspect').addEventListener('change',resetManufacturer);
+ $('manufacturer-scan').onclick=async()=>{resetManufacturer();const generation=scanGeneration;try{
+  manufacturerStatus.textContent='Datei wird lokal geprüft …';
+  const result=await inspectManufacturerFile(manufacturerFile.files[0],{aspectRatio:Number($('transistor-aspect').value)});
+  if(generation!==scanGeneration)return;
+  manufacturerResult=result;manufacturerCards.replaceChildren(...result.supported.map((e,i)=>new Option(e.model.name+' · '+e.model.id.toUpperCase(),String(i))));
+  manufacturerStatus.textContent=result.fileName+' · '+result.supported.length+' kompatible Kandidaten · '+result.blocked.length+' Sperrgründe · SHA-256 '+result.sha256;
+  manufacturerBlocked.textContent=result.blocked.slice(0,100).map(e=>'Zeile '+e.line+' · '+e.name+': '+e.reason).join('\n')+(result.blocked.length>100?'\nWeitere Sperrgründe vorhanden.':'');
+  manufacturerLoad.disabled=!result.supported.length;
+ }catch(e){if(generation===scanGeneration){manufacturerStatus.textContent=String(e.message??e);report(e);}}};
+ manufacturerLoad.onclick=guarded(()=>{const e=manufacturerResult?.supported[Number(manufacturerCards.value)];if(!e)throw Error('Kompatible Modellkarte auswählen');showModel({...e.model,notes:[...e.model.notes,'Lokale Originaldatei: '+manufacturerResult.fileName,'SHA-256: '+manufacturerResult.sha256,'Herstellerherkunft und elektrische Gleichwertigkeit nicht verifiziert.']});manufacturerStatus.textContent='Modell übernommen; Änderungen werden erst durch Speichern oder Laden der Prüfschaltung wirksam.';});
  $('transistor-spice-import').onclick=guarded(()=>showModel(parseSpiceModel($('transistor-spice').value,{aspectRatio:Number($('transistor-aspect').value)})));
  $('transistor-library-save').onclick=guarded(()=>{const entry={name:name.value,id:select.value,parameters:values(),options:{bodyDiode:body.checked,bodyTerminal:terminal.checked},notes};const exists=readLibrary(localStorage).some(m=>m.name.toLowerCase()===entry.name.toLowerCase());if(exists&&!confirm('Gespeichertes Modell überschreiben?'))return;saveLibraryEntry(localStorage,entry,{overwrite:exists});refreshLibrary();library.value=entry.name;status.textContent='Modell lokal gespeichert';});
  library.onchange=guarded(()=>{const m=readLibrary(localStorage).find(x=>x.name===library.value);if(m)showModel(m);});
@@ -33,7 +57,7 @@ export function setupTransistors({replaceCircuit,report,download}){
   const button=$('transistor-load');button.disabled=true;
   try{
    const p=values();
-   const bench=makeTransistorBench(select.value,p,{bodyDiode:body.checked,bodyTerminal:terminal.checked},$('transistor-state').value);
+   const bench=makeTransistorBench(select.value,p,{bodyDiode:body.checked,bodyTerminal:terminal.checked},$('transistor-state').value,null,name.value.trim()||null);
    if(!confirm('Aktuelle Schaltung durch Transistor-Prüfschaltung ersetzen?'))return;
    await replaceCircuit(bench.circuit);status.textContent='Prüfschaltung geladen. Start drücken; Modell im Editor editierbar.';
   }catch(e){status.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}
