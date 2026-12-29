@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {powerModels} from '../web/power-mosfet.mjs';
-import {switchingSteps,recoverySteps,switchingModel,sourceDynamics,depletionC,depletionQ,diodeQ,makePowerSwitchingBench,makePowerRecoveryBench,makePowerDynamicsDemo,switchingReferenceDeck,recoveryReferenceDeck,excitationEdgeS,rampFraction} from '../web/power-mosfet-dynamics.mjs';
+import {switchingSteps,recoverySteps,switchingModel,sourceDynamics,depletionC,depletionQ,diodeQ,makePowerSwitchingBench,makePowerRecoveryBench,makePowerDynamicsDemo,makePowerCoupledRecoveryBench,switchingReferenceDeck,recoveryReferenceDeck,excitationEdgeS,rampFraction} from '../web/power-mosfet-dynamics.mjs';
 import {traceAt,integrateTrace,waveformRms,switchingMetrics,recoveryMetrics} from '../web/power-mosfet-dynamics-analysis.mjs';
 
 test('all five coupled candidates preserve original channel, diode and parasitic topology',()=>{
@@ -91,4 +91,18 @@ test('coupled switching demo uses the finer 0.5 ns step; recovery profile remain
  assert.equal(makePowerDynamicsDemo('IRFZ44N','switching').dt,0.5e-9);
  assert.equal(makePowerRecoveryBench('IRFZ44N','source').dt,1e-9);
  assert.throws(()=>makePowerSwitchingBench('IRFZ44N',2e-9));
+});
+
+test('coupled commutation keeps one physical diode and the full channel network',()=>{
+ for(const {part} of powerModels())for(const profile of ['source','zero-tt']){
+  const b=makePowerCoupledRecoveryBench(part,profile);
+  assert.equal(b.tt,profile==='source'?b.charge.TT:0);
+  assert.equal(b.end,7e-6);assert.ok(b.tCommute<b.tOn&&b.tOn<b.tOff);
+  assert.match(b.circuit,/nm="POWER_SUPPLY"/);
+  assert.equal((b.circuit.match(/<d /g)||[]).length,1);
+  assert.equal((b.circuit.match(/<c /g)||[]).length,3);
+  assert.ok(b.circuit.includes('csCv="'+b.laws.D1.points.map(p=>p.join(',')).join(';')+'"'));
+  const deck=switchingReferenceDeck(b);
+  assert.match(deck,/Vsup sup 0 PWL/);assert.ok(deck.includes('TT='+b.tt+')'));assert.ok(deck.includes('i(Vchannel) v(a) v(sup)'));
+ }
 });

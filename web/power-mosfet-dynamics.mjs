@@ -89,20 +89,33 @@ export function makePowerSwitchingBench(part,dt=0.5e-9){
  d.cap(m.laws.GS,'SW_GI','SW_SI',sr[0]);d.cap(m.laws.GD,'SW_GI','SW_DI',sr[1]);d.cap(m.laws.D1,'SW_D','SW_A',sr[2]);
  return {...m,part,dt,supply,gate,load,driveOhm,tOn,tOff,end,edge:excitationEdgeS,sr,modelName:def.name,diodeName:diode,circuit:d.finish()};
 }
+// Separate coupled commutation profile; original accepted fixtures unchanged.
+export function makePowerCoupledRecoveryBench(part,profile='source'){
+ need(['source','zero-tt'].includes(profile),'Invalid coupled recovery profile');
+ const b=makePowerSwitchingBench(part),c=b.charge,tt=profile==='source'?c.TT:0;
+ const minV=-c.N*nominalVt*Math.log1p(.5/c.IS);
+ need(minV>=-1&&minV<0,'Forward domain exceeds fixture limits');
+ const law=diodeLaw(c,{minV,maxV:6,tt});
+ const old='csCv="'+b.laws.D1.points.map(p=>p.join(',')).join(';')+'"',next='csCv="'+law.points.map(p=>p.join(',')).join(';')+'"';
+ const rail='<R x="96 64 96 32" f="0" wf="0" fr="40" maxv="5" bias="0"/>';
+ need(b.circuit.split(old).length===2&&b.circuit.split(rail).length===2,'Coupled fixture topology changed');
+ const circuit=b.circuit.replace(old,next).replace(rail,'<ExtVoltage x="96 64 96 32" f="0" wf="1" maxv="0" nm="POWER_SUPPLY"/>');
+ return {...b,circuit,profile,tt,coupled:true,forwardSupply:-1.5,tCommute:1e-6,tOn:3e-6,tOff:5e-6,end:7e-6,laws:{...b.laws,D1:law},quality:'COUPLED_DIFFUSION_UNVALIDATED',omissions:b.omissions.filter(x=>!x.startsWith('Diode diffusion')).concat('Quasistatic diffusion only; no explicit carrier storage or recovery softness')};
+}
 function controlLines(dt,end,file,signals){
  need(/^[a-zA-Z0-9_./-]+$/.test(file),'Invalid reference path');
  return ['.control','set numdgt=15','set wr_singlescale','set wr_vecnames','tran '+dt/4+' '+end+' 0 '+dt/4,'wrdata '+file+' '+signals,'quit','.endc','.end'];
 }
 function diodeCard(c,tt){return '.model BODY D (IS='+c.IS+' N='+c.N+' RS=0 CJO='+c.CJO+' VJ='+c.VJ+' M='+c.M+' FC='+c.FC+' TT='+tt+')';}
-export function switchingReferenceDeck(b,{on=b.tOn,off=b.tOff,file='trace.dat'}={}){
+export function switchingReferenceDeck(b,{on=b.tOn,off=b.tOff,commute=b.tCommute,file='trace.dat'}={}){
  need(finite(on)&&finite(off)&&on>0&&off>on&&off<b.end,'Invalid reference timing');
  const {channel:p,diode:d,resistors:r}=b.model,c=b.charge,edge=b.edge;
  return ['Reduced power MOSFET transient reference','.temp 26.85','.options method=gear maxord=1 reltol=1e-5 abstol=1e-12',
- 'Vsup sup 0 '+b.supply,'Vdrive drive 0 PWL(0 0 '+on+' 0 '+(on+edge)+' '+b.gate+' '+off+' '+b.gate+' '+(off+edge)+' 0 '+b.end+' 0)',
+ b.coupled?'Vsup sup 0 PWL(0 '+b.forwardSupply+' '+commute+' '+b.forwardSupply+' '+(commute+edge)+' '+b.supply+' '+b.end+' '+b.supply+')':'Vsup sup 0 '+b.supply,'Vdrive drive 0 PWL(0 0 '+on+' 0 '+(on+edge)+' '+b.gate+' '+off+' '+b.gate+' '+(off+edge)+' 0 '+b.end+' 0)',
  'Rload sup d '+b.load,'Rdrive drive g '+b.driveOhm,'RD d di '+r.RD,'RS si 0 '+r.RS,'RG g gi '+r.RG,'RDS d 0 '+r.RDS,
  'Rbody 0 a '+d.RS,'Vchannel di md 0','M1 md gi si si DUT W=1u L=1u','.model DUT NMOS (LEVEL=1 VTO='+p.VT+' KP='+p.BETA+' LAMBDA='+p.LAMBDA+' GAMMA=0 IS=1e-32)',
- 'Rgs gi cgs '+b.sr[0],'Cgs cgs si '+c.Cgs,'Rgd gi cgd '+b.sr[1],'Cgd cgd di '+c.Cgd,'Dbody a d BODY',diodeCard(c,0),
- ...controlLines(b.dt,b.end,file,'v(d) v(gi) v(di) v(si) v(g) v(drive) i(Vchannel)')].join('\n')+'\n';
+ 'Rgs gi cgs '+b.sr[0],'Cgs cgs si '+c.Cgs,'Rgd gi cgd '+b.sr[1],'Cgd cgd di '+c.Cgd,'Dbody a d BODY',diodeCard(c,b.tt??0),
+ ...controlLines(b.dt,b.end,file,'v(d) v(gi) v(di) v(si) v(g) v(drive) i(Vchannel)'+(b.coupled?' v(a) v(sup)':''))].join('\n')+'\n';
 }
 // A separate bounded diode commutation bench maps TT*Id to voltage-domain
 // diffusion charge, not a carrier-lifetime/storage-state model. TT=0 controls

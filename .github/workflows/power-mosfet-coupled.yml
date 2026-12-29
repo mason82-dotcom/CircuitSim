@@ -1,0 +1,40 @@
+name: Power MOSFET coupled diffusion and thermal analysis
+on:
+  push:
+    branches:
+      - test/power-mosfet-coupled
+permissions:
+  contents: read
+jobs:
+  dynamics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install independent ngspice
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ngspice
+          ngspice --version
+      - name: Build and unit tests
+        run: bash scripts/build.sh
+      - name: Chromium
+        working-directory: .engine/ts
+        run: npx playwright install --with-deps chromium
+      - name: Coupled transients and commutation
+        run: |
+          bash scripts/serve.sh > /tmp/circuitsim-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/ >/dev/null
+          CIRCUITSIM_COUPLED_DIFFUSION=1 node tests/power-mosfet-dynamics-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-power-mosfet-coupled
+          path: test-results/power-mosfet-coupled/
+          if-no-files-found: warn

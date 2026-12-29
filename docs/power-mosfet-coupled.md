@@ -1,0 +1,7 @@
+# P3/P4: gekoppelte Diffusionsladung und Verlustnachverarbeitung
+
+Basis afea5c9. Bestehende Abnahme bleibt im Standardmodus erhalten. Separater Prüfzweig und Workflow. 50 ns Flanken, 0,5 ns nativer Schritt; -1,5 V Versorgung (Vorwärtsbetrieb Body-Diode) bis 1 µs, danach +5 V; Gate 0 V bis 3 µs, 10 V bis 5 µs, danach 0 V; Ende 7 µs; 10 Ohm Last und 100 Ohm Gate-Treiber. Alle fünf Typen, zusätzlich TT=0 für die drei Typen mit positivem TT: acht gekoppelte Fälle und drei TT-Differenzkontrollen. Referenz ngspice mit identischem Netz, PWL-Versorgung und Quell-TT. Bereits definierte Strom-, Ladungs-, Energie- und Wellenformgrenzen gelten weiterhin. Kommutierung getrennt vor Gate-Einschalten ausgewertet.
+
+thermalFromMeasuredLoss übernimmt ausschließlich im DUT dissipierte Widerstands-, Kanal-, Dioden- und ESR-Energie. Externe Last/Treiber, gespeicherte elektrische Energie und numerische Restenergie ausgeschlossen. Mittlere Verlustleistung und Temperaturabschätzung über explizit vorgegebenen Foster-Zweig. Im CI rein synthetisch R=2 K/W, tau=1 ms, Umgebung 25 °C; analytische Exponentiallösung als Kontrolle. Keine Hersteller-Thermalparameter, keine zeitaufgelöste Spitzen-Junction-Temperatur, keine Rückkopplung auf RDS(on). Kein neues UI.
+
+Offen: tatsächliche Prüfresultate, vollständiges nichtlineares Miller-Hilfsnetz, echtes Trägerspeichermodell, Avalanche, temperaturabhängiger elektrischer Solver, Herstellerabnahme und Bedienoberfläche.

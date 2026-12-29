@@ -8,6 +8,7 @@ on:
       - test/commercial-spice-dc
       - test/power-mosfet-dc
       - test/power-mosfet-switching
+      - test/power-mosfet-coupled
   pull_request:
   workflow_dispatch:
     inputs:
