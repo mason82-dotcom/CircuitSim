@@ -39,6 +39,7 @@ python3 scripts/patch-native-meters.py
 python3 scripts/patch-dynamic-trimmer.py
 python3 scripts/patch-diode-diffusion.py
 python3 scripts/patch-capacitance-observation.py
+python3 scripts/patch-startup-order.py
 (cd .engine/ts && npm ci && npm test && npm run build)
 test -f .engine/ts/dist/circuitjs.html
 # Avoid stale assets in the generated offline cache. dist is owned by this build.

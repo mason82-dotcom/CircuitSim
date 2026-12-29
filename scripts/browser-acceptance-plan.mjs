@@ -2,6 +2,7 @@
 // Every pre-existing browser gate is assigned exactly once.
 export const shards=Object.freeze({
   "core": [
+    "tests/native-startup-order-browser.mjs",
     "tests/native-catalog-browser.mjs",
     "tests/native-preview-browser.mjs",
     "tests/native-construction-browser.mjs",
