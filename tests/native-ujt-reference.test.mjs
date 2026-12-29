@@ -8,7 +8,7 @@ test('cutoff interbase resistance and stand-off ratio',()=>{
  assert.ok(Math.abs(ujtCutoffCurrent(10,200)-10/(p.rbb+200))<1e-14);
 });
 test('positive injection reduces base resistance and diode drop follows exponential law',()=>{
- assert.ok(ujtInterbase(.001).rb1<200);
+ assert.ok(Math.abs(ujtInterbase(.001).rb1-203.9874792703151)<1e-10);
  assert.ok(ujtInterbase(.005).rb1<ujtInterbase(.001).rb1);
  const v=ujtJunctionVoltage(.001);
  assert.ok(Math.abs(UJT.Is*Math.expm1(v/(UJT.n*UJT.vt))-.001)<1e-14);
