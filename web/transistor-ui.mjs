@@ -3,6 +3,7 @@ import {families,modelSchema,makeTransistorBench} from './transistor-models.mjs'
 import {parseSpiceModel,readLibrary,saveLibraryEntry,deleteLibraryEntry,exportLibrary,importLibrary} from './transistor-library.mjs';
 import {commercialModels,inspectManufacturerFile} from './commercial-models.mjs';
 import {powerModels,makePowerBench} from './power-mosfet.mjs';
+import {powerChargeModels,makePowerChargeFixture} from './power-mosfet-charge.mjs';
 import {deriveFixedCapacitances} from './transistor-capacitance.mjs';
 import {makeSubcircuitBench} from './transistor-subckt.mjs';
 import {setupNonlinearCapacitance} from './nonlinear-capacitance-ui.mjs';
@@ -44,6 +45,12 @@ export function setupTransistors({replaceCircuit,report,download}){
  if(!confirm('Aktuelle Schaltung durch statische Leistungs-MOSFET-Prüfschaltung ersetzen?'))return;
  await replaceCircuit(b.circuit);powerInfo.textContent=b.part+' · '+b.state+' · DC-Prüfschaltung geladen; keine Herstellerfreigabe.';
  }catch(e){powerInfo.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}};
+ $('power-charge-load').onclick=async()=>{const button=$('power-charge-load');button.disabled=true;try{
+ const b=makePowerChargeFixture(powerSelect.value,$('power-charge-branch').value);
+ if(!confirm('Aktuelle Schaltung durch isolierte C(V)-Prüfschaltung ersetzen?'))return;
+ await replaceCircuit(b.circuit);powerInfo.textContent=b.part+' · '+b.branch+' · isolierter Ladungsprüfaufbau. Kein vollständiges MOSFET-Schaltmodell.';
+ }catch(e){powerInfo.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}};
+ $('power-charge-report').onclick=guarded(()=>{const m=powerChargeModels().find(m=>m.part===powerSelect.value);if(!m)throw Error('Typ auswählen');download(m.part+'-charge-source.json',JSON.stringify({...m,laws:Object.fromEntries(Object.entries(m.laws).map(([k,l])=>[k,l.points]))},null,2)+'\n','application/json');});
  let manufacturerResult=null,scanGeneration=0;
  const manufacturerFile=$('manufacturer-file'),manufacturerCards=$('manufacturer-card'),manufacturerStatus=$('manufacturer-status'),manufacturerBlocked=$('manufacturer-blocked'),manufacturerLoad=$('manufacturer-load');
  const resetManufacturer=()=>{scanGeneration++;manufacturerResult=null;manufacturerCards.replaceChildren();manufacturerBlocked.textContent='';manufacturerLoad.disabled=true;manufacturerStatus.textContent='Datei erneut prüfen';};

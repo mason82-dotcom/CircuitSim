@@ -5,3 +5,11 @@ Qucs GPL-Quellstand 690d2ad9a859c50d79ea9d56ad52b4e370ea9c54, qucs/qucs-lib/libr
 Der separate native DC-Prüfaufbau deaktiviert die interne Body-Diode und verwendet die separate Diode mit IS/N/RS. BV=0 schaltet den nicht geprüften Durchbruch aus. Keine nichtlinearen Gate-/Junction-Ladungen, keine Rückerholung oder Temperatur-/Hochspannungsfreigabe. Die Nutzeroberfläche bietet fünf festgelegte DC-Prüfpunkte; kein Verlust der Makrotopologie durch Speicherung als Einzeltransistor.
 
 Abnahme: 25 Vergleiche gegen ngspice der gleichen statischen Reduktion (nicht der vollständigen Qucs-Quelle), 1,25 µs und Messfenster 5–6 ms. Strom, Spannung, Modellzuordnung, Ohmsches Gesetz, KCL am Drain, Body-Diodenrichtung, Quellen und zeitliche Stabilität. Grenzen vorab festgelegt: Laststrom max(20 µA, 5%), Gate max(5 µA, 10%), Spannungen max(20 mV, 5%), Ohm 1 µA, KCL 10 µA. Alle Referenznetlisten, Rohmesswerte und Fehler bleiben als CI-Artefakt erhalten. Die 5-V-1-Ohm-Last begrenzt den Vorwärtsstrom auf ungefähr 5 A; keine Maximalstromfreigabe. Die separate Branch-Abnahme verhindert Unterbrechung der laufenden Haupt-CI.
+
+## Static acceptance
+
+Run 52527510660, commit 9b67dc7: 196 unit tests and 25/25 independent DC points passed. No dynamic or manufacturer equivalence claim.
+
+## Isolated source-based charge components
+
+Qucs mosfet.cpp explicitly uses Cgso*W and Cgdo*W; diode.cpp uses pnCapacitance and pnCharge plus diffusion. The new isolated fixtures map only overlap and nominal reverse depletion (0–10 V) with a 256-point table; independent analytic integral and native charge/branch measurements. Thirty cases (five parts, three branches, charge/discharge), relative charge tolerance 0.5%, no full macro switching equivalence. IRF730 GD overlap is only 1 fF; retain this source value rather than invent a Miller charge. Actual auxiliary D2/D3/D4/FI1/FI2/EV16 network, intrinsic channel charge, diode series resistance coupling, recovery and breakdown remain outside the isolated model. Original source and limitations available in JSON; no new model is merged into the primary PR while its CI runs.
