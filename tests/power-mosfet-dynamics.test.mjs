@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {powerModels} from '../web/power-mosfet.mjs';
-import {switchingSteps,recoverySteps,switchingModel,sourceDynamics,depletionC,depletionQ,diodeQ,makePowerSwitchingBench,makePowerRecoveryBench,makePowerDynamicsDemo,switchingReferenceDeck,recoveryReferenceDeck} from '../web/power-mosfet-dynamics.mjs';
+import {switchingSteps,recoverySteps,switchingModel,sourceDynamics,depletionC,depletionQ,diodeQ,makePowerSwitchingBench,makePowerRecoveryBench,makePowerDynamicsDemo,switchingReferenceDeck,recoveryReferenceDeck,excitationEdgeS,rampFraction} from '../web/power-mosfet-dynamics.mjs';
 import {traceAt,integrateTrace,waveformRms,switchingMetrics,recoveryMetrics} from '../web/power-mosfet-dynamics-analysis.mjs';
 
 test('all five coupled candidates preserve original channel, diode and parasitic topology',()=>{
@@ -77,4 +77,11 @@ test('editor demos contain a native periodic excitation rather than an inaccessi
   assert.match(b.circuit,/<R [^>]*wf="5"/);
   assert.doesNotMatch(b.circuit,/<ExtVoltage/);
  }
+});
+
+test('finite excitation ramp is exactly 50 ns with 25 or 50 requested steps',()=>{
+ assert.equal(excitationEdgeS,50e-9);
+ assert.deepEqual(switchingSteps,[1e-9,2e-9]);assert.deepEqual(recoverySteps,[1e-9,2e-9]);
+ assert.equal(rampFraction(0,1e-6),0);assert.ok(Math.abs(rampFraction(1.025e-6,1e-6)-.5)<1e-12);assert.equal(rampFraction(2e-6,1e-6),1);
+ for(const mode of ['switching','source','zero-tt'])assert.match(makePowerDynamicsDemo('IRFZ44N',mode).circuit,/riseTime="5e-8"/);
 });

@@ -7,8 +7,10 @@ import {createCapacitanceLaw} from './nonlinear-capacitance.mjs';
 
 const need=(v,msg)=>{if(!v)throw Error(msg);};
 const finite=Number.isFinite;
-export const switchingSteps=Object.freeze([5e-9,10e-9]);
-export const recoverySteps=Object.freeze([5e-9,10e-9]);
+export const switchingSteps=Object.freeze([1e-9,2e-9]);
+export const recoverySteps=Object.freeze([1e-9,2e-9]);
+export const excitationEdgeS=50e-9;
+export const rampFraction=(t,start,edge=excitationEdgeS)=>Math.min(1,Math.max(0,(t-start)/edge));
 export const nominalVt=8.617333262145e-5*300;
 const attrs=o=>Object.entries(o).map(([k,v])=>k+'="'+v+'"').join(' ');
 const elm=(tag,x,a={})=>'<'+tag+' '+attrs({x:x.join(' '),f:0,...a})+'/>';
@@ -68,7 +70,7 @@ function drawing(dt,defs=[]){
  const diode=(name,a,b)=>{const [x,y]=slot();add('d',[x,y,x+64,y],{mo:name});label(x,y,a,-1);label(x+64,y,b);};
  return {add,label,slot,resistor,cap,diode,finish:()=>[...lines,'</cir>'].join('\n')+'\n'};
 }
-export function makePowerSwitchingBench(part,dt=5e-9){
+export function makePowerSwitchingBench(part,dt=1e-9){
  need(switchingSteps.includes(dt),'Unsupported switching timestep');
  const m=switchingModel(part),p=m.model,def=nativeDefinition('nmos',p.channel,{bodyDiode:false,bodyTerminal:false},'Qucs_'+part+'_SW');
  const diode='cs_switch_diode_'+part,supply=5,driveOhm=100,load=10,gate=10,tOn=1e-6,tOff=3e-6,end=5e-6,sr=[.1,.1,0];
@@ -85,7 +87,7 @@ export function makePowerSwitchingBench(part,dt=5e-9){
  const [x,y]=d.slot();d.add('f',[x,y,x+64,y],{mo:def.name});d.label(x,y,'SW_GI',-1);d.label(x+64,y-16,'SW_DI');d.label(x+64,y+16,'SW_SI');
  d.diode(diode,'SW_A','SW_D');
  d.cap(m.laws.GS,'SW_GI','SW_SI',sr[0]);d.cap(m.laws.GD,'SW_GI','SW_DI',sr[1]);d.cap(m.laws.D1,'SW_D','SW_A',sr[2]);
- return {...m,part,dt,supply,gate,load,driveOhm,tOn,tOff,end,sr,modelName:def.name,diodeName:diode,circuit:d.finish()};
+ return {...m,part,dt,supply,gate,load,driveOhm,tOn,tOff,end,edge:excitationEdgeS,sr,modelName:def.name,diodeName:diode,circuit:d.finish()};
 }
 function controlLines(dt,end,file,signals){
  need(/^[a-zA-Z0-9_./-]+$/.test(file),'Invalid reference path');
@@ -94,7 +96,7 @@ function controlLines(dt,end,file,signals){
 function diodeCard(c,tt){return '.model BODY D (IS='+c.IS+' N='+c.N+' RS=0 CJO='+c.CJO+' VJ='+c.VJ+' M='+c.M+' FC='+c.FC+' TT='+tt+')';}
 export function switchingReferenceDeck(b,{on=b.tOn,off=b.tOff,file='trace.dat'}={}){
  need(finite(on)&&finite(off)&&on>0&&off>on&&off<b.end,'Invalid reference timing');
- const {channel:p,diode:d,resistors:r}=b.model,c=b.charge,edge=1e-12;
+ const {channel:p,diode:d,resistors:r}=b.model,c=b.charge,edge=b.edge;
  return ['Reduced power MOSFET transient reference','.temp 26.85','.options method=gear maxord=1 reltol=1e-5 abstol=1e-12',
  'Vsup sup 0 '+b.supply,'Vdrive drive 0 PWL(0 0 '+on+' 0 '+(on+edge)+' '+b.gate+' '+off+' '+b.gate+' '+(off+edge)+' 0 '+b.end+' 0)',
  'Rload sup d '+b.load,'Rdrive drive g '+b.driveOhm,'RD d di '+r.RD,'RS si 0 '+r.RS,'RG g gi '+r.RG,'RDS d 0 '+r.RDS,
@@ -105,7 +107,7 @@ export function switchingReferenceDeck(b,{on=b.tOn,off=b.tOff,file='trace.dat'}=
 // A separate bounded diode commutation bench maps TT*Id to voltage-domain
 // diffusion charge, not a carrier-lifetime/storage-state model. TT=0 controls
 // isolate the contribution of the source transit-time term.
-export function makePowerRecoveryBench(part,profile='source',dt=5e-9){
+export function makePowerRecoveryBench(part,profile='source',dt=1e-9){
  need(['source','zero-tt'].includes(profile)&&recoverySteps.includes(dt),'Invalid recovery fixture');
  const m=sourceDynamics(part),c=m.charge,tt=profile==='source'?c.TT:0;
  const forwardDrive=-1.5,reverseDrive=5,load=10,tCommute=2e-6,end=4e-6;
@@ -116,12 +118,12 @@ export function makePowerRecoveryBench(part,profile='source',dt=5e-9){
  d.add('ExtVoltage',[96,64,96,32],{wf:1,maxv:0,nm:'REC_DRIVE'});d.label(96,64,'RR_DRIVE');
  d.add('g',[544,64,544,80]);d.label(544,64,'RR_S');
  d.resistor(load,'RR_DRIVE','RR_D');d.resistor(m.model.diode.RS,'RR_S','RR_A');d.diode(name,'RR_A','RR_D');d.cap(law,'RR_D','RR_A');
- return {...m,part,profile,tt,dt,forwardDrive,reverseDrive,load,tCommute,end,law,diodeName:name,circuit:d.finish(),quality:'QUASI_STATIC_DIFFUSION_RECOVERY_UNVALIDATED'};
+ return {...m,part,profile,tt,dt,forwardDrive,reverseDrive,load,tCommute,end,edge:excitationEdgeS,law,diodeName:name,circuit:d.finish(),quality:'QUASI_STATIC_DIFFUSION_RECOVERY_UNVALIDATED'};
 }
 export function recoveryReferenceDeck(b,{commute=b.tCommute,file='trace.dat'}={}){
  need(finite(commute)&&commute>0&&commute<b.end,'Invalid recovery timing');
  return ['Reduced power diode commutation reference','.temp 26.85','.options method=gear maxord=1 reltol=1e-5 abstol=1e-12',
- 'Vdrive drive 0 PWL(0 '+b.forwardDrive+' '+commute+' '+b.forwardDrive+' '+(commute+1e-12)+' '+b.reverseDrive+' '+b.end+' '+b.reverseDrive+')',
+ 'Vdrive drive 0 PWL(0 '+b.forwardDrive+' '+commute+' '+b.forwardDrive+' '+(commute+b.edge)+' '+b.reverseDrive+' '+b.end+' '+b.reverseDrive+')',
  'Rload drive d '+b.load,'Rbody 0 a '+b.model.diode.RS,'Dbody a d BODY',diodeCard(b.charge,b.tt),
  ...controlLines(b.dt,b.end,file,'v(d) v(a) v(drive)')].join('\n')+'\n';
 }
@@ -132,8 +134,8 @@ export function makePowerDynamicsDemo(part,mode='switching'){
  need(['switching','source','zero-tt'].includes(mode),'Unknown dynamic demo');
  const b=mode==='switching'?makePowerSwitchingBench(part):makePowerRecoveryBench(part,mode);
  const sw=mode==='switching',period=b.end,delay=sw?b.tOn:b.tCommute,high=sw?b.tOff-b.tOn:b.end-b.tCommute;
- const tag=sw?'POWER_GATE':'REC_DRIVE',phase=2*Math.PI*(1-delay/period);
- const source='<R '+attrs({x:sw?'320 64 320 32':'96 64 96 32',f:4,wf:5,fr:1/period,maxv:sw?b.gate:b.reverseDrive-b.forwardDrive,bias:sw?0:b.forwardDrive,dutyCycle:high/period,phaseShift:phase,riseTime:0})+'/>';
+ const tag=sw?'POWER_GATE':'REC_DRIVE',phase=2*Math.PI*(1-(delay+b.edge/2)/period);
+ const source='<R '+attrs({x:sw?'320 64 320 32':'96 64 96 32',f:4,wf:5,fr:1/period,maxv:sw?b.gate:b.reverseDrive-b.forwardDrive,bias:sw?0:b.forwardDrive,dutyCycle:high/period,phaseShift:phase,riseTime:b.edge})+'/>';
  const pattern=new RegExp('<ExtVoltage[^>]*nm="'+tag+'"[^>]*/>');
  need(pattern.test(b.circuit),'Missing external source');
  return {...b,circuit:b.circuit.replace(pattern,source),demo:true};
