@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-noise-antenna.json',[['NoiseElm',4,'native waveform 6 alias, bounded uniform noise, mean variance and lag-one correlation under resistive load at two timesteps'],['AntennaElm',2,'three synthetic AM carriers and one FM carrier, independent discrete phase integral and loaded output at two timesteps']]),
  ...direct('native-sequence-generator.json',[['SeqGenElm',4,'loaded serial bit stream across 8- and 37-bit words, rising edge, hold, reset, repeat and play-once behavior']]),
  ...direct('native-sweep-electrical.json',[['SweepElm',8,'linear/log frequency sweeps, unidirectional restart and bidirectional reversal, phase-continuous loaded voltage at two fixed timesteps']]),
  ...direct('native-data-io.json',[['DataInputElm',4,'loaded text samples, comments and blanks, signed scaling, repeat and hold at two fixed timesteps'],['DataRecorderElm',4,'chronological native text export with partial and wrapped ring buffer, matched to accepted voltage samples']]),
