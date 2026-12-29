@@ -10,7 +10,12 @@ const numeric=(p,k)=>{need(Object.hasOwn(p,k),'Missing Qucs property '+k);return
 export function powerChargeModels(){
  return powerModels().map(m=>{
   const p=m.parts.M1.properties,d=m.parts.D1.properties,w=numeric(p,'W');
-  const Cgs=numeric(p,'Cgso')*w,Cgd=numeric(p,'Cgdo')*w;
+  // Source decimals have at most six significant digits; normalize only
+  // binary multiplication roundoff (15 significant digits). IRF730 is
+  // exactly 1 fF in the source, not a sub-minimum capacitance.
+  // Never clamp values to the engine minimum.
+  const overlap=k=>Number((numeric(p,k)*w).toPrecision(15));
+  const Cgs=overlap('Cgso'),Cgd=overlap('Cgdo');
   const CJO=numeric(d,'Cj0'),VJ=numeric(d,'Vj'),M=numeric(d,'M');
   const constant=c=>createCapacitanceLaw([[0,c],[10,c]]);
   const laws={GS:constant(Cgs),GD:constant(Cgd),D1:createCapacitanceLaw(depletionTable({CJO,VJ,M,maxV:10,count:256}))};
