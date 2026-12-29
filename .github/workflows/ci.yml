@@ -1,6 +1,10 @@
 name: CircuitSim CI
 on:
   push:
+    # The active bootstrap branch has an open PR; validate the PR merge
+    # revision instead of running the same full matrix again on every push.
+    branches-ignore:
+      - feature/circuitsim-bootstrap
   pull_request:
   workflow_dispatch:
     inputs:
@@ -8,6 +12,11 @@ on:
         description: 'Also run Android 18 Beta compatibility (if image available)'
         type: boolean
         default: false
+# Superseded automated runs on the same ref cannot release a newer revision.
+# Keep independent manual diagnostics and main-branch release evidence.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
 permissions:
   contents: read
 defaults:
