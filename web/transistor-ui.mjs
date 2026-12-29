@@ -4,6 +4,7 @@ import {parseSpiceModel,readLibrary,saveLibraryEntry,deleteLibraryEntry,exportLi
 import {commercialModels,inspectManufacturerFile} from './commercial-models.mjs';
 import {powerModels,makePowerBench} from './power-mosfet.mjs';
 import {powerChargeModels,makePowerChargeFixture} from './power-mosfet-charge.mjs';
+import {makePowerDynamicsDemo} from './power-mosfet-dynamics.mjs';
 import {deriveFixedCapacitances} from './transistor-capacitance.mjs';
 import {makeSubcircuitBench} from './transistor-subckt.mjs';
 import {setupNonlinearCapacitance} from './nonlinear-capacitance-ui.mjs';
@@ -51,6 +52,16 @@ export function setupTransistors({replaceCircuit,report,download}){
  await replaceCircuit(b.circuit);powerInfo.textContent=b.part+' · '+b.branch+' · isolierter Ladungsprüfaufbau. Kein vollständiges MOSFET-Schaltmodell.';
  }catch(e){powerInfo.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}};
  $('power-charge-report').onclick=guarded(()=>{const m=powerChargeModels().find(m=>m.part===powerSelect.value);if(!m)throw Error('Typ auswählen');download(m.part+'-charge-source.json',JSON.stringify({...m,laws:Object.fromEntries(Object.entries(m.laws).map(([k,l])=>[k,l.points]))},null,2)+'\n','application/json');});
+ $('power-dynamics-load').onclick=async()=>{const button=$('power-dynamics-load');button.disabled=true;try{
+ const mode=$('power-dynamics-mode').value,b=makePowerDynamicsDemo(powerSelect.value,mode);
+ if(!confirm('Aktuelle Schaltung durch dynamischen Leistungs-MOSFET-Prüfaufbau ersetzen?'))return;
+ await replaceCircuit(b.circuit);powerInfo.textContent=b.part+' · '+(mode==='switching'?'Schaltvorgang mit gekoppelten Teilkapazitäten':'Dioden-Kommutierung, TT='+b.tt+' s')+' · experimentelle Reduktion; Start drücken.';
+ }catch(e){powerInfo.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}};
+ $('power-dynamics-report').onclick=guarded(()=>{
+ const b=makePowerDynamicsDemo(powerSelect.value,$('power-dynamics-mode').value);
+ const points=b.laws?Object.fromEntries(Object.entries(b.laws).map(([k,l])=>[k,l.points])):{D1:b.law.points};
+ download(b.part+'-dynamics-model.json',JSON.stringify({...b,laws:undefined,law:undefined,points},null,2)+'\n','application/json');
+ });
  let manufacturerResult=null,scanGeneration=0;
  const manufacturerFile=$('manufacturer-file'),manufacturerCards=$('manufacturer-card'),manufacturerStatus=$('manufacturer-status'),manufacturerBlocked=$('manufacturer-blocked'),manufacturerLoad=$('manufacturer-load');
  const resetManufacturer=()=>{scanGeneration++;manufacturerResult=null;manufacturerCards.replaceChildren();manufacturerBlocked.textContent='';manufacturerLoad.disabled=true;manufacturerStatus.textContent='Datei erneut prüfen';};

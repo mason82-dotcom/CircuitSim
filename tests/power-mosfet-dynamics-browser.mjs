@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import {createRequire} from 'node:module';
+import {spawnSync} from 'node:child_process';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {powerModels} from '../web/power-mosfet.mjs';
+import {switchingSteps,recoverySteps,makePowerSwitchingBench,makePowerRecoveryBench,switchingReferenceDeck,recoveryReferenceDeck,diodeQ} from '../web/power-mosfet-dynamics.mjs';
+import {checkTrace,switchingMetrics,recoveryMetrics,waveformRms,traceAt} from '../web/power-mosfet-dynamics-analysis.mjs';
+
+const root='test-results/power-mosfet-dynamics',base=process.env.CIRCUITSIM_URL||'http://127.0.0.1:8080',origin=new URL(base).origin;
+await mkdir(root,{recursive:true});
+const rows=[],controls=[],models=powerModels(),near=(a,b,abs,rel=0)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=Math.max(abs,rel*Math.max(Math.abs(a),Math.abs(b)));
+let browser,fatal=null;
+const swKeys=['d','gi','di','si','g','drive','channel'],rrKeys=['d','a','drive'];
+async function reference(name,deck,keys){
+ const path=root+'/'+name+'.cir',trace=root+'/'+name+'.dat';
+ await writeFile(path,deck);
+ const p=spawnSync('ngspice',['-b',path],{encoding:'utf8',timeout:30000,maxBuffer:2*1024*1024});
+ const log=(p.stdout??'')+'\n'+(p.stderr??'');await writeFile(root+'/'+name+'.log',log);
+ if(p.status!==0||p.error||/^\s*(fatal error|error:)/im.test(log))throw Error('ngspice failure: '+name);
+ const lines=(await readFile(trace,'utf8')).trim().split(/\r?\n/);
+ const header=lines.shift().trim().split(/\s+/);
+ if(header.length!==keys.length+1||header[0].toLowerCase()!=='time')throw Error('Unexpected wrdata header '+header.join(' '));
+ const data=lines.map(l=>{const x=l.trim().split(/\s+/).map(Number);if(x.length!==keys.length+1||!x.every(Number.isFinite))throw Error('Invalid wrdata row');return Object.fromEntries(['t',...keys].map((k,i)=>[k,x[i]]));});
+ checkTrace(data,keys);return data;
+}
+async function acquire(context,b,kind){
+ const page=await context.newPage(),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{errors.push(d.message());d.dismiss().catch(()=>{});});
+ try{
+  await page.goto(base+'/');
+  await page.waitForFunction(()=>typeof document.querySelector('#frame')?.contentWindow?.CircuitJS1?.csNonlinearCapacitors==='function'&&!document.querySelector('#run')?.disabled,null,{timeout:30000});
+  const fixture={kind,circuit:b.circuit,gate:b.gate,tOn:b.tOn,tOff:b.tOff,tCommute:b.tCommute,end:b.end,forwardDrive:b.forwardDrive,reverseDrive:b.reverseDrive};
+  await page.locator('#frame').evaluate(async(frame,b)=>{
+   const w=frame.contentWindow,s=w.CircuitJS1,sw=b.kind==='switching';
+   s.setSimRunning(false);await s.importCircuit(b.circuit,false);
+   const es=s.getElements(),rs=es.filter(e=>e.getType()==='ResistorElm'),cs=es.filter(e=>e.getType()==='CapacitorElm'),ds=es.filter(e=>e.getType()==='DiodeElm'),ms=es.filter(e=>e.getType()==='MosfetElm');
+   if(rs.length!==(sw?7:2)||cs.length!==(sw?3:1)||ds.length!==1||ms.length!==(sw?1:0))throw Error('Native topology mismatch');
+   const start=s.getTime(),st={rows:[],done:false,error:null,on:null,off:null,commute:null,xml:s.exportCircuit()};w.__powerDynamics=st;
+   s.setExtVoltage(sw?'POWER_GATE':'REC_DRIVE',sw?0:b.forwardDrive);
+   let last=-Infinity;
+   s.ontimestep=()=>{try{
+    if(st.done)return;const t=s.getTime()-start;if(t<=last)return;last=t;
+    const v=n=>s.getNodeVoltage((sw?'SW_':'RR_')+n),q=s.csNonlinearCapacitors();
+    if(q.length!==cs.length)throw Error('Missing native charge state');
+    const r={t,d:v('D'),a:v('A'),drive:v('DRIVE'),ground:v('S'),res:rs.map(e=>e.getCurrent()),body:ds[0].getCurrent(),cap:cs.map(e=>e.getCurrent()),cv:q.map(x=>x.voltage),q:q.map(x=>x.charge),sr:q.map(x=>x.seriesResistance)};
+    if(sw)Object.assign(r,{sup:v('SUP'),g:v('G'),gi:v('GI'),di:v('DI'),si:v('SI'),channel:ms[0].getCurrent()});
+    if(!Object.values(r).flat().every(Number.isFinite)||st.rows.length>=10000)throw Error('Invalid native sample');
+    st.rows.push(r);
+    if(sw){if(st.on===null&&t>=b.tOn){st.on=t;s.setExtVoltage('POWER_GATE',b.gate);}if(st.off===null&&t>=b.tOff){st.off=t;s.setExtVoltage('POWER_GATE',0);}}
+    else if(st.commute===null&&t>=b.tCommute){st.commute=t;s.setExtVoltage('REC_DRIVE',b.reverseDrive);}
+    if(t>=b.end)st.done=true;
+   }catch(e){st.error=String(e.message??e);st.done=true;}};
+   s.setSimRunning(true);
+  },fixture);
+  await page.waitForFunction(()=>document.querySelector('#frame').contentWindow.__powerDynamics?.done,null,{timeout:90000});
+  const data=await page.locator('#frame').evaluate(f=>{const w=f.contentWindow,s=w.CircuitJS1;s.setSimRunning(false);s.ontimestep=null;return w.__powerDynamics;});
+  data.errors=errors;return data;
+ }finally{await page.close();}
+}
+function audit(b,data,kind){
+ const sw=kind==='switching',keys=sw?swKeys:rrKeys,a=data.rows.filter(r=>r.t>=.5e-6&&r.t<=b.end);
+ checkTrace(a,keys);
+ const names=sw?['GS','GD','D1']:['D1'],laws=sw?names.map(k=>b.laws[k]):[b.law];
+ const r=b.model.resistors,rv=sw?[b.load,b.driveOhm,r.RD,r.RS,r.RG,r.RDS,b.model.diode.RS]:[b.load,b.model.diode.RS];
+ const differences=z=>sw?[z.sup-z.d,z.drive-z.g,z.d-z.di,z.si-z.ground,z.g-z.gi,z.d-z.ground,z.ground-z.a]:[z.drive-z.d,z.ground-z.a];
+ const cv=z=>sw?[z.gi-z.si,z.gi-z.di,z.d-z.a]:[z.d-z.a];
+ const analytic=(k,v)=>k==='GS'?b.charge.Cgs*v:k==='GD'?b.charge.Cgd*v:diodeQ(b.charge,v,sw?0:b.tt);
+ const first=a[0],last=a.at(-1),q0=names.map((k,i)=>analytic(k,first.cv[i])),sums=names.map(()=>0),maxQ=names.map(()=>0),maxSpan=names.map(()=>0),maxNativeQ=names.map(()=>0);
+ let maxOhm=0,maxKcl=0,maxPins=0,minStep=Infinity,maxStep=0,terminalJ=0,terminalAbsJ=0,resistorJ=0,channelJ=0,diodeJ=0,esrJ=0,minDissW=0;
+ for(let j=0;j<a.length;j++){
+  const z=a[j],I=z.res,C=z.cap,delta=differences(z),v=cv(z);
+  for(let i=0;i<rv.length;i++)maxOhm=Math.max(maxOhm,Math.abs(I[i]-delta[i]/rv[i]));
+  const kcl=sw?[I[0]-I[2]-I[5]+z.body-C[2],I[1]-I[4],I[4]-C[0]-C[1],I[2]+C[1]-z.channel,z.channel+C[0]-I[3],I[6]+C[2]-z.body]:[I[0]+z.body-C[0],I[1]+C[0]-z.body];
+  maxKcl=Math.max(maxKcl,...kcl.map(Math.abs));
+  for(let i=0;i<names.length;i++){
+   maxPins=Math.max(maxPins,Math.abs(z.cv[i]-(v[i]-C[i]*z.sr[i])));
+   const qa=analytic(names[i],z.cv[i]),ql=laws[i].charge(z.cv[i]);
+   maxNativeQ[i]=Math.max(maxNativeQ[i],Math.abs(z.q[i]-ql));maxSpan[i]=Math.max(maxSpan[i],Math.abs(qa-q0[i]));
+   if(j){sums[i]+=C[i]*(z.t-a[j-1].t);maxQ[i]=Math.max(maxQ[i],Math.abs(sums[i]-(qa-q0[i])));}
+  }
+  if(j){
+   const dt=z.t-a[j-1].t;minStep=Math.min(minStep,dt);maxStep=Math.max(maxStep,dt);
+   const pTerminal=z.d*I[0]+(sw?z.g*I[1]:0),pRes=I.reduce((s,x,i)=>s+(i>=(sw?2:1)?x*x*rv[i]:0),0),pChannel=sw?(z.di-z.si)*z.channel:0,pDiode=(z.a-z.d)*z.body,pEsr=C.reduce((s,x,i)=>s+x*x*z.sr[i],0);
+   terminalJ+=pTerminal*dt;terminalAbsJ+=Math.abs(pTerminal)*dt;resistorJ+=pRes*dt;channelJ+=pChannel*dt;diodeJ+=pDiode*dt;esrJ+=pEsr*dt;minDissW=Math.min(minDissW,pChannel,pDiode);
+  }
+ }
+ const storedDeltaJ=laws.reduce((s,l,i)=>s+l.energy(last.cv[i])-l.energy(first.cv[i]),0),dissipatedJ=resistorJ+channelJ+diodeJ+esrJ,numericalResidualJ=terminalJ-dissipatedJ-storedDeltaJ;
+ const checks={noErrors:!data.error&&data.errors.length===0,models:data.xml.includes(b.diodeName)&&(!sw||data.xml.includes(b.modelName)),coverage:first.t<=.5e-6+b.dt*1.001&&last.t>=b.end-b.dt*1.001,minStep:minStep>0,maxStep:maxStep<=b.dt*1.001,ohm:maxOhm<=1e-6,kcl:maxKcl<=1e-5,pins:maxPins<=1e-7,
+  source:a.every(z=>Math.abs(z.ground)<=1e-7&&(sw?near(z.sup,b.supply,.001)&&(near(z.drive,0,.001)||near(z.drive,b.gate,.001)):(near(z.drive,b.forwardDrive,.001)||near(z.drive,b.reverseDrive,.001)))),
+  series:a.every(z=>z.sr.every((x,i)=>near(x,sw?b.sr[i]:0,1e-12))),
+  charge:maxQ.every((x,i)=>x<=Math.max(1e-19,maxSpan[i]*.01)),nativeCharge:maxNativeQ.every((x,i)=>x<=Math.max(1e-20,maxSpan[i]*1e-6)),
+  energy:minDissW>=-1e-8&&numericalResidualJ>=-Math.max(1e-11,terminalAbsJ*.01)&&numericalResidualJ<=Math.max(1e-9,terminalAbsJ*.15)};
+ return {checks,evidence:{samples:a.length,minStep,maxStep,maxOhm,maxKcl,maxPins,maxQ,maxSpan,maxNativeQ,terminalJ,terminalAbsJ,resistorJ,channelJ,diodeJ,esrJ,dissipatedJ,storedDeltaJ,numericalResidualJ,minDissW}};
+}
+async function switching(context,b){
+ const name=b.part+'-sw-'+b.dt,rec={part:b.part,kind:'switching',dt:b.dt,pass:false};
+ try{
+  const data=await acquire(context,b,'switching');
+  await writeFile(root+'/'+name+'-native.json',JSON.stringify(data));
+  if(!data.on||!data.off)throw Error('Missing switching event');
+  const ref=await reference(name,switchingReferenceDeck(b,{on:data.on,off:data.off,file:root+'/'+name+'.dat'}),swKeys);
+  const a=data.rows,x=switchingMetrics(a,b,data.on,data.off),y=switchingMetrics(ref,b,data.on,data.off),rms=waveformRms(a,ref,['d','gi','channel'],data.on-.1e-6,b.end-.1e-6,b.dt);
+  const auditResult=audit(b,data,'switching');
+  rec.native=x;rec.reference=y;rec.rms=rms;rec.evidence=auditResult.evidence;
+  rec.checks={...auditResult.checks,events:near(data.on,b.tOn,b.dt*1.001)&&near(data.off,b.tOff,b.dt*1.001),
+   endpoints:x.highV>4.9&&x.lowV<.5&&x.finalV>4.9&&near(x.lowV,y.lowV,.02,.05),
+   waveforms:rms.d<=.3&&rms.gi<=.25&&rms.channel<=.04,
+   crossing:near(x.fallS,y.fallS,25e-9,.3)&&near(x.riseS,y.riseS,25e-9,.3),
+   gateCharge:near(x.gateChargeOnC,y.gateChargeOnC,.5e-9,.15)&&near(x.gateChargeOffC,y.gateChargeOffC,.5e-9,.15),
+   channelWindowEnergy:near(x.channelOnWindowJ,y.channelOnWindowJ,2e-9,.2)&&near(x.channelOffWindowJ,y.channelOffWindowJ,2e-9,.2),
+   gateDuringDrainFall:near(x.gateDuringDrainFallV,y.gateDuringDrainFallV,.5,.1)};
+  const before=traceAt(a,data.on-.1e-6,['t','gi','di']),after=traceAt(a,data.off-.1e-6,['t','gi','di']);
+  rec.overlapChargeGDChangeC=b.charge.Cgd*((after.gi-after.di)-(before.gi-before.di));
+  rec.pass=Object.values(rec.checks).every(Boolean);
+ }catch(e){rec.error=String(e.message??e);}
+ return rec;
+}
+async function recovery(context,b){
+ const name=b.part+'-rr-'+b.profile+'-'+b.dt,rec={part:b.part,kind:'recovery',profile:b.profile,tt:b.tt,dt:b.dt,pass:false};
+ try{
+  const data=await acquire(context,b,'recovery');
+  await writeFile(root+'/'+name+'-native.json',JSON.stringify(data));
+  if(!data.commute)throw Error('Missing commutation event');
+  const ref=await reference(name,recoveryReferenceDeck(b,{commute:data.commute,file:root+'/'+name+'.dat'}),rrKeys);
+  const x=recoveryMetrics(data.rows,b,data.commute),y=recoveryMetrics(ref,b,data.commute),rms=waveformRms(data.rows,ref,['d','a'],data.commute-.1e-6,b.end-.1e-6,b.dt),auditResult=audit(b,data,'recovery');
+  rec.native=x;rec.reference=y;rec.rms=rms;rec.evidence=auditResult.evidence;
+  rec.checks={...auditResult.checks,event:near(data.commute,b.tCommute,b.dt*1.001),
+   forward:x.forwardA>.01&&near(x.forwardA,y.forwardA,.001,.02),
+   blocking:Math.abs(x.finalReverseA)<1e-5&&Math.abs(y.finalReverseA)<1e-5,
+   reversePeak:x.peakA>.01&&near(x.peakA,y.peakA,.025,.1),
+   terminalCharge:near(x.terminalReverseC,y.terminalReverseC,.5e-9,.1),
+   positiveReverseTerminalEnergy:near(x.reverseEnergyJ,y.reverseEnergyJ,1e-9,.15),
+   waveforms:rms.d<=.25&&rms.a<=.01};
+  rec.pass=Object.values(rec.checks).every(Boolean);
+ }catch(e){rec.error=String(e.message??e);}
+ return rec;
+}
+let version='';
+try{
+ const ver=spawnSync('ngspice',['--version'],{encoding:'utf8'});if(ver.status!==0)throw Error('ngspice missing');version=(ver.stdout??'')+(ver.stderr??'');
+ const control=await reference('reference-control','Independent divider\nV1 s 0 5\nR1 s d 1000\nR2 d 0 1000\n.control\nset wr_singlescale\nset wr_vecnames\ntran 1n 100n\nwrdata '+root+'/reference-control.dat v(d)\nquit\n.endc\n.end\n',['d']);
+ if(control.some(r=>!near(r.d,2.5,1e-8)))throw Error('ngspice positive control failed');
+ const {chromium}=createRequire(new URL('../.engine/ts/package.json',import.meta.url))('playwright');
+ browser=await chromium.launch({headless:true});const context=await browser.newContext({serviceWorkers:'block'});
+ await context.route('**/*',r=>new URL(r.request().url()).origin===origin||/^(data:|blob:|about:)/.test(r.request().url())?r.continue():r.abort());
+ for(const {part} of models){
+  for(const dt of switchingSteps){const r=await switching(context,makePowerSwitchingBench(part,dt));rows.push(r);console.log(JSON.stringify(r));}
+  for(const dt of recoverySteps){
+   const b=makePowerRecoveryBench(part,'source',dt),r=await recovery(context,b);rows.push(r);console.log(JSON.stringify(r));
+   if(b.tt>0){const z=await recovery(context,makePowerRecoveryBench(part,'zero-tt',dt));rows.push(z);console.log(JSON.stringify(z));
+    const nativeDeltaC=r.native?.terminalReverseC-z.native?.terminalReverseC,referenceDeltaC=r.reference?.terminalReverseC-z.reference?.terminalReverseC;
+    controls.push({part,dt,nativeDeltaC,referenceDeltaC,pass:r.pass&&z.pass&&nativeDeltaC>0&&referenceDeltaC>0&&near(nativeDeltaC,referenceDeltaC,.5e-9,.15)});}
+  }
+ }
+}catch(e){fatal=String(e.message??e);console.error(e);}
+finally{
+ if(browser)await browser.close();
+ const expected=26,expectedControls=6,passed=rows.filter(r=>r.pass).length,pass=!fatal&&rows.length===expected&&passed===expected&&controls.length===expectedControls&&controls.every(r=>r.pass);
+ await writeFile(root+'/report.json',JSON.stringify({pass,scope:'reduced coupled switching and quasi-static diode diffusion commutation; not vendor dynamic equivalence',version,expected,observed:rows.length,passed,expectedControls,controls,fatal,rows},null,2));
+ console.log(JSON.stringify({dynamicPass:pass,expected,observed:rows.length,passed,failed:rows.length-passed,controlPass:controls.filter(r=>r.pass).length,expectedControls,fatal}));
+ if(!pass)process.exitCode=1;
+}
