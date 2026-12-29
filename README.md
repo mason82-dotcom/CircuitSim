@@ -1,5 +1,106 @@
 # CircuitSim
 
-Unabhängiger elektronischer Schaltungssimulator auf Basis von [CircuitJS1](https://github.com/pfalstad/circuitjs1). Kein Fork des proprietären VoltSim-Anwendungscodes.
+Unabhängiger elektronischer Schaltungssimulator auf Basis von [CircuitJS1](https://github.com/pfalstad/circuitjs1). Kein Fork des nicht veröffentlichten VoltSim-Anwendungscodes.
 
-Entwicklungsstand: Initialisierung. Engine-Integration, Build und Funktionsabnahme folgen im Entwicklungszweig.
+## Start unter Debian / Linux
+
+Voraussetzungen: Git, Node.js 22 (mindestens 22.12), npm, Python 3, Internet für Erstbuild.
+
+```sh
+bash scripts/build.sh
+bash scripts/serve.sh
+```
+
+Browser: http://127.0.0.1:8080/ . Der Server bindet standardmäßig nur an Loopback; kein Produktionsserver. Für entfernten Zugriff SSH-Portweiterleitung verwenden.
+
+## Architektur
+
+- Engine: CircuitJS1, festgeschrieben in `upstream.lock`; Quellcode wird in ein ignoriertes Arbeitsverzeichnis geladen.
+- Eigenes UI: `web/index.html`, mit Start/Stopp, Import/Export und Momentanwerten über die öffentliche JS-Schnittstelle.
+- Messwerte: vorzeichenbehaftete SI-Einheiten; virtuelle zeitgewichtete RMS-, Mittelwert-, Leistungs- und Kurvenmessung für ausgewählte Zweipole.
+- Tests: `node --test tests/*.test.mjs`, zusätzlich Upstream-Unit-Tests und Produktionsbuild in CI.
+- Import: CircuitJS-Textformat, nicht das offizielle VoltSim-Format.
+
+## Lizenz
+
+GPL-2.0-or-later; siehe COPYING. CircuitJS1 von Paul Falstad, Iain Sharp und weiteren Mitwirkenden; sämtliche Upstream-Lizenzhinweise bleiben erhalten. Bei Weitergabe des Builds ist der entsprechende Quellcode einschließlich Build-Skripten bereitzustellen. Der Build übernimmt die Upstream-Lizenz in das Ausgabe-Verzeichnis.
+
+## Status
+
+P0/P1 Repositoryanalyse und Engine-Auswahl abgeschlossen; P2/P3 Integrationsbasis und CI vorbereitet. Der initiale CI-Build war erfolgreich. Browser-Integration und elektrische Referenzmessungen werden mit Playwright gegen den Produktionsbuild geprüft. Touch-Viewport-Tests ersetzen keinen Android-Gerätetest; APK-Abnahme bleibt offen. Keine Freigabe für sicherheitskritische elektrische Auslegung.
+
+## Referenzschaltungen
+
+DC-Spannungsteiler, RC-Ladevorgang und 50-Hz-Sinus sind im Menü direkt ladbar. Die Browser-Testpipeline prüft Messwerte, Export, Import und responsives Layout; Ergebnisse werden als JSON-Artefakt gespeichert. Für lokale Browser-Tests: `cd .engine/ts && npx playwright install chromium`, danach am Repo-Root bei laufendem Server `node tests/browser.mjs`.
+
+## Messgeräte und Projekte
+
+Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Interpolation am Fensterende. Effektivwerte enthalten den Gleichanteil; Leistung folgt den Vorzeichen der Engine. Frequenz/Periodendauer aus hysteretischen Nulldurchgängen (mindestens zwei vollständige Perioden); FFT mit Hann-Fenster, DC-Abzug, max. 2048 interpolierten Samples. Peak-Amplitude ist eine Schätzung, kein kalibriertes Messgerät. Lokale Projekte (maximal 30) liegen im Browserprofil; Speicherquota kann vorher erreicht sein. Exportdateien als unabhängige Backups verwenden. Offline-Cache: nach vollständiger Erstinstallation über HTTPS oder localhost kann der Browser die statische Anwendung und Beispiele ohne Netzwerk erneut öffnen. Die UI zeigt die Cache-Bereitschaft; Browser können Cache und lokale Projekte bei Speicherbereinigung löschen. Android-Wrapper integriert; signierter Debug-Build 0.2.5-dev mit APK-Integritätsprüfung und Android Lint bestanden. Installation von 0.2.4-dev in API-36/37-Emulatoren erfolgreich; elektrische Laufzeit- und Geräteabnahme offen. Offline-Kaltstart wird in CI geprüft.
+
+## Android (Entwicklerversion)
+
+Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.12-dev. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
+```sh
+bash scripts/build.sh
+cd android
+gradle :app:assembleDebug :app:assembleDebugAndroidTest
+```
+APK: `android/app/build/outputs/apk/debug/app-debug.apk`. CI baut und prüft Debug-Signatur; Emulator-Tests auf API 36 und 37, optional API 38 via workflow_dispatch. kein veröffentlichter Release-Key. Dateiimport und Export im Zusatzpanel über Android Storage Access Framework mit asynchronem ContentResolver-Zugriff, 2 MiB Importlimit, striktem UTF-8 und 32 MiB Exportlimit. Instrumentation prüft echte Provider-Dateiinhalte mit simuliertem Picker-Ergebnis; der OEM-Dateidialog bleibt separat zu testen. Upstream-interne Download-/Audio-Funktionen noch nicht auf Android validiert. Der Instrumentationstest wird in CI ausgeführt und kann auf einem angeschlossenen Gerät mit `gradle :app:connectedDebugAndroidTest` ausgeführt.
+
+Lokale Projekte sind nicht für Cloud-Backup oder Geräteübertragung vorgesehen. Bei einem WebView-Renderer-Ausfall wird eine Wiederherstellungsansicht angeboten; nicht gespeicherte Änderungen können verloren gehen. Unabhängige Projektdateien exportieren.
+
+Projektbackup: versioniertes JSON, max. 2 MiB, Merge ohne Überschreiben; Konflikte werden vor dem Schreiben abgelehnt. Android verwendet dieselbe native Dateischnittstelle. Browser- und Android-Abnahme der neuen Funktionen stehen aus.
+
+Vierkanal-Oszilloskop: synchrone Spannungsdifferenzen an 1–4 Zweipolen, 1–1000 ms, Einzelaufnahme mit Sofortstart oder CH1-Flankentrigger (steigend/fallend, einstellbarer Pegel), lineare Interpolation an Trigger und Fensterende, gemeinsamer Maßstab und CSV. Kein Pretrigger, keine kontinuierliche Aufnahme, keine automatische Knotenspannungsmessung. Einzelmessgerät und Mehrkanaloszilloskop dürfen nicht gleichzeitig aufnehmen. Unit- und Browserabnahme vorbereitet.
+
+## Vollständiger Beispielkatalog
+
+Alle 373 Schaltplandateien der gepinnten CircuitJS1-Version (367 Menüeinträge, 366 unterschiedliche gelistete Dateien, sieben technische/nicht gelistete) plus drei eigene Referenzschaltungen. Der Build inventarisiert Kategorien, Aliase, Format, Datensatztypen, Dateigröße und SHA-256, vergleicht jede Datei mit dem Upstream und integriert den Katalog in den Offline-Cache und die APK. Separater CI-Job prüft jede Datei auf Import und erneuten Export; dies ersetzt keine vollständige elektrische Validierung oder interaktive Tests. VoltSim-Funktionsanalogien sind eigenständige GPL-Schaltungen aus CircuitJS1, nicht die proprietären Originaldateien. Siehe docs/voltsim-examples.md.
+
+Offline-Galerie: Karten mit lokal erzeugten vereinfachten Layoutvorschauen, Suche, Kategorie-/Herkunftsfilter, Favoriten im lokalen Speicher und direkter Schaltungsimport. 376 gebündelte Schaltungen; kein VoltSim-Serverzugriff. Listenansicht bleibt verfügbar. Favoriten sind nicht Teil des bisherigen Projektbackups.
+
+Galerievorschau mit vereinfachten Standardsymbolen für R/C/L/D/Spannungsquelle/Masse und originalen XML-Leitungsverläufen; komplexe Bauteile weiterhin generisch. Keine exakte Netzlistenvisualisierung.
+
+Technische Galerieinformationen: deutsche Kategorie für alle Beispiele, 15 individuell verfasste Erläuterungen mit theoretischen Sollwerten, sonst Kategoriehinweise; Datensatzinventar statt ungeprüfter Bauteilzählung. Numerische CI-Prüfung der Upstream-Schaltungen Ohmsches Gesetz, Spannungsteiler und Wheatstone-Brücke ergänzt.
+
+Originaldaten-Archiv: eigene/freigegebene Exportdateien lokal und bytegenau speichern, SHA-256, Quellangabe, Containererkennung und binärer Re-Export. Keine Originaldaten der VoltSim-Online-Galerie vorinstalliert; unbekannte Formate nicht simulierbar. Archiv separat sichern.
+
+Originalarchiv: KiCad-Schaltplananalyse (Symbole, Werte, Positionen, Leitungen, Knoten und Labels). VoltSim 1.0.6 unterstützt laut Hersteller KiCad-Export. Keine automatische Schaltungskonvertierung; Hierarchie, Pins und Netzzuordnung nicht rekonstruiert. Tests mit selbst erstellten Fixtures.
+
+VSP-Schema 1 / Serialisierung 1 erkannt; lokaler Decoder mit ausdrücklich bereitgestelltem autorisiertem Schlüssel (kein integrierter Anwendungsschlüssel). Begrenzter Konverter für idealisierte unverzweigte R/L/C-Wechselstromkreise aus entschlüsseltem JSON. Originale bleiben im Archiv; keine automatische Übernahme nicht unterstützter Modelle oder Scope-Konfiguration.
+
+VSP-Geometrieanalyse: geroutete Leitungen einschließlich Zwischenpunkten, Bauteil-/Modellinventar, geometrische Gruppen und Scope-UUIDs. Mehrpolige Bauteile werden als unaufgelöst gekennzeichnet; keine stillschweigende Netzlistenrekonstruktion oder PWM-Motor-Konvertierung.
+
+Experimenteller VSP-OPV-Regler-Adapter: strikte 7-Knoten-Topologie, beobachtete Orientierung und Parameterprüfung. Pin-/Rail-Zuordnung abgeleitet, BJT-Standardmodell und OPV-GBW angenommen. Export nur als Prüfkandidat; keine pauschale Kompatibilitätsfreigabe.
+
+Experimenteller VSP-PWM-Adapter für eine explizite 11-Knoten-Topologie mit NE555, MOSFET, Potentiometer und Motor. Neu angeordnete Netzlabels statt Original-Layout; Pin- und Motorannahmen ausgewiesen. Keine Freilaufdiode ergänzt. Elektrische Originalabnahme offen.
+
+Einheitlicher experimenteller VSP-Import mit Topologieerkennung, direktem Öffnen im pausierten Editor und Konvertierungsbericht (SHA-256, UUID-Ziele, ursprüngliche Scope-Codes). Keine automatische Messgrößenzuordnung oder allgemeine VSP-Kompatibilität.
+
+Experimenteller Passivnetz-Adapter für explizit geerdete R/L/C-Netze mit einer idealen DC-/Sinusquelle und Verzweigungen. Geroutete Leitungen, Knotengruppen und Portzuordnungen im Bericht; mehrdeutige Kreuzungen und offene/getrennte Zweige werden abgelehnt. Keine universelle VSP-Kompatibilität.
+
+Scope-Eigenschaftscodes 0 = Spannung (V), 3 = Strom (A) anhand der bereitgestellten VoltSim-APK 0.3.20.2 nachgewiesen. Konvertierungsbericht zeigt Messgrößen und Einheiten; automatische Aufnahme noch nicht konfiguriert.
+
+Vierkanal-Scope: U/I-Auswahl, getrennte V-/A-Skalen, CSV mit Einheiten, automatische VSP-Kanalzuordnung nach Prüfung der geladenen Engine-Datensätze. Aufnahme wird nicht automatisch gestartet. Unbekannte Zuordnungen bleiben offen.
+
+Synchrone AC-Auswertung am selben Zweipol: P/S/PF im Messfenster, Grundschwingung f, φ, |Z|, R/X, P₁/Q₁/S₁ aus zeitgewichteter Sinusanpassung. Qualitätsgrenzen für Frequenz, Abtastung und Residuum; keine Blindleistungsbehauptung bei nichtstationären/verzerrten Signalen.
+
+Relativer Phasenvergleich für beliebige synchron erfasste Kanäle mit wählbarer Referenz und Qualitätsprüfung (auch reine Stromaufnahmen). Keine Leistungsberechnung über unterschiedliche Messstellen.
+
+Erweitertes VSP-Modellinventar für 26 zusätzliche Datensatztypen, einschließlich JFET/DIAC/Triode, Optokoppler, LED-Matrix, Logikgatter und Netznamen. Netznamen werden als separate Kandidatengruppen dokumentiert, nicht automatisch elektrisch verbunden. Kein Kompatibilitätsversprechen für nicht konvertierte Bauteile.
+
+Experimenteller Relaxationsnetz-Konverter für DIAC- und Funkenstrecken-Originalfamilien. Strenge 6-Knoten-Prüfung, übernommene Schwellenschalter-/LED-Parameter, Modellannahmen und Messgerät-Ersatz dokumentiert. Nur Simulation.
+
+Experimenteller JFET-Vergleichsadapter mit sieben Knoten, expliziter Gate-Source-Verbindung, belastetem Spannungsteiler und zwei Strommesszweigen. Modellannahme Kn=beta und Messgeräte-Idealisierung dokumentiert.
+
+Experimentelle Trioden-/Optokoppler-Adapter: strikte sieben Knotengruppen, getrenntes Ausgangsnetz, dokumentierte Standardkennlinien, Pot-Endlagen und Lampenparameter. Keine physikalische Isolationsfreigabe.
+
+Experimentelle 555-Frequenzmess- und FM-Detektor-Adapter; Frequenzanzeige nach Scope-Aufnahme, HF-Zeitschritt begrenzt, statisch belegte Trimmer-Teilkapazitäten (fixierter Ersatz, invertierte Grenzen unverändert).
+
+Experimenteller LED-Bar-Konverter: sechs Einzel-LEDs mit separaten Widerständen und Zenerzweigen, übernommene Farbe/Helligkeit und dokumentiertes Ersatzmodell.
+
+Experimenteller Matrixadapter mit exakter Namensnetzauflösung, 8x8 LEDArray, gekoppeltem DPDT und neun Logikgattern. Modellannahmen und Originalnamen im Bericht.
+
+Diskreter Regler-Kandidat mit expliziter BJT-Pinzuordnung, benannten in/gnd/out-Netzen und optionaler konservativer Kreuzungsprüfung. Keine garantierte 5-V-Regelung.
+
+Lokaler elektrischer Regler-Prüfstand: `docs/regulator-validation.md` (statische Versorgung/Last, CSV, Messintegrität, Zeitschrittvergleich, keine Originalgleichheitsbehauptung).

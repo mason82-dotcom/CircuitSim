@@ -1,0 +1,7 @@
+# DC-Abnahme handelsüblicher Halbleiter
+
+Isolierter Prüfzweig auf Basis von 3263cee. Der Haupt-PR bleibt unverändert. Drei Arbeitspunkte pro Kandidat: gesperrt, Übergangsbereich, leitend. 5 V Versorgung (Vorzeichen gemäß Polarität), 1 kΩ Last, BJT 10 kΩ Steuerwiderstand, FET 1 kΩ. Die reale CircuitJS-Messung verwendet das bestehende stabilisierte Zeitfenster 5–6 ms samt Widerstandsstrom- und Quellenprüfungen. ngspice löst einen unabhängigen DC-Arbeitspunkt der **abgebildeten reduzierten Parameter**, mit externen Serienwiderständen und 26,85 °C. Gate-/Body-Dioden und Temperatureffekte sind nicht gleichgesetzt. Ein Spannungsteiler ist Positivkontrolle der Referenz.
+
+Abweichungsschwellen (vor dem Lauf festgelegt): Laststrom max(20 µA, 5 %), Steuerstrom max(5 µA, 10 %), Spannungen max(20 mV, 5 %). Jeder fehlende Arbeitspunkt oder nicht bestandene Vergleich sperrt die Prüfung. Keine nachträgliche Toleranzanpassung. Alle Einzelfälle, Netlisten, ngspice-Ausgaben, Fehler und Messdifferenzen werden abgelegt. Das Resultat ist keine Herstellerfreigabe und kein Vergleich mit der vollständigen Qucs-Quelle oder originalen SPICE-Karte. Insbesondere Hochstrom-, Schalt-, Temperatur- und Durchbruchverhalten bleiben offen.
+
+Der Push-Workflow ist auf den Prüfzweig beschränkt; der allgemeine CI-Push-Trigger ignoriert diesen Prüfzweig, um doppelte Vollabnahmen zu vermeiden. Erst nach fachlicher Bewertung des Berichts soll die Prüfroutine in den Hauptentwicklungszweig übernommen werden.

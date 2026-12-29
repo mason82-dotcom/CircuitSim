@@ -1,0 +1,49 @@
+name: Commercial semiconductor DC comparison
+on:
+  push:
+    branches:
+      - test/commercial-spice-dc
+      - main
+  pull_request:
+    branches:
+      - main
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install independent SPICE reference
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ngspice
+          ngspice --version
+      - name: Build pinned CircuitSim
+        run: bash scripts/build.sh
+      - name: Install Chromium
+        working-directory: .engine/ts
+        run: npx playwright install --with-deps chromium
+      - name: Compare mapped models at three DC points
+        run: |
+          bash scripts/serve.sh > /tmp/circuitsim-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/ >/dev/null
+          set +e
+          node tests/commercial-spice-dc.mjs
+          COMPARE_STATUS=$?
+          node tests/commercial-cutoff-diagnostic.mjs
+          DIAG_STATUS=$?
+          if (( COMPARE_STATUS != 0 || DIAG_STATUS != 0 )); then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-commercial-spice-dc
+          path: test-results/commercial-spice-dc/
+          if-no-files-found: warn

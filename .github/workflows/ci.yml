@@ -1,0 +1,269 @@
+name: CircuitSim CI
+on:
+  push:
+    # The active bootstrap branch has an open PR; validate the PR merge
+    # revision instead of running the same full matrix again on every push.
+    branches-ignore:
+      - feature/circuitsim-bootstrap
+      - test/commercial-spice-dc
+      - test/power-mosfet-dc
+      - test/power-mosfet-switching
+      - test/power-mosfet-coupled
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      preview_android18:
+        description: 'Also run Android 18 Beta compatibility (if image available)'
+        type: boolean
+        default: false
+# Superseded automated runs on the same ref cannot release a newer revision.
+# Keep independent manual diagnostics and main-branch release evidence.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate scripts
+        run: for script in scripts/*.sh; do bash -n "$script" || exit 1; done
+      - name: SDK and APK verifier regression tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
+      - name: Build and unit tests
+        run: bash scripts/build.sh
+      - name: Browser installation
+        working-directory: .engine/ts
+        run: npx playwright install --with-deps chromium
+      - name: Upstream simulator regression suite
+        working-directory: .engine/ts
+        run: npm run test:app -- --dist capac.txt lrc.txt fullrect-sc.txt
+      - name: Prepare corresponding source
+        run: |
+          mkdir -p source/upstream source/circuitsim
+          git -C .engine archive HEAD | tar -x -C source/upstream
+          git archive HEAD | tar -x -C source/circuitsim
+          cp .engine/ts/circuitjs.html source/upstream/ts/circuitjs.html
+          cp .engine/ts/main.ts source/upstream/ts/main.ts
+          cp .engine/ts/CapacitorElm.ts source/upstream/ts/CapacitorElm.ts
+          cp .engine/ts/DiodeElm.ts source/upstream/ts/DiodeElm.ts
+          cp .engine/ts/JSInterface.ts source/upstream/ts/JSInterface.ts
+          cp .engine/ts/{Menus,CirSim}.ts source/upstream/ts/
+          cp .engine/ts/AnalogSwitchElm.ts source/upstream/ts/AnalogSwitchElm.ts
+          cp .engine/ts/{ProbeElm,AmmeterElm,CircuitSimMeterWindow}.ts source/upstream/ts/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CircuitSim-web
+          path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CircuitSim-source
+          path: source/
+          if-no-files-found: error
+  browser-acceptance:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [core, digital, analog, charge]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: CircuitSim-web
+          path: dist
+      - name: Install pinned Playwright
+        run: |
+          git clone --no-checkout https://github.com/pfalstad/circuitjs1.git .engine
+          git -C .engine checkout --detach "$(cat upstream.lock)"
+          cd .engine/ts
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Real engine and UI acceptance
+        env:
+          ACCEPTANCE_SHARD: ${{ matrix.shard }}
+        run: |
+          bash scripts/serve.sh > /tmp/circuitsim-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/ >/dev/null
+          node scripts/run-browser-acceptance.mjs "$ACCEPTANCE_SHARD"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-acceptance-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: error
+  acceptance-ledger:
+    needs: [build, browser-acceptance]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: CircuitSim-acceptance-*
+          path: acceptance-shards
+          merge-multiple: false
+      - name: Collect and verify every browser suite
+        run: node scripts/collect-browser-acceptance.mjs
+      - name: Generate per-variant native acceptance ledger
+        if: always()
+        run: node scripts/native-coverage.mjs --release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-test-results
+          path: test-results/
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-latest
+    needs: [build, browser-acceptance, acceptance-ledger]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: CircuitSim-web
+          path: dist
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK 37.0 using Android CLI
+        run: bash scripts/android-sdk.sh platform
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-Android-SDK-evidence
+          path: android-sdk-results/
+          if-no-files-found: warn
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+      - name: Build debug APK and instrumentation APK
+        working-directory: android
+        run: gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Verify APK signature, manifest and offline assets
+        run: |
+          mkdir -p android-apk-results
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK" | tee android-apk-results/signature.txt
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$APK" | tee android-apk-results/badging.txt
+          python3 scripts/verify-apk.py "$APK" dist android-apk-results/badging.txt | tee android-apk-results/verification.json
+          test -s android-apk-results/verification.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-Android-APK-evidence
+          path: android-apk-results/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CircuitSim-Android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CircuitSim-Android-instrumentation
+          path: android/app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+      - name: Android lint (release gate)
+        working-directory: android
+        run: gradle --no-daemon --stacktrace :app:lintDebug
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-Android-lint
+          path: android/app/build/reports/lint-results-debug.*
+          if-no-files-found: warn
+  emulator:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(inputs.preview_android18 == true && '[36,37,38]' || '[36,37]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: CircuitSim-Android-debug
+          path: apks/app
+      - uses: actions/download-artifact@v4
+        with:
+          name: CircuitSim-Android-instrumentation
+          path: apks/test
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Enable KVM
+        run: |
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Install SDK and run offline instrumentation
+        env:
+          API: ${{ matrix.api }}
+        run: bash scripts/android-emulator-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-Android-API-${{ matrix.api }}-evidence
+          path: android-test-results/
+          if-no-files-found: warn
+  catalog-audit:
+    needs: [build, browser-acceptance, acceptance-ledger]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: CircuitSim-web
+          path: dist
+      - name: Install pinned upstream Playwright
+        run: |
+          git clone --no-checkout https://github.com/pfalstad/circuitjs1.git .engine
+          git -C .engine checkout --detach "$(cat upstream.lock)"
+          cd .engine/ts
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Audit every packaged example import
+        run: |
+          bash scripts/serve.sh >/tmp/circuitsim-catalog-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          node tests/catalog-audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CircuitSim-example-catalog-audit
+          path: test-results/catalog-audit.json
+          if-no-files-found: warn
