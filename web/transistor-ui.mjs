@@ -5,6 +5,8 @@ import {commercialModels,inspectManufacturerFile} from './commercial-models.mjs'
 import {powerModels,makePowerBench} from './power-mosfet.mjs';
 import {powerChargeModels,makePowerChargeFixture} from './power-mosfet-charge.mjs';
 import {makePowerDynamicsDemo} from './power-mosfet-dynamics.mjs';
+import {makePowerMillerDemo} from './power-mosfet-miller.mjs';
+const dynamicsDemo=(part,mode)=>mode.startsWith('miller-')?makePowerMillerDemo(part,mode):makePowerDynamicsDemo(part,mode);
 import {deriveFixedCapacitances} from './transistor-capacitance.mjs';
 import {makeSubcircuitBench} from './transistor-subckt.mjs';
 import {setupNonlinearCapacitance} from './nonlinear-capacitance-ui.mjs';
@@ -53,14 +55,15 @@ export function setupTransistors({replaceCircuit,report,download}){
  }catch(e){powerInfo.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}};
  $('power-charge-report').onclick=guarded(()=>{const m=powerChargeModels().find(m=>m.part===powerSelect.value);if(!m)throw Error('Typ auswählen');download(m.part+'-charge-source.json',JSON.stringify({...m,laws:Object.fromEntries(Object.entries(m.laws).map(([k,l])=>[k,l.points]))},null,2)+'\n','application/json');});
  $('power-dynamics-load').onclick=async()=>{const button=$('power-dynamics-load');button.disabled=true;try{
- const mode=$('power-dynamics-mode').value,b=makePowerDynamicsDemo(powerSelect.value,mode);
+ const mode=$('power-dynamics-mode').value,b=dynamicsDemo(powerSelect.value,mode);
  if(!confirm('Aktuelle Schaltung durch dynamischen Leistungs-MOSFET-Prüfaufbau ersetzen?'))return;
- await replaceCircuit(b.circuit);powerInfo.textContent=b.part+' · '+(b.coupled?'Gekoppelte Diode und MOSFET, TT='+b.tt+' s':mode==='switching'?'Schaltvorgang mit gekoppelten Teilkapazitäten':'Dioden-Kommutierung, TT='+b.tt+' s')+' · experimentelle Reduktion; Start drücken.';
+ await replaceCircuit(b.circuit);powerInfo.textContent=b.part+' · '+(b.coupled?'Gekoppelte Diode und MOSFET, TT='+b.tt+' s':mode==='switching'?'Schaltvorgang mit gekoppelten Teilkapazitäten':'Dioden-Kommutierung, TT='+b.tt+' s')+(b.miller?' · Nichtlineares Miller-Hilfsnetz; Hilfsnetzenergie ist keine reale Verlustwärme':'')+' · experimentelle Reduktion; Start drücken.';
  }catch(e){powerInfo.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}};
  $('power-dynamics-report').onclick=guarded(()=>{
- const b=makePowerDynamicsDemo(powerSelect.value,$('power-dynamics-mode').value);
+ const b=dynamicsDemo(powerSelect.value,$('power-dynamics-mode').value);
  const points=b.laws?Object.fromEntries(Object.entries(b.laws).map(([k,l])=>[k,l.points])):{D1:b.law.points};
- download(b.part+'-dynamics-model.json',JSON.stringify({...b,laws:undefined,law:undefined,points},null,2)+'\n','application/json');
+ const aux=b.miller?{...b.aux,law:undefined,circuit:undefined}:undefined;
+ download(b.part+'-dynamics-model.json',JSON.stringify({...b,laws:undefined,law:undefined,auxLaws:undefined,...(b.miller?{aux}:{}),points},null,2)+'\n','application/json');
  });
  let manufacturerResult=null,scanGeneration=0;
  const manufacturerFile=$('manufacturer-file'),manufacturerCards=$('manufacturer-card'),manufacturerStatus=$('manufacturer-status'),manufacturerBlocked=$('manufacturer-blocked'),manufacturerLoad=$('manufacturer-load');

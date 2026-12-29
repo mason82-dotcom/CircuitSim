@@ -36,7 +36,9 @@ jobs:
           isolated=$?
           CIRCUITSIM_COUPLED_MILLER=1 node tests/power-mosfet-dynamics-browser.mjs
           coupled=$?
-          if [ "$isolated" -ne 0 ] || [ "$coupled" -ne 0 ]; then exit 1; fi
+          CIRCUITSIM_MILLER_UI=1 node tests/power-mosfet-coupled-ui.mjs
+          ui=$?
+          if [ "$isolated" -ne 0 ] || [ "$coupled" -ne 0 ] || [ "$ui" -ne 0 ]; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

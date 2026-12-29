@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {powerModels} from './power-mosfet.mjs';
 import {spiceNumber} from './transistor-library.mjs';
-import {depletionC,depletionQ,makePowerCoupledRecoveryBench,switchingReferenceDeck} from './power-mosfet-dynamics.mjs';
+import {depletionC,depletionQ,makePowerCoupledRecoveryBench,switchingReferenceDeck,periodicCoupledDemo} from './power-mosfet-dynamics.mjs';
 import {createCapacitanceLaw} from './nonlinear-capacitance.mjs';
 const need=(v,msg)=>{if(!v)throw Error(msg);};
 const names=['D2','D3','RL','FI2','EV16','CAP','FI1','RCAP','D4'];
@@ -111,4 +111,9 @@ export function millerPowerTerms(z,RL,RCAP){
  const values={portW,mirrorW,senseW,resistorW,diodeW,esrW};
  need(Object.values(values).every(Number.isFinite),'Invalid Miller power evidence');
  return values;
+}
+
+export function makePowerMillerDemo(part,mode='miller-source'){
+ need(['miller-source','miller-zero-tt'].includes(mode),'Unknown Miller demo');
+ return {...periodicCoupledDemo(makeCoupledMillerBench(part,mode.slice(7))),scope:'Periodic nominal-temperature reduced channel and source-based Miller network; artificial auxiliary loss excluded from physical thermal estimate; no manufacturer equivalence'};
 }

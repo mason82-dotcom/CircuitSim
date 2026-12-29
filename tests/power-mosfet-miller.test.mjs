@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {powerModels} from '../web/power-mosfet.mjs';
-import {millerSource,makeMillerBench,millerReferenceDeck,millerCharge,makeCoupledMillerBench,coupledMillerReferenceDeck,millerPowerTerms} from '../web/power-mosfet-miller.mjs';
+import {millerSource,makeMillerBench,millerReferenceDeck,millerCharge,makeCoupledMillerBench,coupledMillerReferenceDeck,millerPowerTerms,makePowerMillerDemo} from '../web/power-mosfet-miller.mjs';
 test('all five source networks preserve nine original elements and exact controlled-source mapping',()=>{
  for(const {part} of powerModels()){
   const m=millerSource(part),b=makeMillerBench(part);
@@ -43,4 +43,17 @@ test('Miller ideal-source power is not counted as physical loss',()=>{
  assert.equal(p.mirrorW+p.resistorW+p.diodeW+p.esrW,0);
  const q=millerPowerTerms({...z,di:5,gi:0,n10:5,i1:-.002,i2:-.001},1,1);
  assert.equal(q.portW,-.015);
+});
+
+test('coupled Miller editor demo preserves all five charge tables and uses two native pulse rails',()=>{
+ for(const {part} of powerModels())for(const mode of ['miller-source','miller-zero-tt']){
+  const b=makePowerMillerDemo(part,mode);
+  assert.equal(b.tt,mode==='miller-source'?b.charge.TT:0);
+  assert.equal(b.periodic,true);assert.equal(b.miller,true);
+  assert.equal((b.circuit.match(/<R [^>]*wf="5"/g)||[]).length,2);
+  assert.equal((b.circuit.match(/<c [^>]*csCv="/g)||[]).length,5);
+  assert.equal((b.circuit.match(/<CCCS /g)||[]).length,2);
+  assert.doesNotMatch(b.circuit,/<ExtVoltage/);
+ }
+ assert.throws(()=>makePowerMillerDemo('IRFZ44N','invalid'));
 });

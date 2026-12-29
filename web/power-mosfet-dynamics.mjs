@@ -141,19 +141,22 @@ export function recoveryReferenceDeck(b,{commute=b.tCommute,file='trace.dat'}={}
  ...controlLines(b.dt,b.end,file,'v(d) v(a) v(drive)')].join('\n')+'\n';
 }
 
-/** Standalone editor demo: no external API signal required. Periodic excitation,
- * not the exact single-shot acceptance trace. */
-export function makePowerDynamicsDemo(part,mode='switching'){
- need(['switching','source','zero-tt','coupled-source','coupled-zero-tt'].includes(mode),'Unknown dynamic demo');
- if(mode.startsWith('coupled-')){
-  const b=makePowerCoupledRecoveryBench(part,mode.slice(8)),period=b.end;
+export function periodicCoupledDemo(b){
+  need(b.coupled&&b.end>0,'Missing coupled fixture');
+  const period=b.end;
   const rail=(x,low,high,delay,width)=>'<R '+attrs({x,f:4,wf:5,fr:1/period,maxv:high-low,bias:low,dutyCycle:width/period,phaseShift:2*Math.PI*(1-(delay+b.edge/2)/period),riseTime:b.edge})+'/>';
   const gate=/<ExtVoltage[^>]*nm="POWER_GATE"[^>]*\/>/,supply=/<ExtVoltage[^>]*nm="POWER_SUPPLY"[^>]*\/>/;
   need(gate.test(b.circuit)&&supply.test(b.circuit),'Missing coupled source');
   // Supply returns low during the final 50 ns before the next cycle.
   const circuit=b.circuit.replace(gate,rail('320 64 320 32',0,b.gate,b.tOn,b.tOff-b.tOn)).replace(supply,rail('96 64 96 32',b.forwardSupply,b.supply,b.tCommute,b.end-b.tCommute-b.edge));
   return {...b,circuit,demo:true,periodic:true};
- }
+}
+
+/** Standalone editor demo: no external API signal required. Periodic excitation,
+ * not the exact single-shot acceptance trace. */
+export function makePowerDynamicsDemo(part,mode='switching'){
+ need(['switching','source','zero-tt','coupled-source','coupled-zero-tt'].includes(mode),'Unknown dynamic demo');
+ if(mode.startsWith('coupled-'))return periodicCoupledDemo(makePowerCoupledRecoveryBench(part,mode.slice(8)));
  const b=mode==='switching'?makePowerSwitchingBench(part):makePowerRecoveryBench(part,mode);
  const sw=mode==='switching',period=b.end,delay=sw?b.tOn:b.tCommute,high=sw?b.tOff-b.tOn:b.end-b.tCommute;
  const tag=sw?'POWER_GATE':'REC_DRIVE',phase=2*Math.PI*(1-(delay+b.edge/2)/period);
