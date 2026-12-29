@@ -55,7 +55,7 @@ export function setupTransistors({replaceCircuit,report,download}){
  $('power-dynamics-load').onclick=async()=>{const button=$('power-dynamics-load');button.disabled=true;try{
  const mode=$('power-dynamics-mode').value,b=makePowerDynamicsDemo(powerSelect.value,mode);
  if(!confirm('Aktuelle Schaltung durch dynamischen Leistungs-MOSFET-Prüfaufbau ersetzen?'))return;
- await replaceCircuit(b.circuit);powerInfo.textContent=b.part+' · '+(mode==='switching'?'Schaltvorgang mit gekoppelten Teilkapazitäten':'Dioden-Kommutierung, TT='+b.tt+' s')+' · experimentelle Reduktion; Start drücken.';
+ await replaceCircuit(b.circuit);powerInfo.textContent=b.part+' · '+(b.coupled?'Gekoppelte Diode und MOSFET, TT='+b.tt+' s':mode==='switching'?'Schaltvorgang mit gekoppelten Teilkapazitäten':'Dioden-Kommutierung, TT='+b.tt+' s')+' · experimentelle Reduktion; Start drücken.';
  }catch(e){powerInfo.textContent=String(e.message??e);report(e);}finally{button.disabled=false;}};
  $('power-dynamics-report').onclick=guarded(()=>{
  const b=makePowerDynamicsDemo(powerSelect.value,$('power-dynamics-mode').value);

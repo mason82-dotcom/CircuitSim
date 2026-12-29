@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {powerModels} from '../web/power-mosfet.mjs';
 import {switchingSteps,recoverySteps,makePowerSwitchingBench,makePowerRecoveryBench,switchingReferenceDeck,recoveryReferenceDeck,diodeQ,rampFraction,makePowerCoupledRecoveryBench} from '../web/power-mosfet-dynamics.mjs';
-import {thermalFromMeasuredLoss} from '../web/power-mosfet-thermal.mjs';
+import {thermalFromMeasuredLoss,thermalFromLossTrace} from '../web/power-mosfet-thermal.mjs';
 import {checkTrace,switchingMetrics,recoveryMetrics,waveformRms,traceAt} from '../web/power-mosfet-dynamics-analysis.mjs';
 
 const coupledOnly=process.env.CIRCUITSIM_COUPLED_DIFFUSION==='1';
@@ -75,6 +75,7 @@ function audit(b,data,kind){
  const cv=z=>sw?[z.gi-z.si,z.gi-z.di,z.d-z.a]:[z.d-z.a];
  const analytic=(k,v)=>k==='GS'?b.charge.Cgs*v:k==='GD'?b.charge.Cgd*v:diodeQ(b.charge,v,b.tt??0);
  const first=a[0],last=a.at(-1),q0=names.map((k,i)=>analytic(k,first.cv[i])),sums=names.map(()=>0),maxQ=names.map(()=>0),maxSpan=names.map(()=>0),maxNativeQ=names.map(()=>0);
+ const lossIntervals=[];
  let maxOhm=0,maxKcl=0,maxPins=0,minStep=Infinity,maxStep=0,terminalJ=0,terminalAbsJ=0,resistorJ=0,channelJ=0,diodeJ=0,esrJ=0,minDissW=0;
  for(let j=0;j<a.length;j++){
   const z=a[j],I=z.res,C=z.cap,delta=differences(z),v=cv(z);
@@ -91,6 +92,7 @@ function audit(b,data,kind){
    const dt=z.t-a[j-1].t;minStep=Math.min(minStep,dt);maxStep=Math.max(maxStep,dt);
    const pTerminal=z.d*I[0]+(sw?z.g*I[1]:0),pRes=I.reduce((s,x,i)=>s+(i>=(sw?2:1)?x*x*rv[i]:0),0),pChannel=sw?(z.di-z.si)*z.channel:0,pDiode=(z.a-z.d)*z.body,pEsr=C.reduce((s,x,i)=>s+x*x*z.sr[i],0);
    terminalJ+=pTerminal*dt;terminalAbsJ+=Math.abs(pTerminal)*dt;resistorJ+=pRes*dt;channelJ+=pChannel*dt;diodeJ+=pDiode*dt;esrJ+=pEsr*dt;minDissW=Math.min(minDissW,pChannel,pDiode);
+   if(b.coupled)lossIntervals.push({duration:dt,power:pRes+pChannel+pDiode+pEsr});
   }
  }
  const storedDeltaJ=laws.reduce((s,l,i)=>s+l.energy(last.cv[i])-l.energy(first.cv[i]),0),dissipatedJ=resistorJ+channelJ+diodeJ+esrJ,numericalResidualJ=terminalJ-dissipatedJ-storedDeltaJ;
@@ -99,7 +101,7 @@ function audit(b,data,kind){
   series:a.every(z=>z.sr.every((x,i)=>near(x,sw?b.sr[i]:0,1e-12))),
   charge:maxQ.every((x,i)=>x<=Math.max(1e-19,maxSpan[i]*.01)),nativeCharge:maxNativeQ.every((x,i)=>x<=Math.max(1e-20,maxSpan[i]*1e-6)),
   energy:minDissW>=-1e-8&&numericalResidualJ>=-Math.max(1e-11,terminalAbsJ*.01)&&numericalResidualJ<=Math.max(1e-9,terminalAbsJ*.15)};
- return {checks,evidence:{samples:a.length,measuredDurationS:last.t-first.t,minStep,maxStep,maxOhm,maxKcl,maxPins,maxQ,maxSpan,maxNativeQ,terminalJ,terminalAbsJ,resistorJ,channelJ,diodeJ,esrJ,dissipatedJ,storedDeltaJ,numericalResidualJ,minDissW}};
+ return {checks,lossIntervals,evidence:{samples:a.length,measuredDurationS:last.t-first.t,minStep,maxStep,maxOhm,maxKcl,maxPins,maxQ,maxSpan,maxNativeQ,terminalJ,terminalAbsJ,resistorJ,channelJ,diodeJ,esrJ,dissipatedJ,storedDeltaJ,numericalResidualJ,minDissW}};
 }
 async function switching(context,b){
  const name=b.part+'-sw-'+(b.coupled?b.profile+'-':'')+b.dt,rec={part:b.part,kind:'switching',profile:b.profile,tt:b.tt,dt:b.dt,edge:b.edge,pass:false};
@@ -135,6 +137,9 @@ async function switching(context,b){
     commutationWaveforms:rm.d<=.25&&rm.a<=.01});
    const thermal=thermalFromMeasuredLoss(auditResult.evidence,{ambient:25,branches:[{R:2,tau:1e-3}]});
    rec.thermal={...thermal,rows:undefined};rec.checks.thermalEnergy=thermal.energyCheck;
+   const traceThermal=thermalFromLossTrace(auditResult.lossIntervals,auditResult.evidence,{ambient:25,branches:[{R:2,tau:1e-3},{R:1,tau:10e-6}]});
+   await writeFile(root+'/'+name+'-thermal.json',JSON.stringify({scope:traceThermal.scope,branches:[{R:2,tau:1e-3},{R:1,tau:10e-6}],...traceThermal}));
+   rec.thermalTrace={...traceThermal,rows:undefined};rec.checks.thermalTrace=traceThermal.energyCheck;
   }
   rec.pass=Object.values(rec.checks).every(Boolean);
  }catch(e){rec.error=String(e.message??e);}

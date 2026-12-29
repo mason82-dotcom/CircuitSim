@@ -106,3 +106,13 @@ test('coupled commutation keeps one physical diode and the full channel network'
   assert.match(deck,/Vsup sup 0 PWL/);assert.ok(deck.includes('TT='+b.tt+')'));assert.ok(deck.includes('i(Vchannel) v(a) v(sup)'));
  }
 });
+
+test('coupled editor demo contains two native synchronized periodic rails and no external source',()=>{
+ for(const mode of ['coupled-source','coupled-zero-tt']){
+  const b=makePowerDynamicsDemo('IRFZ44N',mode);
+  assert.equal(b.tt,mode==='coupled-source'?b.charge.TT:0);
+  assert.equal((b.circuit.match(/<R [^>]*wf="5"/g)||[]).length,2);
+  assert.doesNotMatch(b.circuit,/<ExtVoltage/);
+  assert.equal(b.periodic,true);
+ }
+});
