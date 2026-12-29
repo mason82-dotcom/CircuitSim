@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-io-electrical.json',[['LogicInputElm',5,'binary and ternary driven positions with configured voltage levels and signed loads'],['LogicOutputElm',6,'binary threshold indication and optional one-megohm input pulldown'],['ExtVoltageElm',3,'named JavaScript source at negative zero and positive voltages under load'],['VarRailElm',4,'imported native slider positions, nonzero minimum and loaded voltage']]),
  ...direct('native-bus-transceiver.json',[['BusTransceiverElm',16,'four-bit separate-pin bidirectional routing, active-low enable, loaded high-Z and independent bit patterns']]),
  ...direct('native-bus-electrical.json',[['BusLogicInputElm',16,'all 16 four-bit input words with distinct loaded outputs and nondefault logic levels'],['BusSplitterElm',16,'all 16 four-bit words, bit order and loaded individual outputs']]),
  ...direct('native-connectivity-electrical.json',[['WireElm',2,'single-bit ideal wire under signed DC load'],['RoutedWireElm',2,'bent route XML retention, signed current and isolated crossing node'],['GroundElm',4,'all four native ground symbols under load, reference voltage and XML retention'],['LabeledNodeElm',3,'same-name net continuity, signed load and different-name isolation']]),
