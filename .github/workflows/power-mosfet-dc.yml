@@ -1,8 +1,12 @@
-name: Power MOSFET static model comparison
+name: Power MOSFET DC and isolated charge comparison
 on:
   push:
     branches:
       - test/power-mosfet-dc
+      - main
+  pull_request:
+    branches:
+      - main
 permissions:
   contents: read
 jobs:
@@ -24,7 +28,7 @@ jobs:
       - name: Install Chromium
         working-directory: .engine/ts
         run: npx playwright install --with-deps chromium
-      - name: Compare 25 static points
+      - name: Compare 25 static points and 30 charge fixtures
         run: |
           bash scripts/serve.sh > /tmp/circuitsim-server.log 2>&1 &
           SERVER_PID=$!
