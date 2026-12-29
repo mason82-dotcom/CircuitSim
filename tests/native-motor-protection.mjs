@@ -32,7 +32,7 @@ try{
     rail(1088,64,'AUX',c.auxSupply);
     for(let i=0;i<3;i++){
      const y=512+i*80,x=512,ce=doc.importNode(template,true),nc=i===1;
-     for(const [k,v] of Object.entries({x:x+' '+y+' '+(x+64)+' '+y,lb:i===2?'Q2':'Q1',ron:c.auxRon,roff:c.auxRoff,f:nc?6:4,ip:nc||i===2?1:0}))ce.setAttribute(k,String(v));
+     for(const [k,v] of Object.entries({x:x+' '+y+' '+(x+64)+' '+y,lb:i===2?'Q2':'Q1',ron:c.auxRon,roff:c.auxRoff,f:nc?6:4,ip:nc?0:1}))ce.setAttribute(k,String(v));
      doc.documentElement.appendChild(ce);parts.push(label(x,y,'AUX'),label(x+64,y,'A'+i));resistor(800,y,'A'+i,'REF',c.auxLoad);
     }
     parts.push(add('g','1200 800 1200 816',0,''),label(1200,800,'REF'));
@@ -66,12 +66,14 @@ try{
     if(predicted===null&&heat.some(h=>h>c.i2t))predicted=z.t;
    }
    const pre=a.filter(z=>z.t>5*c.dt&&(trip===null||z.t<trip.t-5*c.dt)),post=trip?a.filter(z=>z.t>trip.t+5*c.dt):[];
+   // Native MotorProtectionSwitchElm drives its linked NO contact closed on trip.
+   // The NC contact inverts that position; an unrelated label stays open.
    const contactVoltage=closed=>c.auxSupply*c.auxLoad/(c.auxLoad+(closed?c.auxRon:c.auxRoff));
    const auxMatch=(arr,on)=>arr.length>0&&arr.every(z=>z.aux.every((x,i)=>near(x,contactVoltage(i===2?false:i===0?on:!on),1e-5)));
    const common={errors:errors.length===0&&!state.error,samples:a.length>=Math.floor(.035/c.dt)-2,ground:a.every(z=>near(z.ref,0,1e-8)),branch:a.every(z=>z.current.every((x,i)=>near(x,z.out[i]/c.Rload,1e-8))&&z.auxCurrent.every((x,i)=>near(x,z.aux[i]/c.auxLoad,1e-8)))};
    const m=state.final.motor,aux=state.final.contacts;
    const motorChecks={...common,parameters:Number(m.re)===c.Ron&&Number(m.i2)===c.i2t&&m.la==='Q1',initial:pre.length>10&&pre.every(z=>z.out.every((x,i)=>near(x,closed[i],1e-5))),timing:c.overload<0?predicted===null:!!trip&&predicted!==null&&near(trip.t,expected,4*c.dt)&&near(trip.t,predicted,4*c.dt),allPoles:c.overload<0?trip===null&&a.slice(5).every(z=>z.out.every((x,i)=>near(x,closed[i],1e-5))):post.length>10&&post.every(z=>z.out.every((x,i)=>near(x,open[i],1e-6))),state:c.overload<0?m.bl!=='true':m.bl==='true'};
-   const contactChecks={...common,parameters:aux.length===3&&aux.every((x,i)=>x.lb===(i===2?'Q2':'Q1')&&Number(x.ron)===c.auxRon&&Number(x.roff)===c.auxRoff&&(Number(x.f??0)&2)===(i===1?2:0)),initial:auxMatch(pre,true),final:c.overload<0?auxMatch(a.slice(5),true):auxMatch(post,false),state:aux.every((x,i)=>Number(x.ip??0)===(i===2?1:i===0?(c.overload<0?0:1):(c.overload<0?1:0)))};
+   const contactChecks={...common,parameters:aux.length===3&&aux.every((x,i)=>x.lb===(i===2?'Q2':'Q1')&&Number(x.ron)===c.auxRon&&Number(x.roff)===c.auxRoff&&(Number(x.f??0)&2)===(i===1?2:0)),initial:auxMatch(pre,false),final:c.overload<0?auxMatch(a.slice(5),false):auxMatch(post,true),state:aux.every((x,i)=>Number(x.ip??0)===(i===2?1:i===0?(c.overload<0?1:0):(c.overload<0?0:1)))};
    for(const [id,checks] of [['MotorProtectionSwitchElm',motorChecks],['RelayContactElm',contactChecks]])rows.push({id,...c,checks,evidence:{samples:a.length,expectedTrip:expected,integratedTrip:predicted,observedTrip:trip?.t??null,final:state.final,last:a.at(-1)},pass:Object.values(checks).every(Boolean)});
   }catch(e){for(const id of ['MotorProtectionSwitchElm','RelayContactElm'])rows.push({id,...c,pass:false,error:String(e.message??e),errors});}finally{await page.close();}
   console.log(JSON.stringify(rows.slice(-2)));
