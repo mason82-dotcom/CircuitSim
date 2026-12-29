@@ -22,6 +22,7 @@ export const shards=Object.freeze({
     "tests/native-meter-display-browser.mjs",
     "tests/native-wattmeter-legacy.mjs",
     "tests/native-stop-trigger.mjs",
+    "tests/native-push-and-testpoint.mjs",
     "tests/native-switch-electrical.mjs",
     "tests/browser.mjs",
     "tests/offline.mjs",
