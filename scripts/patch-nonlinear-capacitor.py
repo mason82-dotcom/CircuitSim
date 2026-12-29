@@ -52,6 +52,14 @@ replace('    capacitance: number;', '''    // CircuitSim charge-domain extension
         return q+(v-a)*c;
     }
     private csQ(v: number): number { return this.csIntegral(v)-this.csIntegral(0); }
+    // Committed dielectric voltage, not the terminal voltage if native
+    // ideal-capacitor loop validation inserted a series resistance.
+    csCapacitanceInfo() {
+        return this.csCurve ? {
+            voltage:this.voltdiff,charge:this.csQ(this.voltdiff),
+            seriesResistance:this.seriesResistance,current:this.current
+        } : null;
+    }
     nonLinear(): boolean { return this.csCurve!==null; }
     capacitance: number;''')
 replace('    isTrapezoidal(): boolean { return (this.flags & CapacitorElm.FLAG_BACK_EULER) === 0; }',
