@@ -71,7 +71,7 @@ try{
       return result;
      }finally{restore.reverse().forEach(fn=>fn());}
     };
-    return {params,table,posts:dut.getPostCount(),graphic:dut.isGraphicElm(),nativeType:dut.getClassName()};
+    return {params,table,restoredText:c.id==='TextElm'?dut.text:null,posts:dut.getPostCount(),graphic:dut.isGraphicElm(),nativeType:dut.getClassName()};
    },c);
    const measurements=[],words=c.id==='InstructionDisplayElm'?Array.from({length:16},(_,i)=>i):[0];
    for(const word of words){
@@ -108,8 +108,12 @@ try{
     }
     measurements.push({word,pass:noLoading&&render,sample:z,events:ev});
    }
-   const params=Object.entries(c.attrs).every(([k,v])=>k==='x'?String(setup.params.x??'').split(' ').slice(0,2).join(' ')===v.split(' ').slice(0,2).join(' '):String(setup.params[k]??(k==='ls'&&c.id==='BoxElm'?1:(k==='th'&&c.id==='InstructionDisplayElm'?2.5:defaults[k]??'')))===String(v));
-   const checks={errors:errors.length===0,params,table:c.lookup===undefined||setup.table===c.lookup,geometry:setup.posts===(c.lookup===undefined?0:4)&&setup.graphic===(c.lookup===undefined),coverage:measurements.length===words.length,render:measurements.every(x=>x.pass)};
+   // CircuitJS deliberately escapes string attributes before XMLSerializer does
+   // its own escaping. Verify that native representation and the decoded text
+   // independently; do not compare a DOM attribute directly with plain text.
+   const encodeText=v=>String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&apos;').replace(/</g,'&lt;');
+   const params=Object.entries(c.attrs).every(([k,v])=>k==='x'?String(setup.params.x??'').split(' ').slice(0,2).join(' ')===v.split(' ').slice(0,2).join(' '):String(setup.params[k]??(k==='ls'&&c.id==='BoxElm'?1:(k==='th'&&c.id==='InstructionDisplayElm'?2.5:defaults[k]??'')))===(k==='te'?encodeText(v):String(v)));
+   const checks={errors:errors.length===0,params,textRoundtrip:c.id!=='TextElm'||setup.restoredText===c.attrs.te,table:c.lookup===undefined||setup.table===c.lookup,geometry:setup.posts===(c.lookup===undefined?0:4)&&setup.graphic===(c.lookup===undefined),coverage:measurements.length===words.length,render:measurements.every(x=>x.pass)};
    rows.push({id:c.id,name:c.name,checks,evidence:{setup,measurements},pass:Object.values(checks).every(Boolean)});
   }catch(e){rows.push({id:c.id,name:c.name,pass:false,error:String(e.message??e),errors});}finally{await page.close();}
   console.log(JSON.stringify({id:c.id,name:c.name,pass:rows.at(-1).pass,checks:rows.at(-1).checks,error:rows.at(-1).error}));

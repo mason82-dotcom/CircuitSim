@@ -44,7 +44,16 @@ try{
      }catch(e){state.error=String(e.message??e);state.done=true;}
     };s.setSimRunning(true);
    },c);
-   await page.waitForFunction(()=>window.__lamp?.done,null,{timeout:120000});
+   // Wall-clock runtime scales with the number of accepted solver steps.
+   // At 2^-14 s the fixture must capture twice as many samples as at 2^-13 s.
+   // Retain every physical assertion and the fixed two-second simulation.
+   const expectedSamples=Math.ceil((c.heat+c.cooling)/c.dt);
+   const timeoutMs=Math.max(180000,30000+expectedSamples*8);
+   try{await page.waitForFunction(()=>window.__lamp?.done,null,{timeout:timeoutMs});}
+   catch(e){
+    const progress=await page.evaluate(()=>{const q=window.__lamp;return q?{samples:q.rows.length,last:q.rows.at(-1),error:q.error}:null;}).catch(()=>null);
+    throw Error('Lamp fixture wall-clock budget '+timeoutMs+' ms exhausted; expected '+expectedSamples+' samples; progress '+JSON.stringify(progress)+'; '+String(e.message??e));
+   }
    const state=await page.evaluate(async()=>{
     const w=window,s=w.CircuitJS1;s.setSimRunning(false);s.ontimestep=null;
     const q=w.__lamp;
@@ -69,7 +78,7 @@ try{
     cooling:cool.length>10&&cool.slice(1).every((z,i)=>z.temperature<=cool[i].temperature+1e-8)&&last.temperature<hot.temperature&&last.temperature>=300&&Math.abs(last.current)<1e-8,
     power:heat.every(z=>z.power>=0)&&cool.every(z=>Math.abs(z.power)<1e-8),
     roundtrip:near(rt.temperature,hot.temperature,1e-9)&&rt.voltage===c.voltage&&rt.power===c.power&&rt.warm===c.warm&&rt.cool===c.cool};
-   rows.push({...c,checks,evidence:{samples:a.length,cold,hot,last,inrushRatio:cold.current/hot.current,maxResistanceResidualOhm:maxR,maxTemperatureResidualK:maxT,restored:rt},pass:Object.values(checks).every(Boolean)});
+   rows.push({...c,checks,evidence:{samples:a.length,expectedSamples,timeoutMs,cold,hot,last,inrushRatio:cold.current/hot.current,maxResistanceResidualOhm:maxR,maxTemperatureResidualK:maxT,restored:rt},pass:Object.values(checks).every(Boolean)});
   }catch(e){rows.push({...c,pass:false,error:String(e.message??e),errors});}finally{await page.close();}
   console.log(JSON.stringify(rows.at(-1)));
  }
