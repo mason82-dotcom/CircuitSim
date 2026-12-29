@@ -19,5 +19,6 @@ export function normalizedPCM(samples,rate){
  const min=Math.min(...samples),max=Math.max(...samples),center=(min+max)/2;
  if(max===min)throw Error('Constant signal has no normalization range');
  const mult=.25*32766/(max-center),fadeLength=Math.floor(rate/20);
- return samples.map((x,i)=>Math.floor((x-center)*(i<fadeLength?i*mult/fadeLength:i>samples.length-fadeLength?(samples.length-i)*mult/fadeLength:mult)));
+ // PCM has a single integer zero, unlike JavaScript's signed zero.
+ return samples.map((x,i)=>Math.floor((x-center)*(i<fadeLength?i*mult/fadeLength:i>samples.length-fadeLength?(samples.length-i)*mult/fadeLength:mult)) || 0);
 }
