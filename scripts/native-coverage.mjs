@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-bus-transceiver.json',[['BusTransceiverElm',16,'four-bit separate-pin bidirectional routing, active-low enable, loaded high-Z and independent bit patterns']]),
  ...direct('native-bus-electrical.json',[['BusLogicInputElm',16,'all 16 four-bit input words with distinct loaded outputs and nondefault logic levels'],['BusSplitterElm',16,'all 16 four-bit words, bit order and loaded individual outputs']]),
  ...direct('native-connectivity-electrical.json',[['WireElm',2,'single-bit ideal wire under signed DC load'],['RoutedWireElm',2,'bent route XML retention, signed current and isolated crossing node'],['GroundElm',4,'all four native ground symbols under load, reference voltage and XML retention'],['LabeledNodeElm',3,'same-name net continuity, signed load and different-name isolation']]),
  ...direct('native-state-resonance-electrical.json',[['MemristorElm',2,'lagged explicit drift law, polarity reversal, saturation and XML width'],['CrystalElm',3,'scaled motional RLC and parallel capacitance, complex gain at three frequencies'],['SparkGapElm',10,'bipolar ignition holding and extinction load-line states'],['TimeDelayRelayElm',2,'on/off delays, short pulse and gap rejection and contact/input load']]),

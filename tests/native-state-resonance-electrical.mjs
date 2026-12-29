@@ -109,11 +109,14 @@ try{
     evidence={...evidence,maxWidthResidual:residual,maxBranchA:branch,firstWidth:first&&width(first),negativeWidth:negative&&width(negative),finalWidth:width(last),roundtrip:rt};
    }else if(c.id==='CrystalElm'){
     const samples=a.map(z=>[z.t,z.sup,z.out,z.current]),input=fitFundamental(samples,c.frequency,1),output=fitFundamental(samples,c.frequency,2),gain=phasorRatio(input,output);
-    const w=2*Math.PI*c.frequency,X=w*.001-1/(w*1e-6),den=100+X*X,Yr=10/den,Yi=w*.2e-6-X/den,gr=1+50*Yr,gi=50*Yi,D=gr*gr+gi*gi;
+    // Pinned CrystalElm creates its internal InductorElm through loadComposite.
+    // The new-element constructor includes 1 ohm series resistance, retained
+    // by CompositeElm state restoration. Add it to the explicit 10 ohm R.
+    const motionalR=10+1,w=2*Math.PI*c.frequency,X=w*.001-1/(w*1e-6),den=motionalR**2+X*X,Yr=motionalR/den,Yi=w*.2e-6-X/den,gr=1+50*Yr,gi=50*Yi,D=gr*gr+gi*gi;
     const expected={real:gr/D,imag:-gi/D};
     let branch=0;for(const z of a)branch=Math.max(branch,Math.abs(z.current-(z.sup-z.out)/50),Math.abs(z.current-z.device));
     Object.assign(checks,{params:Number(p.pc)===.2e-6&&Number(p.sc)===1e-6&&Number(p.in)===.001&&Number(p.r)===10,coverage:a.length>=1900,source:near(input.amplitude,1,.002),gain:near(gain.real,expected.real,.01)&&near(gain.imag,expected.imag,.01),stationary:output.maxResidual<.003,branch:branch<1e-8});
-    evidence={...evidence,gain,expected,branch,maxFitResidual:output.maxResidual,seriesHz:fs,losslessParallelHz:fp};
+    evidence={...evidence,gain,expected,motionalR,branch,maxFitResidual:output.maxResidual,seriesHz:fs,losslessParallelHz:fp};
    }else{
     const edges=[],drive=[];
     for(let j=1;j<a.length;j++){const x=a[j-1],z=a[j];if((x.out>2.5)!==(z.out>2.5))edges.push({t:z.t,high:z.out>2.5});if((x.vin>2.5)!==(z.vin>2.5))drive.push({t:z.t,high:z.vin>2.5});}
