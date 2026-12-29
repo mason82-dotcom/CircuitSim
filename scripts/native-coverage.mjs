@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-analog-routing-electrical.json',[['AnalogSwitch2Elm',16,'loaded SPDT normal/inverted and pulldown/finite leakage, threshold and repeated selection'],['AnalogMuxElm',12,'four-channel signed analog selection, pulldown/finite leakage and threshold'],['TriStateElm',16,'single-bit output enable, resistive high-Z, optional pulldown and threshold']]),
  ...direct('native-timing-electrical.json',[['SchmittElm',8,'noninverting threshold hysteresis'],['InvertingSchmittElm',8,'inverting threshold hysteresis'],['MonostableElm',2,'non-retriggerable and retriggerable pulse width'],['TimerElm',11,'555 comparator/reset/discharge and astable RC timing at two timesteps']]),
  ...direct('native-reference-ics.json',[['SubcircuitElm:~LM317-v2',3,'original regulator composite at three input supplies'],['SubcircuitElm:~TL431',3,'original shunt reference composite at three currents']]),
  ...direct('native-preset-counters.json',[['Counter2Elm',41,'9316 count wrap enables parallel load and reset'],['Counter193Elm',69,'74193 binary up/down wrap, carry/borrow and asynchronous load/reset'],['Counter74177Elm',26,'default separate-clock ripple, transparent load and clear']]),

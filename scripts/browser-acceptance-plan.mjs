@@ -28,6 +28,7 @@ export const shards=Object.freeze({
     "tests/native-timing-electrical.mjs",
     "tests/native-reference-ics.mjs",
     "tests/native-opamp-electrical.mjs",
+    "tests/native-analog-routing-electrical.mjs",
     "tests/native-power-electrical.mjs",
     "tests/native-opto-electrical.mjs",
     "tests/native-special-electrical.mjs",
