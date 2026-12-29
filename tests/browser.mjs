@@ -62,7 +62,7 @@ try {
   const dc=await child().evaluate(()=>window.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').map(e=>({v:Math.abs(e.getVoltageDiff()),i:Math.abs(e.getCurrent())})));
   assert.equal(dc.length,2);
   dc.forEach((r,i)=>{near(r.v,5,.005,'DC voltage');near(r.i,.005,.000005,'DC current');report('DC R'+(i+1),r,{v:5,i:.005},{v:.005,i:.000005});});
-  await page.waitForFunction(()=>document.querySelector('#values').textContent.includes('ResistorElm'));
+  await page.waitForFunction(()=>document.querySelector('#values').textContent.includes('Widerstand'));
   for(const [id,filename] of [['save','schaltung.txt'],['csv','messwerte.csv']]){
     const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#'+id).click()]);
     assert.equal(download.suggestedFilename(),filename);
@@ -96,7 +96,7 @@ try {
   report('Mobile layout and example import',true,true,0);
   await fresh('ac-rms');
   await page.waitForFunction(()=>!document.querySelector('#capture-start').disabled);
-  await page.locator('#probe').selectOption({label:await page.locator('#probe option').filter({hasText:'ResistorElm'}).first().textContent()});
+  await page.locator('#probe').selectOption({label:await page.locator('#probe option').filter({hasText:'Widerstand'}).first().textContent()});
   await page.locator('#capture-ms').fill('100');
   await page.locator('#capture-start').click();
   await page.waitForFunction(()=>document.querySelector('#capture-status').textContent==='Messung abgeschlossen',null,{timeout:65000});
@@ -132,7 +132,7 @@ try {
   await fresh('dc-divider');
   await page.locator('summary').filter({hasText:'Vierkanal-Oszilloskop'}).click();
   await page.waitForFunction(()=>document.querySelector('#scope-ch1').options.length>2);
-  const resistors=await page.locator('#scope-ch1 option').filter({hasText:'ResistorElm'}).evaluateAll(a=>a.map(e=>e.value));
+  const resistors=await page.locator('#scope-ch1 option').filter({hasText:'Widerstand'}).evaluateAll(a=>a.map(e=>e.value));
   assert.equal(resistors.length,2);
   await page.locator('#scope-ch1').selectOption(resistors[0]);
   await page.locator('#scope-ch2').selectOption(resistors[1]);
@@ -146,8 +146,8 @@ try {
   report('Synchronized two-channel DC scope',true,true,0);
   await fresh('ac-rms');
   await page.locator('summary').filter({hasText:'Vierkanal-Oszilloskop'}).click();
-  await page.waitForFunction(()=>[...document.querySelector('#scope-ch1').options].some(o=>o.textContent.includes('ResistorElm')));
-  await page.locator('#scope-ch1').selectOption({label:await page.locator('#scope-ch1 option').filter({hasText:'ResistorElm'}).first().textContent()});
+  await page.waitForFunction(()=>[...document.querySelector('#scope-ch1').options].some(o=>o.textContent.includes('Widerstand')));
+  await page.locator('#scope-ch1').selectOption({label:await page.locator('#scope-ch1 option').filter({hasText:'Widerstand'}).first().textContent()});
   await page.locator('#scope-mode').selectOption('rising');await page.locator('#scope-level').fill('0');
   await page.locator('#scope-start').click();
   await page.waitForFunction(()=>document.querySelector('#scope-status').textContent==='Oszilloskopaufnahme abgeschlossen',null,{timeout:65000});
@@ -303,8 +303,8 @@ try {
   await page.locator('#scope-section').evaluate(el=>el.open=true);
   const acData=await readFile('dist/examples/ac-rms.txt','utf8');
   await child().evaluate(async text=>{const s=window.CircuitJS1;s.setSimRunning(false);await s.importCircuit(text,false);s.setSimRunning(false);},acData);
-  await page.waitForFunction(()=>[...document.querySelector('#scope-ch1').options].filter(o=>o.textContent.includes('ResistorElm')).length===1);
-  const acOption=await page.locator('#scope-ch1 option').filter({hasText:'ResistorElm'}).first().getAttribute('value');
+  await page.waitForFunction(()=>[...document.querySelector('#scope-ch1').options].filter(o=>o.textContent.includes('Widerstand')).length===1);
+  const acOption=await page.locator('#scope-ch1 option').filter({hasText:'Widerstand'}).first().getAttribute('value');
   await page.locator('#scope-ch1').selectOption(acOption);await page.locator('#scope-q1').selectOption('voltage');
   await page.locator('#scope-ch2').selectOption(acOption);await page.locator('#scope-q2').selectOption('current');
   await page.locator('#scope-ch3').selectOption('');await page.locator('#scope-ch4').selectOption('');

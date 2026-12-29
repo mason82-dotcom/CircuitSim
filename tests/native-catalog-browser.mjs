@@ -37,6 +37,10 @@ try{
  evidence.checks.ui=await page.locator('#native-component-list option').count()===coverage.placeable;
  await page.locator('#native-component-query').fill('resistor');
  evidence.checks.search=await page.locator('#native-component-list option').count()>0;
+ evidence.checks.germanCategory=before.catalog.components.find(c=>c.id==='ResistorElm')?.categoryLabel==='Grundbauteile';
+ evidence.checks.germanLabel=before.catalog.components.find(c=>c.id==='ResistorElm')?.label.includes('Widerstand')===true;
+ evidence.checks.germanSearch=await page.locator('#native-component-query').fill('Widerstand').then(()=>page.locator('#native-component-list option').count()).then(n=>n>0);
+ evidence.checks.germanDocument=await page.locator('#frame').evaluate(f=>f.contentDocument.documentElement.lang)==='de';
  const lib=await page.locator('#frame').evaluate(f=>f.contentWindow.CircuitJS1.csExportUserModels());
  evidence.checks.export=/<cir\b[^>]*\blib="1"/.test(lib);
  const after=await read();evidence.checks.circuitUnchanged=before.circuit===after.circuit;

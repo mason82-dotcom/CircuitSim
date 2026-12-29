@@ -93,8 +93,8 @@ public class EngineSmokeTest {
             loadExample(a,"ac-rms",true);
             waitTrue(a,"document.querySelector(\'#frame\').contentWindow.CircuitJS1.getTime()>=.002");
             evaluate(a,"document.querySelector(\'#frame\').contentWindow.CircuitJS1.setSimRunning(false);true");
-            waitTrue(a,"(()=>{const e=document.querySelector('#probe');return !!e && [...e.options].some(o=>o.textContent.includes('ResistorElm')) && !document.querySelector('#capture-start').disabled})()");
-            evaluate(a,"(()=>{const p=document.querySelector('#probe');p.value=[...p.options].find(o=>o.textContent.includes('ResistorElm')).value;document.querySelector('#capture-ms').value='40';document.querySelector('#capture-start').click();return true;})()");
+            waitTrue(a,"(()=>{const e=document.querySelector('#probe');return !!e && [...e.options].some(o=>o.textContent.includes('Widerstand')) && !document.querySelector('#capture-start').disabled})()");
+            evaluate(a,"(()=>{const p=document.querySelector('#probe');p.value=[...p.options].find(o=>o.textContent.includes('Widerstand')).value;document.querySelector('#capture-ms').value='40';document.querySelector('#capture-start').click();return true;})()");
             waitTrue(a,"document.querySelector('#capture-status').textContent!=='Bereit'");
             waitTrue(a,"document.querySelector('#capture-status').textContent!=='Messung läuft …'");
             assertEquals("Capture terminal status", "\"Messung abgeschlossen\"",evaluate(a,"document.querySelector('#capture-status').textContent"));

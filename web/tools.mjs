@@ -35,7 +35,7 @@ export function setupTools({getSim,report,download,replaceCircuit,requestBackup}
    for(const p of a){const x=Math.min(w-1,Math.floor((p.t-a[0].t)/s.time*(w-1)));const b=buckets[x];if(b){b[0]=Math.min(b[0],p.v);b[1]=Math.max(b[1],p.v);}else buckets[x]=[p.v,p.v];}
    ctx.strokeStyle='#4ce0c4';ctx.beginPath();let prev=null;
    buckets.forEach((b,x)=>{if(!b)return;const mid=(b[0]+b[1])/2;if(prev){ctx.moveTo(prev[0],y(prev[1]));ctx.lineTo(x,y(mid));}ctx.moveTo(x,y(b[0]));ctx.lineTo(x,y(b[1]));prev=[x,mid];});ctx.stroke();
-   $('trace-meta').textContent=fmt(s.time*1000)+' ms · '+a.length+' Samples · '+fmt(lo)+' bis '+fmt(hi)+' V';
+   $('trace-meta').textContent=fmt(s.time*1000)+' ms · '+a.length+' Messpunkte · '+fmt(lo)+' bis '+fmt(hi)+' V';
  }
  function refresh(){
    const sim=getSim();$('project-save').disabled=!sim;$('project-load').disabled=!sim||!$('project-list').value;$('project-delete').disabled=!$('project-list').value;if(current&&sim!==current.sim)stop('Engine gewechselt');
@@ -46,7 +46,7 @@ export function setupTools({getSim,report,download,replaceCircuit,requestBackup}
      const list=sim.getElements(),next=list.map((e,i)=>({e,i})).filter(x=>x.e.getPostCount()===2);
      if(sim!==lastSim||next.length!==choices.length||next.some((v,i)=>v.e!==choices[i]?.e||v.i!==choices[i]?.i)){
        const prior=choices[Number($('probe').value)]?.e;choices=next;lastSim=sim;
-       $('probe').replaceChildren(...choices.map((x,i)=>new Option((x.i+1)+' · '+x.e.getType(),String(i))));
+       $('probe').replaceChildren(...choices.map((x,i)=>new Option((x.i+1)+' · '+(x.e.getDisplayName?.()||x.e.getType()),String(i))));
        const idx=choices.findIndex(x=>x.e===prior);if(idx>=0)$('probe').value=String(idx);
      }
      $('capture-start').disabled=!choices.length||scope.isActive();
@@ -80,8 +80,8 @@ export function setupTools({getSim,report,download,replaceCircuit,requestBackup}
    try{const a=readProjects(localStorage);$('project-list').replaceChildren(new Option('Projekt auswählen',''),...a.map(p=>new Option(p.name,p.name)));}
    catch(e){report(e);}
  }
- $('project-save').onclick=()=>{try{const sim=getSim();if(!sim)throw Error('Engine noch nicht bereit');const name=$('project-name').value.trim();const exists=readProjects(localStorage).some(p=>p.name===name);if(exists&&!confirm('Projekt überschreiben?'))return;saveProject(localStorage,name,sim.exportCircuit(),exists);projects();$('project-list').value=name;$('project-status').textContent='Gespeichert';}catch(e){report(e);}};
- $('project-load').onclick=async()=>{try{const p=readProjects(localStorage).find(p=>p.name===$('project-list').value);if(!getSim())throw Error('Engine noch nicht bereit');if(p&&confirm('Aktuelle Schaltung ersetzen?')){stop('Projektwechsel');await replaceCircuit(p.circuit);$('project-name').value=p.name;$('project-status').textContent='Geladen';}}catch(e){report(e);}};
+ $('project-save').onclick=()=>{try{const sim=getSim();if(!sim)throw Error('Simulationskern noch nicht bereit');const name=$('project-name').value.trim();const exists=readProjects(localStorage).some(p=>p.name===name);if(exists&&!confirm('Projekt überschreiben?'))return;saveProject(localStorage,name,sim.exportCircuit(),exists);projects();$('project-list').value=name;$('project-status').textContent='Gespeichert';}catch(e){report(e);}};
+ $('project-load').onclick=async()=>{try{const p=readProjects(localStorage).find(p=>p.name===$('project-list').value);if(!getSim())throw Error('Simulationskern noch nicht bereit');if(p&&confirm('Aktuelle Schaltung ersetzen?')){stop('Projektwechsel');await replaceCircuit(p.circuit);$('project-name').value=p.name;$('project-status').textContent='Geladen';}}catch(e){report(e);}};
  $('project-delete').onclick=()=>{try{const name=$('project-list').value;if(name&&confirm('Projekt dauerhaft löschen?')){deleteProject(localStorage,name);projects();$('project-status').textContent='Gelöscht';}}catch(e){report(e);}};
  function restoreBackup(text){const n=restoreProjects(localStorage,text);projects();refresh();$('project-status').textContent=n+' Projekte importiert';}
  $('backup-save').onclick=()=>{try{download('circuitsim-projekte.json',exportProjects(localStorage),'text/plain');}catch(e){report(e);}};

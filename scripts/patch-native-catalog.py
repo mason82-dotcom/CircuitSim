@@ -16,6 +16,7 @@ if marker not in s:
     if s.count(anchor)!=1:
         raise SystemExit('JSInterface class anchor changed')
     s=s.replace(anchor,'''import { CommandPaletteRegistry } from "./CommandPaletteRegistry";
+import { Locale } from "./Locale";
 import { ElementFactory } from "./ElementFactory";
 import { CirSim } from "./CirSim";
 import { ModelRegistry } from "./ModelRegistry";
@@ -34,22 +35,22 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
                 registered: [...circuitSimRegisteredClasses],
                 tools: CommandPaletteRegistry.componentCommands.filter(c => c.item === "SelectPosts").map(c => ({id:c.item,label:c.label})),
                 components: CommandPaletteRegistry.componentCommands.filter(c => c.item !== "SelectPosts").map(c => ({
-                    id: c.item, classId: c.item ? (circuitSimRegisteredClasses.includes(c.item.split(":")[0]) ? c.item.split(":")[0] : CirSim.classAliases[c.item] ?? c.item) : null, label: c.label, category: c.hint ?? c.category,
+                    id: c.item, classId: c.item ? (circuitSimRegisteredClasses.includes(c.item.split(":")[0]) ? c.item.split(":")[0] : CirSim.classAliases[c.item] ?? c.item) : null, label: c.label, category: c.hint ?? c.category, categoryLabel: Locale.LS(c.hint ?? c.category),
                     keywords: c.keywords
                 }))
             }),
             csPrepareComponent: async (id: string) => {
                 if (id === "SelectPosts" || !CommandPaletteRegistry.componentCommands.some(c => c.item === id))
-                    throw Error("Unknown native component");
-                if (that.app.ui.isReadOnly()) throw Error("Editing disabled");
+                    throw Error(Locale.LS("Unknown native component"));
+                if (that.app.ui.isReadOnly()) throw Error(Locale.LS("Editing disabled"));
                 const base = id.split(":")[0];
                 const cls = circuitSimRegisteredClasses.includes(base) ? base : CirSim.classAliases[base];
-                if (!cls) throw Error("Native component unavailable: " + id);
+                if (!cls) throw Error(Locale.LS("Native component unavailable: ") + id);
                 await ElementFactory.ensureLoaded([cls]);
                 CirSim.preloadClass(id);
                 const deadline = Date.now()+10000;
                 while (!CirSim.isClassLoaded(id)) {
-                    if(Date.now()>deadline) throw Error("Native component loading timeout: " + id);
+                    if(Date.now()>deadline) throw Error(Locale.LS("Native component loading timeout: ") + id);
                     await new Promise(resolve=>setTimeout(resolve,25));
                 }
                 that.app.commands.menuPerformed("main", id);
@@ -60,11 +61,11 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
             // the element itself. The test subsequently imports it in that editor.
             csConstructPreview: async (id: string, describe = false) => {
                 if (id === "SelectPosts" || !CommandPaletteRegistry.componentCommands.some(c => c.item === id))
-                    throw Error("Unknown native component");
+                    throw Error(Locale.LS("Unknown native component"));
                 CirSim.preloadClass(id);
                 const deadline=Date.now()+10000;
                 while(!CirSim.isClassLoaded(id)){
-                    if(Date.now()>deadline)throw Error("Construction loading timeout: "+id);
+                    if(Date.now()>deadline)throw Error(Locale.LS("Construction loading timeout: ")+id);
                     await new Promise(resolve=>setTimeout(resolve,25));
                 }
                 // The native UJT setup enables adaptive stepping. A temporary
@@ -73,7 +74,7 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
                 let elm: any=null;
                 try{
                     elm=CirSim.constructElement(id,96,96);
-                    if(!elm)throw Error("Native constructor returned null");
+                    if(!elm)throw Error(Locale.LS("Native constructor returned null"));
                     elm.drag(160,96);
                     elm.setPoints();
                     ModelRegistry.clearAllDumpedFlags();
@@ -95,11 +96,11 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
                             const e=elm.getEditInfo(i);
                             if(e==null)break;
                             const kind=e.checkbox?"checkbox":e.choice?"choice":e.button||e.widget||e.loadFile||e.textArea?"native-control":e.text!==null?"text":"number";
-                            fields.push({index:i,name:e.name||e.checkbox?.name||"Field "+i,kind,
+                            fields.push({index:i,name:Locale.LS(e.name||e.checkbox?.name||Locale.LS("Field")+" "+i),kind,
                                 value:e.checkbox?e.checkbox.getState():e.choice?e.choice.getSelectedIndex():kind==="text"?e.text:kind==="number"&&Number.isFinite(e.value)?e.value:null,
                                 choices:e.choice?Array.from({length:e.choice.getItemCount()},(_,j)=>e.choice.getItem(j)):[],
                                 disabled:e.disabled,integer:e.integer,positive:e.positive,nonNegative:e.nonNegative,min:e.minVal,max:e.maxVal});
-                            if(i===127)fieldError="Field enumeration limit";
+                            if(i===127)fieldError=Locale.LS("Field enumeration limit");
                         }
                     }catch(e){fieldError=String(e);}
                     let png: string | null=null,drawError: string | null=null;
@@ -117,7 +118,7 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
                             if(!pixels[(y*canvas.width+x)*4+3])continue;
                             x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
                         }
-                        if(x1<0||x0===0||y0===0||x1===canvas.width-1||y1===canvas.height-1)throw Error("Empty or clipped native drawing");
+                        if(x1<0||x0===0||y0===0||x1===canvas.width-1||y1===canvas.height-1)throw Error(Locale.LS("Empty or clipped native drawing"));
                         const crop=document.createElement("canvas");
                         const w=x1-x0+1,h=y1-y0+1;
                         const scale=Math.min(2,440/w,280/h);
@@ -145,7 +146,7 @@ const circuitSimRegisteredClasses: string[] = '''+json.dumps(names)+''';
             csModels: () => allModelTypes().map(type => ({
                 tag: type.tag, models: type.registry.allModels().map(m => ({
                     name: m.name, type: type.typeName(m),
-                    scope: type.registry.scope(m), user: isUserModel(m),
+                    scope: type.registry.scope(m), typeLabel: Locale.LS(type.typeName(m)), scopeLabel: Locale.LS(type.registry.scope(m)), user: isUserModel(m),
                     shadowed: type.registry.isShadowed(m)
                 }))
             })),

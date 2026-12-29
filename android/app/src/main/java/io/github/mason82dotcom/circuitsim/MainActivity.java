@@ -180,7 +180,7 @@ public final class MainActivity extends ComponentActivity {
     private byte[] readDocumentBytes(Uri uri) throws Exception {
         try(InputStream in=getContentResolver().openInputStream(uri);
             ByteArrayOutputStream out=new ByteArrayOutputStream()) {
-            if(in==null)throw new IllegalStateException("no input");
+            if(in==null)throw new IllegalStateException("Keine Eingabedatei");
             byte[] buf=new byte[8192];int n;
             while((n=in.read(buf))!=-1) {
                 if(out.size()+n>MAX_IMPORT)throw new IllegalArgumentException("Datei größer als 2 MiB");
@@ -227,9 +227,9 @@ public final class MainActivity extends ComponentActivity {
                     if(request==IMPORT)text=readDocument(selected);
                     else if(request==ORIGINAL)text=readOriginal(selected);
                     else {
-                        if(bytes==null)throw new IllegalStateException("missing export");
+                        if(bytes==null)throw new IllegalStateException("Exportdaten fehlen");
                         try(OutputStream out=getContentResolver().openOutputStream(selected,"wt")) {
-                            if(out==null)throw new IllegalStateException("no output");
+                            if(out==null)throw new IllegalStateException("Keine Ausgabedatei");
                             out.write(bytes);
                         }
                     }

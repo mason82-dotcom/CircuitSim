@@ -43,7 +43,7 @@ export function setupScope({getSim,canStart,report,download}){
        buckets.forEach((b,x)=>{if(!b)return;const m=(b[0]+b[1])/2;if(prev){ctx.moveTo(prev[0],y(prev[1]));ctx.lineTo(x,y(m));}ctx.moveTo(x,y(b[0]));ctx.lineTo(x,y(b[1]));prev=[x,m];});ctx.stroke();
      }
    }
-   $('scope-meta').textContent=fmt(duration*1000)+' ms · '+samples.length+' Samples · '+ranges.join(' | ')+' (getrennt nach Einheit)';
+   $('scope-meta').textContent=fmt(duration*1000)+' ms · '+samples.length+' Messpunkte · '+ranges.join(' | ')+' (getrennt nach Einheit)';
    $('scope-legend').replaceChildren(...labels.map((label,i)=>{
      const p=document.createElement('p'),a=samples.map(x=>({t:x.t,v:x.v[i],i:0})),s=summarize(a),f=frequency(a);
      if(f)p.dataset.frequency=String(f.hz);
@@ -84,7 +84,7 @@ export function setupScope({getSim,canStart,report,download}){
      if(sim!==lastSim||next.length!==choices.length||next.some((v,i)=>v.e!==choices[i]?.e||v.i!==choices[i]?.i)){
        const prior=selects.map(s=>choices[Number(s.value)]?.e);const enabled=selects.map(s=>s.value!=='');
        choices=next;lastSim=sim;
-       selects.forEach((s,i)=>{s.replaceChildren(new Option('Aus',''),...choices.map((x,k)=>new Option((x.i+1)+' · '+x.e.getType()+(x.e.getLabelName?' · '+x.e.getLabelName():''),String(k))));
+       selects.forEach((s,i)=>{s.replaceChildren(new Option('Aus',''),...choices.map((x,k)=>new Option((x.i+1)+' · '+(x.e.getDisplayName?.()||x.e.getType())+(x.e.getLabelName?' · '+x.e.getLabelName():''),String(k))));
          const index=enabled[i]?choices.findIndex(x=>x.e===prior[i]):-1;
          s.value=index>=0?String(index):i===0&&choices.length?'0':'';
        });
@@ -106,7 +106,7 @@ export function setupScope({getSim,canStart,report,download}){
      if(new Set(probes.map(p=>p.i+':'+p.quantity)).size!==probes.length)throw Error('Messstelle und Messgröße doppelt ausgewählt');
      if(probes.some(p=>p.quantity==='current'&&p.e.getPostCount()!==2))throw Error('Strommessung nur an Zweipolen');
      const capture=new ScopeCapture({channels:probes.length,duration:Number($('scope-ms').value)/1000,mode:$('scope-mode').value,level:Number($('scope-level').value)});
-     const c={sim,capture,labels:probes.map(p=>(p.i+1)+' · '+p.e.getType()+(p.e.getLabelName?' · '+p.e.getLabelName():'')),units:probes.map(p=>p.quantity==='current'?'A':'V'),indices:probes.map(p=>p.i),oldStep:sim.ontimestep,oldAnalyze:sim.onanalyze};
+     const c={sim,capture,labels:probes.map(p=>(p.i+1)+' · '+(p.e.getDisplayName?.()||p.e.getType())+(p.e.getLabelName?' · '+p.e.getLabelName():'')),units:probes.map(p=>p.quantity==='current'?'A':'V'),indices:probes.map(p=>p.i),oldStep:sim.ontimestep,oldAnalyze:sim.onanalyze};
      c.analyze=s=>{if(typeof c.oldAnalyze==='function')c.oldAnalyze(s);if(capture.previous||probes.some(p=>sim.getElements()[p.i]!==p.e))stop('Schaltung geändert; Messung verworfen');};
      c.step=s=>{if(typeof c.oldStep==='function')c.oldStep(s);if(current!==c)return;
        try{const was=capture.triggered;if(capture.add(sim.getTime(),probes.map(p=>p.quantity==='current'?p.e.getCurrent():p.e.getVoltageDiff())))stop('Oszilloskopaufnahme abgeschlossen',true);else if(!was&&capture.triggered)$('scope-status').textContent='Trigger erkannt · Aufnahme läuft';}catch(e){stop(e.message);}

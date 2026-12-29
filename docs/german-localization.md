@@ -1,0 +1,5 @@
+# Deutsche Oberfläche
+
+Deutsch ist die Standardsprache des direkten Editors; die CircuitSim-Oberfläche und ihre eingebetteten Editoren verwenden Deutsch. Eine explizite Sprachauswahl im nativen Editor bleibt möglich. Die vorhandene deutsche Upstream-Sprachdatei wird um fachlich geprüfte Begriffe, neue Modell- und Bauteildialoge sowie die vollständigen Bezeichnungen der registrierten Klassen ergänzt. Galerie, Messwerttabelle, Oszilloskop und Modellverwaltung benutzen deutsche Anzeigeetiketten. Originaltitel, Bauteil- und Modell-IDs, Netzlisten, exportierte CSV-Spalten und Benutzertexte bleiben unverändert. Originalbeispielschaltungen werden nicht umgeschrieben; darin gespeicherte Beschriftungen sind Schaltungsdaten und können daher weiterhin englisch sein.
+
+Die Build-Prüfung verlangt eine deutsche Titelzuordnung aller gepackten Beispielschaltungen und Menü-Aliase sowie eine deutsche Bezeichnung jeder registrierten Klasse. Die Browser- und Android-Tests prüfen die UI mit deutschen Anzeigenamen und behalten die technischen IDs für die elektrischen Assertions bei. Die statische Prüfung ersetzt keine visuelle Prüfung sämtlicher Dialogvarianten.

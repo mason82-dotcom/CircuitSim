@@ -42,6 +42,14 @@ class Catalog(unittest.TestCase):
         item["id"]="unknown.txt"
         self.assertEqual(m.describe(item)["noteKind"],"category")
         self.assertEqual(m.describe(item)["expectedDE"],"")
+    def test_german_catalog_translates_title_without_changing_original(self):
+        item={"id":"custom.txt","title":"CCS Current Adder","category":["Basics"],"format":"legacy-text","recordCounts":{}}
+        with tempfile.TemporaryDirectory() as t:
+            loc=m.load_german_catalog(pathlib.Path(t))
+            d=m.describe(item,loc)
+        self.assertEqual(d['titleDE'],'Stromsummierer mit gesteuerter Stromquelle')
+        self.assertEqual(item['title'],'CCS Current Adder')
+        self.assertNotIn('CCS Current Adder',d['descriptionDE'])
     def test_full_inventory_and_build_integrity(self):
         with tempfile.TemporaryDirectory() as t:
             root=pathlib.Path(t);src=root/"src";dist=root/"dist"

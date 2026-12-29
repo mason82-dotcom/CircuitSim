@@ -193,12 +193,26 @@ ELEMENT_DE = {"r":"Widerstand","c":"Kondensator","l":"Spule","d":"Diode","v":"Sp
               "w":"Leitung","rw":"Geroutete Leitung","g":"Masse","s":"Schalter","a":"Operationsverstärker",
               "f":"MOSFET","t":"Bipolartransistor","j":"JFET","R":"Spannungsschiene","165":"NE555",
               "172":"Variable Spannungsquelle","170":"Wobbelquelle"}
-def describe(item):
+def load_german_catalog(src):
+    """Use exactly the pinned native locale plus our reviewed overrides."""
+    path = src / "locale/locale_de.txt"
+    locale = {}
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            match = re.fullmatch(r'"([^"]+)"="(.*)"', line)
+            if match:
+                locale[match[1]] = match[2]
+    locale.update(json.loads((ROOT / "scripts/german-overrides.json").read_text(encoding="utf-8")))
+    return locale
+
+def describe(item, locale=None):
     note = NOTES.get(item["id"])
-    cat = [CATEGORY_DE.get(x,x) for x in item["category"]]
+    locale = locale or {}
+    cat = [CATEGORY_DE.get(x, locale.get(x,x)) for x in item["category"]]
+    title = note[0] if note else locale.get(item["title"], item["title"])
     parts = [{"label":label,"count":item["recordCounts"][code]} for code,label in ELEMENT_DE.items() if code in item["recordCounts"]]
-    return {"categoryDE":cat,"titleDE":note[0] if note else item["title"],
-            "descriptionDE":note[1] if note else "Beispiel aus der Kategorie " + " / ".join(cat) + ". Originaltitel: " + item["title"] + ".",
+    return {"categoryDE":cat,"titleDE":title,
+            "descriptionDE":note[1] if note else "Beispiel aus der Kategorie " + " / ".join(cat) + ": " + title + ".",
             "expectedDE":note[2] if note else "",
             "noteKind":"specific" if note else "category",
             "recordInventory":parts,
@@ -236,8 +250,17 @@ def generate(src, dist, revision):
                       "category": ["CircuitSim-Referenztests"], "menuEntries": [], "listed": True,
                       "source": "CircuitSim", "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw),
                       "voltSimAnalogues": [], "preview": preview_geometry(raw), **inspect(raw)})
+    locale = load_german_catalog(src)
     for item in items:
-        item.update(describe(item))
+        item.update(describe(item, locale))
+        for entry in item["menuEntries"]:
+            entry["titleDE"] = locale.get(entry["title"], entry["title"])
+            entry["categoryDE"] = [CATEGORY_DE.get(x, locale.get(x,x)) for x in entry["category"]]
+    if (src / "locale/locale_de.txt").is_file():
+        missing = [item["title"] for item in items if item["id"] not in NOTES and item["title"] not in locale]
+        missing += [entry["title"] for item in items for entry in item["menuEntries"] if entry["title"] not in locale]
+        if missing:
+            raise ValueError("Fehlende deutsche Beispieltitel: " + ", ".join(sorted(set(missing))))
     return {"version": 1, "upstreamCommit": revision, "upstreamFiles": len(files),
             "upstreamMenuEntries": sum(map(len, menu.values())), "upstreamListedFiles": len(menu),
             "unlistedFiles": sorted(names - set(menu)), "items": items}

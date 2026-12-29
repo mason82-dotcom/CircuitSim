@@ -17,7 +17,7 @@ export function setupCatalog({getSim,replaceCircuit,report}){
      if(mode==='upstream'&&(x.source!=='CircuitJS1'||!x.listed))return false;
      if(mode==='technical'&&x.listed)return false;
      if(group&&!categories(x).includes(group))return false;
-     const hay=normalize([x.id,x.title,x.titleDE,x.descriptionDE,x.expectedDE,x.source,...(x.categoryDE||[]),...categories(x),...x.menuEntries.map(m=>m.title),...x.voltSimAnalogues].join(' '));
+     const hay=normalize([x.id,x.title,x.titleDE,x.descriptionDE,x.expectedDE,x.source,...(x.categoryDE||[]),...categories(x),...x.menuEntries.flatMap(m=>[m.title,m.titleDE,...(m.categoryDE||[])]),...x.voltSimAnalogues].join(' '));
      return query.every(q=>hay.includes(q));
    });
    const list=$('catalog-list');
@@ -77,12 +77,12 @@ export function setupCatalog({getSim,replaceCircuit,report}){
  async function load(x){
    if(!x||!getSim()||loading)return;
    selected=x;$('catalog-list').value=x.id;
-   if(!confirm('Aktuelle Schaltung durch '+x.title+' ersetzen?'))return;
+   if(!confirm('Aktuelle Schaltung durch '+(x.titleDE||x.title)+' ersetzen?'))return;
    loading=true;details();$('catalog-status').textContent='Wird geladen …';
    try{
      if(!/^(circuitjs\/circuits|examples)\/[A-Za-z0-9][A-Za-z0-9_.-]*\.txt$/.test(x.path))throw Error('Ungültiger lokaler Dateipfad');
      const res=await fetch('./'+x.path);if(!res.ok)throw Error('Beispiel nicht verfügbar');
-     await replaceCircuit(await res.text());$('catalog-status').textContent='Geladen: '+x.title;
+     await replaceCircuit(await res.text());$('catalog-status').textContent='Geladen: '+(x.titleDE||x.title);
    }catch(e){$('catalog-status').textContent='Import fehlgeschlagen';report(e);}
    finally{loading=false;details();}
  }
@@ -90,7 +90,7 @@ export function setupCatalog({getSim,replaceCircuit,report}){
  fetch('./example-catalog.json').then(r=>{if(!r.ok)throw Error('Katalog fehlt');return r.json();}).then(data=>{
    if(data.version!==1||!Array.isArray(data.items))throw Error('Unbekannter Katalog');
    items=data.items;
-   const labels=new Map();for(const x of items){labels.set(x.category.join(' / '),(x.categoryDE||x.category).join(' / '));for(const m of x.menuEntries){const k=m.category.join(' / ');if(!labels.has(k))labels.set(k,k);}}
+   const labels=new Map();for(const x of items){labels.set(x.category.join(' / '),(x.categoryDE||x.category).join(' / '));for(const m of x.menuEntries){const k=m.category.join(' / ');if(!labels.has(k))labels.set(k,(m.categoryDE||m.category).join(' / '));}}
    $('catalog-category').replaceChildren(new Option('Alle Kategorien',''),...[...labels].sort((a,b)=>a[1].localeCompare(b[1],'de')).map(([k,label])=>new Option(label,k)));
    refresh();$('catalog-status').textContent='Offline-Katalog bereit';
  }).catch(e=>{$('catalog-status').textContent='Katalog nicht verfügbar';report(e);});
