@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-relay-coil.json',[['RelayCoilElm',8,'normal, on-delay, off-delay and impulse-latching coils, signed RL current, linked contacts and two time resolutions']]),
  ...direct('native-motor-protection.json',[['MotorProtectionSwitchElm',8,'three-pole I-squared-t trip at two timesteps with independent overloaded poles and normal control'],['RelayContactElm',8,'linked NO and NC auxiliary contacts, independent unlinked control, measured loaded conduction before and after trip']]),
  ...direct('native-custom-transformer.json',[['CustomTransformerElm',8,'three independent loaded windings, signed turns ratios, mutual inductance matrix and trapezoidal/backward Euler flux balance at two steps']]),
  ...direct('native-transmission-line.json',[['TransLineElm',6,'lossless matched-source step propagation, matched and mismatched terminations, signed reflection and two numerical resolutions']]),
