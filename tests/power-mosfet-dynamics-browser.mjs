@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {powerModels} from '../web/power-mosfet.mjs';
 import {switchingSteps,recoverySteps,makePowerSwitchingBench,makePowerRecoveryBench,switchingReferenceDeck,recoveryReferenceDeck,diodeQ,rampFraction,makePowerCoupledRecoveryBench} from '../web/power-mosfet-dynamics.mjs';
-import {makeCoupledMillerBench,coupledMillerReferenceDeck,millerCharge} from '../web/power-mosfet-miller.mjs';
+import {makeCoupledMillerBench,coupledMillerReferenceDeck,millerCharge,millerPowerTerms} from '../web/power-mosfet-miller.mjs';
 import {thermalFromMeasuredLoss,thermalFromLossTrace} from '../web/power-mosfet-thermal.mjs';
 import {checkTrace,switchingMetrics,recoveryMetrics,waveformRms,traceAt,integrateTrace} from '../web/power-mosfet-dynamics-analysis.mjs';
 
@@ -80,6 +80,7 @@ function audit(b,data,kind){
  const analytic=(k,v)=>k==='GS'?b.charge.Cgs*v:k==='GD'?b.charge.Cgd*v:k==='D2'?millerCharge(b.aux,v):k==='CAP'?b.aux.CAP*v:diodeQ(b.charge,v,b.tt??0);
  const first=a[0],last=a.at(-1),q0=names.map((k,i)=>analytic(k,first.cv[i])),sums=names.map(()=>0),maxQ=names.map(()=>0),maxSpan=names.map(()=>0),maxNativeQ=names.map(()=>0);
  const lossIntervals=[];let maxMirror=0,maxSense=0;
+ let millerPortJ=0,mirrorJ=0,senseJ=0,auxResistorJ=0,auxDiodeJ=0,auxEsrJ=0,coreCapWorkJ=0,auxCapWorkJ=0,auxAbsJ=0;
  let maxOhm=0,maxKcl=0,maxPins=0,minStep=Infinity,maxStep=0,terminalJ=0,terminalAbsJ=0,resistorJ=0,channelJ=0,diodeJ=0,esrJ=0,minDissW=0;
  for(let j=0;j<a.length;j++){
   const z=a[j],I=z.res,C=z.cap,delta=differences(z),v=cv(z);
@@ -95,19 +96,38 @@ function audit(b,data,kind){
   }
   if(j){
    const dt=z.t-a[j-1].t;minStep=Math.min(minStep,dt);maxStep=Math.max(maxStep,dt);
-   const pTerminal=z.d*I[0]+(sw?z.g*I[1]:0),pRes=I.reduce((s,x,i)=>s+(i>=(sw?2:1)?x*x*rv[i]:0),0),pChannel=sw?(z.di-z.si)*z.channel:0,pDiode=(z.a-z.d)*z.body+(b.miller?(z.n4-z.n5)*z.auxDiode[0]+(z.ground-z.n5)*z.auxDiode[1]+(z.ground-z.n6)*z.auxDiode[2]:0),pEsr=C.reduce((s,x,i)=>s+x*x*z.sr[i],0);
+   const pTerminal=z.d*I[0]+(sw?z.g*I[1]:0),pRes=I.reduce((s,x,i)=>s+(i>=(sw?2:1)&&(!b.miller||i<7)?x*x*rv[i]:0),0),pChannel=sw?(z.di-z.si)*z.channel:0,pDiode=(z.a-z.d)*z.body,pEsr=C.reduce((s,x,i)=>s+(!b.miller||i<3?x*x*z.sr[i]:0),0);
    terminalJ+=pTerminal*dt;terminalAbsJ+=Math.abs(pTerminal)*dt;resistorJ+=pRes*dt;channelJ+=pChannel*dt;diodeJ+=pDiode*dt;esrJ+=pEsr*dt;minDissW=Math.min(minDissW,pChannel,pDiode);
+   if(b.miller){
+    const p=millerPowerTerms(z,b.aux.RL,b.aux.RCAP);
+    millerPortJ+=p.portW*dt;mirrorJ+=p.mirrorW*dt;senseJ+=p.senseW*dt;
+    auxResistorJ+=p.resistorW*dt;auxDiodeJ+=p.diodeW*dt;auxEsrJ+=p.esrW*dt;
+    auxAbsJ+=(Math.abs(p.mirrorW)+Math.abs(p.senseW))*dt;
+    coreCapWorkJ+=C.slice(0,3).reduce((s,x,i)=>s+x*z.cv[i],0)*dt;
+    auxCapWorkJ+=C.slice(3).reduce((s,x,i)=>s+x*z.cv[i+3],0)*dt;
+    minDissW=Math.min(minDissW,p.resistorW,p.diodeW,p.esrW);
+   }
    if(b.coupled)lossIntervals.push({duration:dt,power:pRes+pChannel+pDiode+pEsr});
   }
  }
- const storedDeltaJ=laws.reduce((s,l,i)=>s+l.energy(last.cv[i])-l.energy(first.cv[i]),0),dissipatedJ=resistorJ+channelJ+diodeJ+esrJ,numericalResidualJ=terminalJ-dissipatedJ-storedDeltaJ;
+ const stored=laws.map((l,i)=>l.energy(last.cv[i])-l.energy(first.cv[i]));
+ const storedDeltaJ=stored.slice(0,b.miller?3:stored.length).reduce((s,x)=>s+x,0),dissipatedJ=resistorJ+channelJ+diodeJ+esrJ,numericalResidualJ=terminalJ-dissipatedJ-storedDeltaJ-millerPortJ;
+ const auxStoredJ=b.miller?stored.slice(3).reduce((s,x)=>s+x,0):0,auxDissipatedJ=auxResistorJ+auxDiodeJ+auxEsrJ;
+ const auxResidualJ=-mirrorJ-senseJ-auxDissipatedJ-auxStoredJ,totalResidualJ=numericalResidualJ+auxResidualJ;
+ // Independent integrated dielectric work predicts the numerical
+ // backward-Euler dissipation in each group. This catches accounting
+ // errors even when the ideal mirror's power is much larger than the DUT.
+ const corePredictedResidualJ=coreCapWorkJ-storedDeltaJ,auxPredictedResidualJ=auxCapWorkJ-auxStoredJ;
+ const coreClosureJ=Math.abs(numericalResidualJ-corePredictedResidualJ),auxClosureJ=Math.abs(auxResidualJ-auxPredictedResidualJ);
+ const auxiliaryEnergy={portJ:millerPortJ,mirrorJ,senseJ,resistorJ:auxResistorJ,diodeJ:auxDiodeJ,esrJ:auxEsrJ,dissipatedJ:auxDissipatedJ,storedDeltaJ:auxStoredJ,numericalResidualJ:auxResidualJ,totalResidualJ,corePredictedResidualJ,auxPredictedResidualJ,coreClosureJ,auxClosureJ,auxAbsJ,physicalThermalLossExcludesAuxiliary:true};
  const checks={noErrors:!data.error&&data.errors.length===0,models:data.xml.includes(b.diodeName)&&(!sw||data.xml.includes(b.modelName)),coverage:first.t<=.5e-6+b.dt*1.001&&last.t>=b.end-b.dt*1.001,minStep:minStep>0,maxStep:maxStep<=b.dt*1.001,ohm:maxOhm<=1e-6,kcl:maxKcl<=1e-5,pins:maxPins<=1e-7,
   source:a.every(z=>Math.abs(z.ground)<=1e-7&&(sw?near(z.sup,b.coupled?b.forwardSupply+(b.supply-b.forwardSupply)*rampFraction(z.t,data.commute,b.edge):b.supply,.001)&&near(z.drive,b.gate*(rampFraction(z.t,data.on,b.edge)-rampFraction(z.t,data.off,b.edge)),.001):near(z.drive,b.forwardDrive+(b.reverseDrive-b.forwardDrive)*rampFraction(z.t,data.commute,b.edge),.001))),
   series:a.every(z=>z.sr.every((x,i)=>near(x,sw?b.sr[i]:0,1e-12))),
   auxiliary:!b.miller||maxMirror<=1e-6&&maxSense<=1e-7&&b.aux.modelNames.every(n=>data.xml.includes(n)),
   charge:maxQ.every((x,i)=>x<=Math.max(1e-19,maxSpan[i]*.01)),nativeCharge:maxNativeQ.every((x,i)=>x<=Math.max(1e-20,maxSpan[i]*1e-6)),
-  energy:minDissW>=-1e-8&&numericalResidualJ>=-Math.max(1e-11,terminalAbsJ*.01)&&numericalResidualJ<=Math.max(1e-9,terminalAbsJ*.15)};
- return {checks,lossIntervals,evidence:{samples:a.length,measuredDurationS:last.t-first.t,maxMirror,maxSense,minStep,maxStep,maxOhm,maxKcl,maxPins,maxQ,maxSpan,maxNativeQ,terminalJ,terminalAbsJ,resistorJ,channelJ,diodeJ,esrJ,dissipatedJ,storedDeltaJ,numericalResidualJ,minDissW}};
+  energy:minDissW>=-1e-8&&numericalResidualJ>=-Math.max(1e-11,terminalAbsJ*.01)&&numericalResidualJ<=Math.max(1e-9,terminalAbsJ*.15),
+  auxiliaryEnergy:!b.miller||auxResidualJ>=-1e-11&&auxPredictedResidualJ>=-1e-11&&corePredictedResidualJ>=-1e-11&&coreClosureJ<=1e-12&&auxClosureJ<=1e-12&&Math.abs(totalResidualJ-corePredictedResidualJ-auxPredictedResidualJ)<=2e-12};
+ return {checks,lossIntervals,evidence:{samples:a.length,measuredDurationS:last.t-first.t,maxMirror,maxSense,minStep,maxStep,maxOhm,maxKcl,maxPins,maxQ,maxSpan,maxNativeQ,terminalJ,terminalAbsJ,resistorJ,channelJ,diodeJ,esrJ,dissipatedJ,storedDeltaJ,numericalResidualJ,minDissW,...(b.miller?{auxiliaryEnergy}: {})}};
 }
 const integrateAux=(rows,a,z)=>integrateTrace(rows,a,z,['i1','i2'],r=>-r.i1-r.i2);
 async function switching(context,b){
@@ -158,7 +178,7 @@ async function switching(context,b){
    rec.thermal={...thermal,rows:undefined};rec.checks.thermalEnergy=thermal.energyCheck;
    const traceThermal=thermalFromLossTrace(auditResult.lossIntervals,auditResult.evidence,{ambient:25,branches:[{R:2,tau:1e-3},{R:1,tau:10e-6}]});
    await writeFile(root+'/'+name+'-thermal.json',JSON.stringify({scope:traceThermal.scope,branches:[{R:2,tau:1e-3},{R:1,tau:10e-6}],...traceThermal}));
-   rec.thermalTrace={...traceThermal,rows:undefined};rec.checks.thermalTrace=traceThermal.energyCheck;
+   rec.thermalTrace={...traceThermal,rows:undefined,...(b.miller?{scope:traceThermal.scope+'; physical core only, excludes artificial Miller-network loss and signed port work'}:{})};rec.checks.thermalTrace=traceThermal.energyCheck;
   }
   rec.pass=Object.values(rec.checks).every(Boolean);
  }catch(e){rec.error=String(e.message??e);}

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {powerModels} from '../web/power-mosfet.mjs';
-import {millerSource,makeMillerBench,millerReferenceDeck,millerCharge,makeCoupledMillerBench,coupledMillerReferenceDeck} from '../web/power-mosfet-miller.mjs';
+import {millerSource,makeMillerBench,millerReferenceDeck,millerCharge,makeCoupledMillerBench,coupledMillerReferenceDeck,millerPowerTerms} from '../web/power-mosfet-miller.mjs';
 test('all five source networks preserve nine original elements and exact controlled-source mapping',()=>{
  for(const {part} of powerModels()){
   const m=millerSource(part),b=makeMillerBench(part);
@@ -28,4 +28,17 @@ test('coupled Miller network attaches to intrinsic gate and drain and preserves 
   assert.match(deck,/i\(VFI2\) i\(VFI1\)/);
   assert.equal(b.tt,profile==='source'?b.charge.TT:0);
  }
+});
+
+test('Miller ideal-source power is not counted as physical loss',()=>{
+ // Static artificial mirror: n10=-5 V, both diode clamps at -0.5 V.
+ // 4.5 A in each 1 ohm resistor; the mirror supplies 45 W.
+ const z={di:0,gi:5,ground:0,n4:0,n5:-.5,n6:-.5,n10:-5,n11:-.5,
+  i1:0,i2:0,res:[0,0,0,0,0,0,0,4.5,4.5],cap:[0,0,0,0,0],sr:[.1,.1,0,0,0],auxDiode:[0,4.5,4.5]};
+ const p=millerPowerTerms(z,1,1);
+ assert.equal(p.portW,0);assert.equal(p.mirrorW,-45);assert.equal(p.senseW,0);
+ assert.equal(p.resistorW,40.5);assert.equal(p.diodeW,4.5);assert.equal(p.esrW,0);
+ assert.equal(p.mirrorW+p.resistorW+p.diodeW+p.esrW,0);
+ const q=millerPowerTerms({...z,di:5,gi:0,n10:5,i1:-.002,i2:-.001},1,1);
+ assert.equal(q.portW,-.015);
 });

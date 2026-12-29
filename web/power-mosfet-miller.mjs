@@ -95,3 +95,20 @@ export function coupledMillerReferenceDeck(b,options={}){
  lines[index]+=' v(n4) v(n5) v(n6) v(n10) v(n11) i(VFI2) i(VFI1)';
  return lines.join('\n')+'\n';
 }
+
+// The controlled-source auxiliary circuit is a mathematical charge
+// shaping network, not a physical thermal network. Its ideal mirror
+// supplies energy independently. Keep the port work and the auxiliary
+// power balance distinct from physical channel/body/series losses.
+export function millerPowerTerms(z,RL,RCAP){
+ const r=z.res,c=z.cap,D=z.auxDiode;
+ const portW=(z.di-z.gi)*(z.i1+z.i2);
+ const mirrorW=(z.n10-z.ground)*(r[7]+r[8]+c[4]);
+ const senseW=(z.n4-z.ground)*z.i2+(z.n11-z.n6)*z.i1;
+ const resistorW=r[7]*r[7]*RL+r[8]*r[8]*RCAP;
+ const diodeW=(z.n4-z.n5)*D[0]+(z.ground-z.n5)*D[1]+(z.ground-z.n6)*D[2];
+ const esrW=c[3]*c[3]*z.sr[3]+c[4]*c[4]*z.sr[4];
+ const values={portW,mirrorW,senseW,resistorW,diodeW,esrW};
+ need(Object.values(values).every(Number.isFinite),'Invalid Miller power evidence');
+ return values;
+}
