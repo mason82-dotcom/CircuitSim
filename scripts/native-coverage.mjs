@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-three-phase-motor.json',[['ThreePhaseMotorElm',4,'balanced three-phase excitation in both phase sequences, stator and rotor current reconstruction, discrete flux and mechanical speed/EMF consistency at two timesteps']]),
  ...direct('native-relay-set-reset.json',[['RelayCoilElm',4,'separate set/reset coils, repeated and alternating commands, both polarities, no-power retention and XML reimport'],['RelayContactElm',4,'shared-label complementary NO/NC contact conduction, set/reset idempotence and post-reimport retention']]),
  ...direct('native-relay-coil.json',[['RelayCoilElm',8,'normal, on-delay, off-delay and impulse-latching coils, signed RL current, linked contacts and two time resolutions']]),
  ...direct('native-motor-protection.json',[['MotorProtectionSwitchElm',8,'three-pole I-squared-t trip at two timesteps with independent overloaded poles and normal control'],['RelayContactElm',8,'linked NO and NC auxiliary contacts, independent unlinked control, measured loaded conduction before and after trip']]),
