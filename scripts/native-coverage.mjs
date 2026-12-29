@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-graphic-instruction.json',[['TextElm',2,'native multiline text, font, color, overbar, zero electrical posts and XML roundtrip'],['BoxElm',2,'native rectangle stroke, rounded corners and fill opacity, zero posts and XML roundtrip'],['LineElm',2,'native line style, thickness and arrowheads, zero posts and XML roundtrip'],['InstructionDisplayElm',2,'four-bit native bus decoding, custom range and expression lookup, strict threshold, real canvas text and XML roundtrip']]),
  ...direct('native-push-and-testpoint.json',[['PushSwitchElm',2,'momentary placement alias, native press/release operations, repeated loaded conduction and XML momentary flag'],['OutputElm',4,'nonloading signed DC output and display scale configuration'],['TestPointElm',3,'nonloading voltage, fixed binary threshold and sinusoidal RMS measurement']]),
  ...direct('native-stop-trigger.json',[['StopTriggerElm',4,'actual simulator stop, upper and lower threshold including equality, initial arming, short-pulse rejection, event counting and delayed stop']]),
  ...direct('native-wattmeter-legacy.json',[['WattmeterElm',4,'original four-terminal wattmeter, DC and reversed sensing polarity, sinusoidal and unequal-duty square-wave power, full-cycle mean and terminal current balance']]),
