@@ -4,14 +4,16 @@ Initialer Build: PASS ([Run 52291178885](https://github.com/mason82-dotcom/Circu
 
 | Referenz | Erwartung | Status |
 |---|---|---|
-| 10 V, 1 kΩ + 1 kΩ | 5 V je Widerstand ±5 mV, 5 mA ±5 µA | offen |
-| 5 V, 1 kΩ, 100 µF, Uc(0)=0 | Uc(100 ms) ≈ 3,1606 V, ±40 mV (tatsächlicher Abtastzeitpunkt) | offen |
-| 50 Hz, 10 V Spitze, sinusförmig | RMS ≈ 7,071 V ±80 mV, zeitgewichtete Integration über zwei Perioden | offen |
-| Brückengleichrichter | Polarität und Wellenform gemäß Modell | offen |
-| Digitalgatter | vollständige Wahrheitstabellen | offen |
-| Import/Export | identische Topologie und Parameter | offen |
-| Android | Touch, Drehung, Dateizugriff | offen |
-| Offline | keine externen Requests im Kernbetrieb | offen |
+| 10 V, 1 kΩ + 1 kΩ | 5 V je Widerstand ±5 mV, 5 mA ±5 µA | bestanden: 5 V / 5 mA (`tests/browser.mjs`) |
+| 5 V, 1 kΩ, 100 µF, Uc(0)=0 | Uc(100 ms) ≈ 3,1606 V, ±40 mV (tatsächlicher Abtastzeitpunkt) | bestanden: 3,16056 V |
+| 50 Hz, 10 V Spitze, sinusförmig | RMS ≈ 7,071 V ±80 mV, zeitgewichtete Integration über zwei Perioden | bestanden: 7,07151 V |
+| Brückengleichrichter | Polarität und Wellenform gemäß Modell | teilweise: nur Upstream-Regression `fullrect-sc.txt`, keine eigene Polaritätsprüfung |
+| Digitalgatter | vollständige Wahrheitstabellen | bestanden: 7 Gattertypen, 26 Zustände (`tests/native-logic-electrical.mjs`) |
+| Import/Export | identische Topologie und Parameter | bestanden: Referenzschaltungen, 376 Beispiele im Katalog-Audit |
+| Android | Touch, Drehung, Dateizugriff | teilweise: Emulator API 36/37 bestanden, Gerät offen (`docs/android-acceptance.md`) |
+| Offline | keine externen Requests im Kernbetrieb | bestanden: Kaltstart ohne Netz, keine externen Anfragen |
+
+Stand der Tabelle: `main` ef0fc08, [CI-Lauf 52555704103](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52555704103) (alle zehn Jobs bestanden). Die folgenden Abschnitte sind das Verlaufsprotokoll und bleiben unverändert.
 
 P3: CI-Build und Artefakte. P4: reale Engine-Integration, Referenzschaltungen, Toleranzen und Regressionen. P5: Touch-UI. P6–P8: Bauteile, Messgeräte, lokale Projekte. P9: Android-APK. P10: Desktop/Docker. P11: dokumentierte Freigabe.
 
@@ -20,3 +22,11 @@ Automatische Browser-Abnahme: `node tests/browser.mjs` gegen den lokalen Build n
 Run [52291804001](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52291804001): DC 5 V / 5 mA, RC 3.1605568084 V, AC 7.0715097939 V, Import/Export und mobile Darstellung bestanden; 3/3 ausgewählte Upstream-Regressionen bestanden. Neue Instrumenten- und Projekttests: ausstehend.
 
 Offline-Test: vollständiger Service-Worker-Cache, neue Browserseite bei abgeschaltetem Netzwerk, DC-Beispiel und 5-V-Simulation. Resultat des neuen Tests ausstehend; Erstinstallation benötigt einen lokalen oder erreichbaren HTTPS-Webserver.
+
+## Automatische Sicherung und Backup (0.2.31-dev)
+
+Automatische Sicherung der bearbeiteten Schaltung in zwei Speicherplätzen (laufende Sitzung, Angebot der vorigen Sitzung), eigene Engine-Brücke `csRecoverySnapshot` (vollständige Schaltung auch während der Bearbeitung einer Teilschaltung). Vier Unit-Tests; `tests/recovery-browser.mjs` prüft mit der echten Engine im 412-px-Viewport: unveränderte Startschaltung wird nicht angeboten, Editoränderung wird gespeichert, Wiederherstellen nach Neuladen, Sichern beim Schließen direkt nach einem Import, Verwerfen, Meldung bei vollem Speicher. Lokal 6/6 bestanden; Teil des Teillaufs core (75 Browser-Gruppen).
+
+Projektbackup: Gesamtgrenze 32 MiB statt 2 MiB (zwei Projekte mit je 1,2 MB ließen sich vorher nicht exportieren), Favoriten der Galerie enthalten, ältere Backups ohne Favoriten lesbar. Drei neue Unit-Tests. Android liest Backups über einen eigenen Vorgang bis 32 MiB; Schaltungsimport bleibt bei 2 MiB.
+
+Android: `configChanges` um `uiMode`, `fontScale`, `density`, `locale`, `layoutDirection`, `keyboard` und `navigation` erweitert. Nicht auf Emulator oder Gerät geprüft; CI-Ergebnis abwarten.

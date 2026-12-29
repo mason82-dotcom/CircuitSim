@@ -27,7 +27,9 @@ GPL-2.0-or-later; siehe COPYING. CircuitJS1 von Paul Falstad, Iain Sharp und wei
 
 ## Status
 
-P0/P1 Repositoryanalyse und Engine-Auswahl abgeschlossen; P2/P3 Integrationsbasis und CI vorbereitet. Der initiale CI-Build war erfolgreich. Browser-Integration und elektrische Referenzmessungen werden mit Playwright gegen den Produktionsbuild geprüft. Touch-Viewport-Tests ersetzen keinen Android-Gerätetest; APK-Abnahme bleibt offen. Keine Freigabe für sicherheitskritische elektrische Auslegung.
+Entwicklerversion 0.2.31-dev, keine veröffentlichte Version. Stand `main` ef0fc08 ([CI-Lauf 52555704103](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52555704103)): Web-Build, 74 Browser-Abnahmegruppen in vier Teilläufen, Beispielkatalog, Android-Debug-APK mit Signatur- und Lint-Prüfung sowie Emulatortests auf API 36 und 37 bestanden. Halbleitermodelle werden in eigenen Workflows gegen ngspice verglichen.
+
+Offen: Abnahme auf einem echten Android-Gerät (Touch, Dateidialog des Herstellers, Drehung), signierte Release-APK, Audio und Sensoren. Touch-Viewport-Tests im Browser ersetzen keinen Gerätetest. Keine Freigabe für sicherheitskritische elektrische Auslegung. Einzelheiten: `docs/acceptance.md` und `docs/android-acceptance.md`.
 
 ## Referenzschaltungen
 
@@ -35,11 +37,11 @@ DC-Spannungsteiler, RC-Ladevorgang und 50-Hz-Sinus sind im Menü direkt ladbar. 
 
 ## Messgeräte und Projekte
 
-Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Interpolation am Fensterende. Effektivwerte enthalten den Gleichanteil; Leistung folgt den Vorzeichen der Engine. Frequenz/Periodendauer aus hysteretischen Nulldurchgängen (mindestens zwei vollständige Perioden); FFT mit Hann-Fenster, DC-Abzug, max. 2048 interpolierten Samples. Peak-Amplitude ist eine Schätzung, kein kalibriertes Messgerät. Lokale Projekte (maximal 30) liegen im Browserprofil; Speicherquota kann vorher erreicht sein. Exportdateien als unabhängige Backups verwenden. Offline-Cache: nach vollständiger Erstinstallation über HTTPS oder localhost kann der Browser die statische Anwendung und Beispiele ohne Netzwerk erneut öffnen. Die UI zeigt die Cache-Bereitschaft; Browser können Cache und lokale Projekte bei Speicherbereinigung löschen. Android-Wrapper integriert; signierter Debug-Build 0.2.5-dev mit APK-Integritätsprüfung und Android Lint bestanden. Installation von 0.2.4-dev in API-36/37-Emulatoren erfolgreich; elektrische Laufzeit- und Geräteabnahme offen. Offline-Kaltstart wird in CI geprüft.
+Messfenster 1–1000 ms Simulationszeit, maximal 200000 Abtastwerte, lineare Interpolation am Fensterende. Effektivwerte enthalten den Gleichanteil; Leistung folgt den Vorzeichen der Engine. Frequenz/Periodendauer aus hysteretischen Nulldurchgängen (mindestens zwei vollständige Perioden); FFT mit Hann-Fenster, DC-Abzug, max. 2048 interpolierten Samples. Peak-Amplitude ist eine Schätzung, kein kalibriertes Messgerät. Lokale Projekte (maximal 30) liegen im Browserprofil; Speicherquota kann vorher erreicht sein. Exportdateien als unabhängige Backups verwenden. Offline-Cache: nach vollständiger Erstinstallation über HTTPS oder localhost kann der Browser die statische Anwendung und Beispiele ohne Netzwerk erneut öffnen. Die UI zeigt die Cache-Bereitschaft; Browser können Cache und lokale Projekte bei Speicherbereinigung löschen. Offline-Cache, Originaldaten-Archiv, VSP-Import und die Prüfsumme eigener SPICE-Bibliotheken brauchen einen sicheren Kontext (HTTPS oder localhost); über eine reine HTTP-Adresse im lokalen Netz stehen sie nicht zur Verfügung. Offline-Kaltstart wird in CI geprüft.
 
 ## Android (Entwicklerversion)
 
-Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version 0.2.12-dev. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
+Die Android-App enthält die gebaute Engine als lokale WebView-Assets und benötigt keine INTERNET-Berechtigung. Eigenständiges Paket `io.github.mason82dotcom.circuitsim`, minSdk 26, targetSdk 37, Version siehe `android/app/build.gradle`. JDK 17, Gradle 9.6.0, Android SDK 37.0 und Build-Tools 37.0.0. SDK-Installation unter Linux: `bash scripts/android-sdk.sh platform` (verifizierte Google Command-line Tools, Android CLI). Lokaler Build:
 ```sh
 bash scripts/build.sh
 cd android
@@ -47,9 +49,11 @@ gradle :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 APK: `android/app/build/outputs/apk/debug/app-debug.apk`. CI baut und prüft Debug-Signatur; Emulator-Tests auf API 36 und 37, optional API 38 via workflow_dispatch. kein veröffentlichter Release-Key. Dateiimport und Export im Zusatzpanel über Android Storage Access Framework mit asynchronem ContentResolver-Zugriff, 2 MiB Importlimit, striktem UTF-8 und 32 MiB Exportlimit. Instrumentation prüft echte Provider-Dateiinhalte mit simuliertem Picker-Ergebnis; der OEM-Dateidialog bleibt separat zu testen. Upstream-interne Download-/Audio-Funktionen noch nicht auf Android validiert. Der Instrumentationstest wird in CI ausgeführt und kann auf einem angeschlossenen Gerät mit `gradle :app:connectedDebugAndroidTest` ausgeführt.
 
-Lokale Projekte sind nicht für Cloud-Backup oder Geräteübertragung vorgesehen. Bei einem WebView-Renderer-Ausfall wird eine Wiederherstellungsansicht angeboten; nicht gespeicherte Änderungen können verloren gehen. Unabhängige Projektdateien exportieren.
+Lokale Projekte sind nicht für Cloud-Backup oder Geräteübertragung vorgesehen. Unabhängige Projektdateien exportieren.
 
-Projektbackup: versioniertes JSON, max. 2 MiB, Merge ohne Überschreiben; Konflikte werden vor dem Schreiben abgelehnt. Android verwendet dieselbe native Dateischnittstelle. Browser- und Android-Abnahme der neuen Funktionen stehen aus.
+Automatische Sicherung: Die bearbeitete Schaltung wird alle 5 s sowie beim Verlassen der Seite im lokalen Speicher abgelegt (max. 2 MiB). Nach Neuladen, Absturz oder App-Neustart bietet eine Leiste „Wiederherstellen“ oder „Verwerfen“ an; es wird nichts ungefragt ersetzt. Eine unveränderte Startschaltung wird nicht angeboten. Kann die Sicherung nicht geschrieben werden (Speicher voll oder gesperrt), erscheint ein Hinweis. Die Sicherung ersetzt weder Projekte noch Exportdateien; Messdaten und Simulationszustand gehören nicht dazu. Android: Wechsel von Dunkelmodus, Schriftgröße, Anzeigegröße oder Sprache starten die Ansicht nicht mehr neu.
+
+Projektbackup: versioniertes JSON mit allen Projekten und den Galerie-Favoriten, max. 32 MiB, Merge ohne Überschreiben; Namenskonflikte werden vor dem Schreiben abgelehnt. Ältere Backups ohne Favoriten bleiben lesbar. Android verwendet dieselbe native Dateischnittstelle.
 
 Vierkanal-Oszilloskop: synchrone Spannungsdifferenzen an 1–4 Zweipolen, 1–1000 ms, Einzelaufnahme mit Sofortstart oder CH1-Flankentrigger (steigend/fallend, einstellbarer Pegel), lineare Interpolation an Trigger und Fensterende, gemeinsamer Maßstab und CSV. Kein Pretrigger, keine kontinuierliche Aufnahme, keine automatische Knotenspannungsmessung. Einzelmessgerät und Mehrkanaloszilloskop dürfen nicht gleichzeitig aufnehmen. Unit- und Browserabnahme vorbereitet.
 
@@ -57,7 +61,7 @@ Vierkanal-Oszilloskop: synchrone Spannungsdifferenzen an 1–4 Zweipolen, 1–10
 
 Alle 373 Schaltplandateien der gepinnten CircuitJS1-Version (367 Menüeinträge, 366 unterschiedliche gelistete Dateien, sieben technische/nicht gelistete) plus drei eigene Referenzschaltungen. Der Build inventarisiert Kategorien, Aliase, Format, Datensatztypen, Dateigröße und SHA-256, vergleicht jede Datei mit dem Upstream und integriert den Katalog in den Offline-Cache und die APK. Separater CI-Job prüft jede Datei auf Import und erneuten Export; dies ersetzt keine vollständige elektrische Validierung oder interaktive Tests. VoltSim-Funktionsanalogien sind eigenständige GPL-Schaltungen aus CircuitJS1, nicht die proprietären Originaldateien. Siehe docs/voltsim-examples.md.
 
-Offline-Galerie: Karten mit lokal erzeugten vereinfachten Layoutvorschauen, Suche, Kategorie-/Herkunftsfilter, Favoriten im lokalen Speicher und direkter Schaltungsimport. 376 gebündelte Schaltungen; kein VoltSim-Serverzugriff. Listenansicht bleibt verfügbar. Favoriten sind nicht Teil des bisherigen Projektbackups.
+Offline-Galerie: Karten mit lokal erzeugten vereinfachten Layoutvorschauen, Suche, Kategorie-/Herkunftsfilter, Favoriten im lokalen Speicher und direkter Schaltungsimport. 376 gebündelte Schaltungen; kein VoltSim-Serverzugriff. Listenansicht bleibt verfügbar. Favoriten werden im Projektbackup mitgesichert.
 
 Galerievorschau mit vereinfachten Standardsymbolen für R/C/L/D/Spannungsquelle/Masse und originalen XML-Leitungsverläufen; komplexe Bauteile weiterhin generisch. Keine exakte Netzlistenvisualisierung.
 

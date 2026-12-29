@@ -26,6 +26,7 @@ export const shards=Object.freeze({
     "tests/native-graphic-instruction.mjs",
     "tests/native-switch-electrical.mjs",
     "tests/browser.mjs",
+    "tests/recovery-browser.mjs",
     "tests/offline.mjs",
     "tests/catalog-electrical.mjs"
   ],

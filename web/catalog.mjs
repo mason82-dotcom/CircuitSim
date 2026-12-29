@@ -68,6 +68,7 @@ export function setupCatalog({getSim,replaceCircuit,report}){
    for(const b of document.querySelectorAll('.gallery-open'))b.disabled=loading||!getSim();
  }
  const reset=()=>{limit=12;refresh();};
+ window.addEventListener('circuitsim:favorites',()=>{favorites=readFavorites(localStorage);refresh();});
  $('catalog-query').oninput=reset;
  $('catalog-category').onchange=reset;
  $('catalog-source').onchange=()=>{$('catalog-category').value='';reset();};

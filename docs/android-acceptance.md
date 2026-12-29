@@ -4,12 +4,13 @@ Ziel: OnePlus 13R und aktuelle Android System WebView. Vorab: Debug-APK aus CI, 
 
 | Prüfung | Erwartung | Status |
 |---|---|---|
-| APK-Build und Signatur | assembleDebug, apksigner verify | CI offen |
+| APK-Build und Signatur | assembleDebug, apksigner verify | CI bestanden ([52555704103](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52555704103)) |
 | Offline-Erststart | Flugmodus vor erstem Start, Engine bereit | Gerät offen |
-| DC 10 V / 2 x 1 kΩ | 5 V und 5 mA je Widerstand | Instrumentationstest vorbereitet |
+| DC 10 V / 2 x 1 kΩ | 5 V und 5 mA je Widerstand | Emulator API 36/37 bestanden, Gerät offen |
 | Dateiimport | Android-Dokumentauswahl, Referenzschaltung laden | Gerät offen |
 | CSV-/Schaltplanexport | Speicherdialog, Dateiinhalt korrekt, Abbruch sauber | Gerät offen |
-| Projekte | Neustart, Projekt laden/löschen | Gerät offen |
+| Projekte | Neustart, Projekt laden/löschen | Emulator API 36/37 bestanden (Speichern, Neustart, Laden), Gerät offen |
+| Automatische Sicherung | Wiederherstellen nach App-Neustart; Dunkelmodus-/Schriftgrößenwechsel ohne Neuladen | Gerät offen (0.2.31-dev, nur im Browser geprüft) |
 | Ausrichtung | Hoch-/Querformat ohne Verlust laufender Schaltung | Gerät offen |
 | Netzwerk | keine INTERNET-Berechtigung, externe Navigation blockiert | Manifest implementiert |
 | Gesten | Drag, Pinch, Verdrahtung, Scrollen | Gerät offen |
