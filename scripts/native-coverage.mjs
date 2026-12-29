@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-ujt-electrical.json',[['UnijunctionElm',4,'pinned composite UJT at two base biases and two maximum timesteps; emitter cutoff, turn-on, recovery, external KCL and interbase conductance']]),
  ...direct('native-audio-io.json',[['AudioInputElm',4,'decoded mono sample interpolation, amplitude scaling, nonzero start offset and end-of-stream silence'],['AudioOutputElm',4,'sample averaging at two sampling rates, partial and wrapped ring buffer, native PCM WAV header and payload']]),
  ...direct('native-noise-antenna.json',[['NoiseElm',4,'native waveform 6 alias, bounded uniform noise, mean variance and lag-one correlation under resistive load at two timesteps'],['AntennaElm',2,'three synthetic AM carriers and one FM carrier, independent discrete phase integral and loaded output at two timesteps']]),
  ...direct('native-sequence-generator.json',[['SeqGenElm',4,'loaded serial bit stream across 8- and 37-bit words, rising edge, hold, reset, repeat and play-once behavior']]),
