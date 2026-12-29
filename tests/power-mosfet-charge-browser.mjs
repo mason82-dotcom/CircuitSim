@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
-import {powerChargeModels,makePowerChargeFixture,analyticCharge} from '../web/power-mosfet-charge.mjs';
+import {powerChargeModels,makePowerChargeFixture,analyticCharge,measuredChargeVoltage} from '../web/power-mosfet-charge.mjs';
 const root='test-results/power-mosfet-dc/charge',base=process.env.CIRCUITSIM_URL||'http://127.0.0.1:8080',origin=new URL(base).origin;
 await mkdir(root,{recursive:true});
 const rows=[],models=powerChargeModels();let browser,fatal=null;
@@ -30,19 +30,19 @@ try{
    const data=await page.locator('#frame').evaluate(f=>{const w=f.contentWindow,s=w.CircuitJS1;s.setSimRunning(false);s.ontimestep=null;return w.__powerCharge;});
    await writeFile(root+'/'+b.part+'-'+branch+'-'+direction+'.json',JSON.stringify(data));
    const a=data.samples;if(data.error||a.length<5)throw Error(data.error||'Incomplete data');
-   const first=a[0],last=a.at(-1),q0=analyticCharge(model,branch,first[6]),qTotal=analyticCharge(model,branch,last[6])-q0;
+   const first=a[0],last=a.at(-1),voltages=a.map(z=>measuredChargeVoltage(z[6])),endpointAdjustments=voltages.filter((v,i)=>v!==a[i][6]).length,maxEndpointAdjustmentV=Math.max(...voltages.map((v,i)=>Math.abs(v-a[i][6]))),q0=analyticCharge(model,branch,voltages[0]),qTotal=analyticCharge(model,branch,voltages.at(-1))-q0;
    let integrated=0,integratedR=0,maxAnalytic=0,maxNative=0,maxKcl=0,maxOhm=0,maxStep=0,minStep=Infinity;
    for(let i=1;i<a.length;i++){
     const z=a[i],dt=z[0]-a[i-1][0];minStep=Math.min(minStep,dt);maxStep=Math.max(maxStep,dt);
     integrated+=z[5]*dt;integratedR+=z[4]*dt;
-    const q=analyticCharge(model,branch,z[6])-q0;
+    const q=analyticCharge(model,branch,voltages[i])-q0;
     maxAnalytic=Math.max(maxAnalytic,Math.abs(integrated-q),Math.abs(integratedR-q));
-    maxNative=Math.max(maxNative,Math.abs(z[7]-b.law.charge(z[6])));
+    maxNative=Math.max(maxNative,Math.abs(z[7]-b.law.charge(voltages[i])));
     maxKcl=Math.max(maxKcl,Math.abs(z[4]-z[5]));
     maxOhm=Math.max(maxOhm,Math.abs(z[4]-(z[1]-z[2])/b.resistance));
    }
    const nominal=Math.abs(analyticCharge(model,branch,10)),tol=nominal*.005,currentTol=Math.max(1e-15,nominal/5e-7*.001);
-   rec.evidence={samples:a.length,nominalChargeC:nominal,integratedC:integrated,referenceChargeC:qTotal,maxAnalyticResidualC:maxAnalytic,maxNativeResidualC:maxNative,maxKclA:maxKcl,maxOhmA:maxOhm,maxStep,initialV:first[6],finalV:last[6],toleranceC:tol};
+   rec.evidence={samples:a.length,endpointAdjustments,maxEndpointAdjustmentV,nominalChargeC:nominal,integratedC:integrated,referenceChargeC:qTotal,maxAnalyticResidualC:maxAnalytic,maxNativeResidualC:maxNative,maxKclA:maxKcl,maxOhmA:maxOhm,maxStep,initialV:first[6],finalV:last[6],toleranceC:tol};
    rec.checks={noErrors:errors.length===0,model:data.xml.includes('csCv='),timing:minStep>0&&maxStep<=b.dt*1.001&&last[0]-first[0]>=9.9e-6,
     source:Math.abs(first[1]-b.initialV)<.001&&Math.abs(last[1]-b.driveV)<.001,settled:Math.abs(first[6]-b.initialV)<.01&&Math.abs(last[6]-b.driveV)<.01,
     charge:maxAnalytic<=tol&&Math.abs(qTotal)>=nominal*.99,native:maxNative<=nominal*1e-6,kcl:maxKcl<=currentTol&&maxOhm<=currentTol};

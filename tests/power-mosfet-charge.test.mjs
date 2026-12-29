@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createCapacitanceLaw} from '../web/nonlinear-capacitance.mjs';
-import {powerChargeModels,analyticCharge,makePowerChargeFixture} from '../web/power-mosfet-charge.mjs';
+import {powerChargeModels,analyticCharge,makePowerChargeFixture,measuredChargeVoltage} from '../web/power-mosfet-charge.mjs';
 test('Qucs overlaps use W, depletion charge has a bounded independent analytic reference',()=>{
  const models=powerChargeModels();assert.equal(models.length,5);
  const m=models.find(x=>x.part==='IRFZ44N');
@@ -19,4 +19,12 @@ test('Qucs overlaps use W, depletion charge has a bounded independent analytic r
   for(const direction of ['charge','discharge']){const f=makePowerChargeFixture(x.part,branch,direction);assert.ok(f.resistance>=1&&f.resistance<=1e9);assert.match(f.circuit,/csCv=/);assert.equal(f.driveV+f.initialV,10);}
  }
  assert.throws(()=>analyticCharge(m,'D1',-1));assert.throws(()=>makePowerChargeFixture('IRFZ44N','UNKNOWN'));
+});
+
+test('measured upper endpoint accepts exactly one binary64 ULP only',()=>{
+ assert.equal(measuredChargeVoltage(10+2**-49),10);
+ assert.equal(measuredChargeVoltage(9.999),9.999);
+ assert.equal(measuredChargeVoltage(0),0);
+ for(const v of [10+2**-48,10.000001,-1e-12,NaN,Infinity])assert.throws(()=>measuredChargeVoltage(v));
+ assert.throws(()=>analyticCharge(powerChargeModels()[0],'GS',10+2**-49));
 });

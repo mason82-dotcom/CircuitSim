@@ -22,6 +22,14 @@ export function powerChargeModels(){
   return {part:m.part,sourceUrl:m.sourceUrl,sourceRevision:m.sourceRevision,Cgs,Cgd,CJO,VJ,M,laws,quality:'ISOLATED_CHARGE_COMPONENTS_UNVALIDATED',omissions:['Intrinsic channel charge','Auxiliary nonlinear Miller network','Diode diffusion charge / recovery','Avalanche','Temperature scaling','Diode series resistance and terminal coupling in this isolated test']};
  });
 }
+// The native solver can return the immediately adjacent IEEE-754 value
+// above exactly 10 V. Canonicalize that measured endpoint only. Keep the
+// analytical law strict and reject any actual out-of-domain voltage.
+export function measuredChargeVoltage(v){
+ if(v===10+2**-49)return 10;
+ need(Number.isFinite(v)&&v>=0&&v<=10,'Measured voltage outside 0–10 V');
+ return v;
+}
 export function analyticCharge(m,branch,v){
  need(Number.isFinite(v)&&v>=0&&v<=10,'Reverse-bias/overlap domain 0–10 V');
  if(branch==='GS'||branch==='GD')return v*(branch==='GS'?m.Cgs:m.Cgd);
