@@ -5,6 +5,7 @@ on:
     # revision instead of running the same full matrix again on every push.
     branches-ignore:
       - feature/circuitsim-bootstrap
+      - test/commercial-spice-dc
   pull_request:
   workflow_dispatch:
     inputs:
