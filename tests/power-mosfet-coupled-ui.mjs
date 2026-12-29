@@ -101,6 +101,10 @@ try{
     const doc=new DOMParser().parseFromString(circuit,'application/xml');
     return !doc.querySelector('parsererror')&&JSON.stringify([...doc.querySelectorAll('c[csCv]')].map(e=>e.getAttribute('csCv')))===JSON.stringify(tables);
    },{circuit:report.circuit,tables:reportTables});
+   // The Miller charge delays the drain recovery: ngspice also gives 2.33 V (IRFZ44N)
+   // and 3.21 V (IRFZ46N) 0.5 us after gate-off. Require a started recovery there and
+   // the unchanged 4.9 V limit on the settled plateau.
+   const turnOff=millerUI?samples[3].d>samples[2].d+1&&samples[4].d>4.9:samples[3].d>4.9;
    rec.checks={
     download:download.suggestedFilename()===part+'-dynamics-model.json'&&report.part===part&&report.tt===b.tt&&report.periodic===true&&report.circuit===browserExpected.circuit&&JSON.stringify(report.points)===JSON.stringify(browserExpected.points),
     exportConsistency,
@@ -112,7 +116,7 @@ try{
     model:expectedModelNames&&JSON.stringify(startState.tables)===JSON.stringify(tables)&&JSON.stringify(startState.tables)===JSON.stringify(reportTables),
     timing:near(startState.dt,b.dt,1e-15)&&minStep>0&&maxStep<=b.dt*1.001&&a.at(-1).t>=7.7e-6,
     plateaus:samples.every(r=>near(r.t,r.targetT,b.dt*1.001)&&near(r.supply,r.expectedSupply,.001)&&near(r.gate,r.expectedGate,.001)),
-    switching:samples[0].d<-.3&&samples[1].d>4.9&&samples[2].d<.5&&samples[3].d>4.9&&samples[5].d<-.3,
+    switching:samples[0].d<-.3&&samples[1].d>4.9&&samples[2].d<.5&&turnOff&&samples[5].d<-.3,
     mirror:!millerUI||a.every(r=>near(r.mirror,r.di-r.gi,1e-6)&&near(r.sense4,0,1e-7)&&near(r.sense11,r.sense6,1e-7)),
     millerExport:!millerUI||report.miller===true&&Object.keys(report.aux?.sourceElements??{}).length===9&&report.aux.circuit===undefined&&report.auxLaws===undefined,
     stopped:!startState.running&&!data.running,

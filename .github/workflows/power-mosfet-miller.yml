@@ -3,6 +3,10 @@ on:
   push:
     branches:
       - test/power-mosfet-miller
+      - main
+  pull_request:
+    branches:
+      - main
 permissions:
   contents: read
 jobs:
