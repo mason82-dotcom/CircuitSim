@@ -31,10 +31,17 @@ jobs:
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           for i in {1..30}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:8080/ >/dev/null
+          set +e
           node tests/power-mosfet-miller-browser.mjs
+          isolated=$?
+          CIRCUITSIM_COUPLED_MILLER=1 node tests/power-mosfet-dynamics-browser.mjs
+          coupled=$?
+          if [ "$isolated" -ne 0 ] || [ "$coupled" -ne 0 ]; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: CircuitSim-power-mosfet-miller
-          path: test-results/power-mosfet-miller/
+          path: |
+            test-results/power-mosfet-miller/
+            test-results/power-mosfet-miller-coupled/
           if-no-files-found: warn

@@ -4,11 +4,13 @@ import {spawnSync} from 'node:child_process';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {powerModels} from '../web/power-mosfet.mjs';
 import {switchingSteps,recoverySteps,makePowerSwitchingBench,makePowerRecoveryBench,switchingReferenceDeck,recoveryReferenceDeck,diodeQ,rampFraction,makePowerCoupledRecoveryBench} from '../web/power-mosfet-dynamics.mjs';
+import {makeCoupledMillerBench,coupledMillerReferenceDeck,millerCharge} from '../web/power-mosfet-miller.mjs';
 import {thermalFromMeasuredLoss,thermalFromLossTrace} from '../web/power-mosfet-thermal.mjs';
-import {checkTrace,switchingMetrics,recoveryMetrics,waveformRms,traceAt} from '../web/power-mosfet-dynamics-analysis.mjs';
+import {checkTrace,switchingMetrics,recoveryMetrics,waveformRms,traceAt,integrateTrace} from '../web/power-mosfet-dynamics-analysis.mjs';
 
-const coupledOnly=process.env.CIRCUITSIM_COUPLED_DIFFUSION==='1';
-const root=coupledOnly?'test-results/power-mosfet-coupled':'test-results/power-mosfet-dynamics',base=process.env.CIRCUITSIM_URL||'http://127.0.0.1:8080',origin=new URL(base).origin;
+const millerOnly=process.env.CIRCUITSIM_COUPLED_MILLER==='1';
+const coupledOnly=millerOnly||process.env.CIRCUITSIM_COUPLED_DIFFUSION==='1';
+const root=millerOnly?'test-results/power-mosfet-miller-coupled':coupledOnly?'test-results/power-mosfet-coupled':'test-results/power-mosfet-dynamics',base=process.env.CIRCUITSIM_URL||'http://127.0.0.1:8080',origin=new URL(base).origin;
 await mkdir(root,{recursive:true});
 const rows=[],controls=[],models=powerModels(),near=(a,b,abs,rel=0)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=Math.max(abs,rel*Math.max(Math.abs(a),Math.abs(b)));
 let browser,fatal=null;
@@ -31,12 +33,12 @@ async function acquire(context,b,kind){
  try{
   await page.goto(base+'/');
   await page.waitForFunction(()=>typeof document.querySelector('#frame')?.contentWindow?.CircuitJS1?.csNonlinearCapacitors==='function'&&!document.querySelector('#run')?.disabled,null,{timeout:30000});
-  const fixture={kind,circuit:b.circuit,gate:b.gate,tOn:b.tOn,tOff:b.tOff,tCommute:b.tCommute,end:b.end,dt:b.dt,edge:b.edge,coupled:!!b.coupled,forwardSupply:b.forwardSupply,supply:b.supply,forwardDrive:b.forwardDrive,reverseDrive:b.reverseDrive};
+  const fixture={kind,circuit:b.circuit,gate:b.gate,tOn:b.tOn,tOff:b.tOff,tCommute:b.tCommute,end:b.end,dt:b.dt,edge:b.edge,coupled:!!b.coupled,miller:!!b.miller,forwardSupply:b.forwardSupply,supply:b.supply,forwardDrive:b.forwardDrive,reverseDrive:b.reverseDrive};
   await page.locator('#frame').evaluate(async(frame,b)=>{
    const w=frame.contentWindow,s=w.CircuitJS1,sw=b.kind==='switching';
    s.setSimRunning(false);await s.importCircuit(b.circuit,false);
    const es=s.getElements(),rs=es.filter(e=>e.getType()==='ResistorElm'),cs=es.filter(e=>e.getType()==='CapacitorElm'),ds=es.filter(e=>e.getType()==='DiodeElm'),ms=es.filter(e=>e.getType()==='MosfetElm');
-   if(rs.length!==(sw?7:2)||cs.length!==(sw?3:1)||ds.length!==1||ms.length!==(sw?1:0))throw Error('Native topology mismatch');
+   if(rs.length!==(b.miller?9:sw?7:2)||cs.length!==(b.miller?5:sw?3:1)||ds.length!==(b.miller?4:1)||ms.length!==(sw?1:0)||b.miller&&(es.filter(e=>e.getType()==='CCCSElm').length!==2||es.filter(e=>e.getType()==='VCVSElm').length!==1))throw Error('Native topology mismatch');
    const start=s.getTime(),st={rows:[],done:false,error:null,on:null,off:null,commute:null,xml:s.exportCircuit()};w.__powerDynamics=st;
    s.setExtVoltage(sw?'POWER_GATE':'REC_DRIVE',sw?0:b.forwardDrive);
    if(b.coupled)s.setExtVoltage('POWER_SUPPLY',b.forwardSupply);
@@ -47,6 +49,7 @@ async function acquire(context,b,kind){
     if(q.length!==cs.length)throw Error('Missing native charge state');
     const r={t,d:v('D'),a:v('A'),drive:v('DRIVE'),ground:v('S'),res:rs.map(e=>e.getCurrent()),body:ds[0].getCurrent(),cap:cs.map(e=>e.getCurrent()),cv:q.map(x=>x.voltage),q:q.map(x=>x.charge),sr:q.map(x=>x.seriesResistance)};
     if(sw)Object.assign(r,{sup:v('SUP'),g:v('G'),gi:v('GI'),di:v('DI'),si:v('SI'),channel:ms[0].getCurrent()});
+    if(b.miller){const ml=n=>s.getNodeVoltage('ML_'+n);Object.assign(r,{n4:ml('4'),n5:ml('5'),n6:ml('6'),n10:ml('10'),n11:ml('11'),auxDiode:ds.slice(1).map(e=>e.getCurrent()),i2:r.cap[3]-ds[1].getCurrent(),i1:-r.cap[4]});}
     if(!Object.values(r).flat().every(Number.isFinite)||st.rows.length>=20000)throw Error('Invalid native sample');
     st.rows.push(r);
     // Finite edge, evaluated at the next requested accepted sample.
@@ -69,18 +72,20 @@ async function acquire(context,b,kind){
 function audit(b,data,kind){
  const sw=kind==='switching',keys=sw?swKeys:rrKeys,a=data.rows.filter(r=>r.t>=.5e-6&&r.t<=b.end);
  checkTrace(a,keys);
- const names=sw?['GS','GD','D1']:['D1'],laws=sw?names.map(k=>b.laws[k]):[b.law];
+ const names=b.miller?['GS','GD','D1','D2','CAP']:sw?['GS','GD','D1']:['D1'],laws=sw?names.map(k=>b.laws[k]):[b.law];
  const r=b.model.resistors,rv=sw?[b.load,b.driveOhm,r.RD,r.RS,r.RG,r.RDS,b.model.diode.RS]:[b.load,b.model.diode.RS];
- const differences=z=>sw?[z.sup-z.d,z.drive-z.g,z.d-z.di,z.si-z.ground,z.g-z.gi,z.d-z.ground,z.ground-z.a]:[z.drive-z.d,z.ground-z.a];
- const cv=z=>sw?[z.gi-z.si,z.gi-z.di,z.d-z.a]:[z.d-z.a];
- const analytic=(k,v)=>k==='GS'?b.charge.Cgs*v:k==='GD'?b.charge.Cgd*v:diodeQ(b.charge,v,b.tt??0);
+ if(b.miller)rv.push(b.aux.RL,b.aux.RCAP);
+ const differences=z=>b.miller?[z.sup-z.d,z.drive-z.g,z.d-z.di,z.si-z.ground,z.g-z.gi,z.d-z.ground,z.ground-z.a,z.n5-z.n10,z.n6-z.n10]:sw?[z.sup-z.d,z.drive-z.g,z.d-z.di,z.si-z.ground,z.g-z.gi,z.d-z.ground,z.ground-z.a]:[z.drive-z.d,z.ground-z.a];
+ const cv=z=>b.miller?[z.gi-z.si,z.gi-z.di,z.d-z.a,z.n5-z.n4,z.n11-z.n10]:sw?[z.gi-z.si,z.gi-z.di,z.d-z.a]:[z.d-z.a];
+ const analytic=(k,v)=>k==='GS'?b.charge.Cgs*v:k==='GD'?b.charge.Cgd*v:k==='D2'?millerCharge(b.aux,v):k==='CAP'?b.aux.CAP*v:diodeQ(b.charge,v,b.tt??0);
  const first=a[0],last=a.at(-1),q0=names.map((k,i)=>analytic(k,first.cv[i])),sums=names.map(()=>0),maxQ=names.map(()=>0),maxSpan=names.map(()=>0),maxNativeQ=names.map(()=>0);
- const lossIntervals=[];
+ const lossIntervals=[];let maxMirror=0,maxSense=0;
  let maxOhm=0,maxKcl=0,maxPins=0,minStep=Infinity,maxStep=0,terminalJ=0,terminalAbsJ=0,resistorJ=0,channelJ=0,diodeJ=0,esrJ=0,minDissW=0;
  for(let j=0;j<a.length;j++){
   const z=a[j],I=z.res,C=z.cap,delta=differences(z),v=cv(z);
   for(let i=0;i<rv.length;i++)maxOhm=Math.max(maxOhm,Math.abs(I[i]-delta[i]/rv[i]));
   const kcl=sw?[I[0]-I[2]-I[5]+z.body-C[2],I[1]-I[4],I[4]-C[0]-C[1],I[2]+C[1]-z.channel,z.channel+C[0]-I[3],I[6]+C[2]-z.body]:[I[0]+z.body-C[0],I[1]+C[0]-z.body];
+  if(b.miller){const D=z.auxDiode;kcl[2]+=z.i1+z.i2;kcl[3]-=z.i1+z.i2;kcl.push(D[0]+D[1]-C[3]-I[7],D[2]-I[8]+z.i1);maxMirror=Math.max(maxMirror,Math.abs(z.n10-(z.di-z.gi)));maxSense=Math.max(maxSense,Math.abs(z.n4-z.ground),Math.abs(z.n11-z.n6));}
   maxKcl=Math.max(maxKcl,...kcl.map(Math.abs));
   for(let i=0;i<names.length;i++){
    maxPins=Math.max(maxPins,Math.abs(z.cv[i]-(v[i]-C[i]*z.sr[i])));
@@ -90,7 +95,7 @@ function audit(b,data,kind){
   }
   if(j){
    const dt=z.t-a[j-1].t;minStep=Math.min(minStep,dt);maxStep=Math.max(maxStep,dt);
-   const pTerminal=z.d*I[0]+(sw?z.g*I[1]:0),pRes=I.reduce((s,x,i)=>s+(i>=(sw?2:1)?x*x*rv[i]:0),0),pChannel=sw?(z.di-z.si)*z.channel:0,pDiode=(z.a-z.d)*z.body,pEsr=C.reduce((s,x,i)=>s+x*x*z.sr[i],0);
+   const pTerminal=z.d*I[0]+(sw?z.g*I[1]:0),pRes=I.reduce((s,x,i)=>s+(i>=(sw?2:1)?x*x*rv[i]:0),0),pChannel=sw?(z.di-z.si)*z.channel:0,pDiode=(z.a-z.d)*z.body+(b.miller?(z.n4-z.n5)*z.auxDiode[0]+(z.ground-z.n5)*z.auxDiode[1]+(z.ground-z.n6)*z.auxDiode[2]:0),pEsr=C.reduce((s,x,i)=>s+x*x*z.sr[i],0);
    terminalJ+=pTerminal*dt;terminalAbsJ+=Math.abs(pTerminal)*dt;resistorJ+=pRes*dt;channelJ+=pChannel*dt;diodeJ+=pDiode*dt;esrJ+=pEsr*dt;minDissW=Math.min(minDissW,pChannel,pDiode);
    if(b.coupled)lossIntervals.push({duration:dt,power:pRes+pChannel+pDiode+pEsr});
   }
@@ -99,17 +104,19 @@ function audit(b,data,kind){
  const checks={noErrors:!data.error&&data.errors.length===0,models:data.xml.includes(b.diodeName)&&(!sw||data.xml.includes(b.modelName)),coverage:first.t<=.5e-6+b.dt*1.001&&last.t>=b.end-b.dt*1.001,minStep:minStep>0,maxStep:maxStep<=b.dt*1.001,ohm:maxOhm<=1e-6,kcl:maxKcl<=1e-5,pins:maxPins<=1e-7,
   source:a.every(z=>Math.abs(z.ground)<=1e-7&&(sw?near(z.sup,b.coupled?b.forwardSupply+(b.supply-b.forwardSupply)*rampFraction(z.t,data.commute,b.edge):b.supply,.001)&&near(z.drive,b.gate*(rampFraction(z.t,data.on,b.edge)-rampFraction(z.t,data.off,b.edge)),.001):near(z.drive,b.forwardDrive+(b.reverseDrive-b.forwardDrive)*rampFraction(z.t,data.commute,b.edge),.001))),
   series:a.every(z=>z.sr.every((x,i)=>near(x,sw?b.sr[i]:0,1e-12))),
+  auxiliary:!b.miller||maxMirror<=1e-6&&maxSense<=1e-7&&b.aux.modelNames.every(n=>data.xml.includes(n)),
   charge:maxQ.every((x,i)=>x<=Math.max(1e-19,maxSpan[i]*.01)),nativeCharge:maxNativeQ.every((x,i)=>x<=Math.max(1e-20,maxSpan[i]*1e-6)),
   energy:minDissW>=-1e-8&&numericalResidualJ>=-Math.max(1e-11,terminalAbsJ*.01)&&numericalResidualJ<=Math.max(1e-9,terminalAbsJ*.15)};
- return {checks,lossIntervals,evidence:{samples:a.length,measuredDurationS:last.t-first.t,minStep,maxStep,maxOhm,maxKcl,maxPins,maxQ,maxSpan,maxNativeQ,terminalJ,terminalAbsJ,resistorJ,channelJ,diodeJ,esrJ,dissipatedJ,storedDeltaJ,numericalResidualJ,minDissW}};
+ return {checks,lossIntervals,evidence:{samples:a.length,measuredDurationS:last.t-first.t,maxMirror,maxSense,minStep,maxStep,maxOhm,maxKcl,maxPins,maxQ,maxSpan,maxNativeQ,terminalJ,terminalAbsJ,resistorJ,channelJ,diodeJ,esrJ,dissipatedJ,storedDeltaJ,numericalResidualJ,minDissW}};
 }
+const integrateAux=(rows,a,z)=>integrateTrace(rows,a,z,['i1','i2'],r=>-r.i1-r.i2);
 async function switching(context,b){
  const name=b.part+'-sw-'+(b.coupled?b.profile+'-':'')+b.dt,rec={part:b.part,kind:'switching',profile:b.profile,tt:b.tt,dt:b.dt,edge:b.edge,pass:false};
  try{
   const data=await acquire(context,b,'switching');
   await writeFile(root+'/'+name+'-native.json',JSON.stringify(data));
   if(!data.on||!data.off)throw Error('Missing switching event');
-  const ref=await reference(name,switchingReferenceDeck(b,{on:data.on,off:data.off,commute:data.commute,file:root+'/'+name+'.dat'}),b.coupled?[...swKeys,'a','sup']:swKeys,b.end);
+  const ref=await reference(name,(b.miller?coupledMillerReferenceDeck:switchingReferenceDeck)(b,{on:data.on,off:data.off,commute:data.commute,file:root+'/'+name+'.dat'}),b.miller?[...swKeys,'a','sup','n4','n5','n6','n10','n11','i2','i1']:b.coupled?[...swKeys,'a','sup']:swKeys,b.end);
   const a=data.rows,x=switchingMetrics(a,b,data.on,data.off),y=switchingMetrics(ref,b,data.on,data.off),rms=waveformRms(a,ref,['d','gi','channel'],data.on-.1e-6,b.end-.1e-6,b.dt);
   const auditResult=audit(b,data,'switching');
   rec.native=x;rec.reference=y;rec.rms=rms;rec.evidence=auditResult.evidence;
@@ -122,6 +129,18 @@ async function switching(context,b){
    gateDuringDrainFall:near(x.gateDuringDrainFallV,y.gateDuringDrainFallV,.5,.1)};
   const before=traceAt(a,data.on-.1e-6,['t','gi','di']),after=traceAt(a,data.off-.1e-6,['t','gi','di']);
   rec.overlapChargeGDChangeC=b.charge.Cgd*((after.gi-after.di)-(before.gi-before.di));
+  if(b.miller){
+   const keys=['n4','n5','n6','n10','n11','i2','i1'];
+   // Limit RMS grid to two disjoint windows; retain all raw samples.
+   const beforeGate=waveformRms(a,ref,keys,.5e-6,b.tOn-.1e-6,b.dt);
+   const duringGate=waveformRms(a,ref,keys,b.tOn-.1e-6,b.end-.1e-6,b.dt);
+   const rmsAux=Object.fromEntries(keys.map(k=>[k,Math.max(beforeGate[k],duringGate[k])]));
+   const q=r=>integrateAux(r,data.on,data.on+.8e-6);
+   const qn=q(a),qr=q(ref);
+   rec.miller={rmsAux,chargeNativeC:qn,chargeReferenceC:qr};
+   rec.checks.millerWaveforms=keys.slice(0,5).every(k=>rmsAux[k]<=.3)&&rmsAux.i1<=.04&&rmsAux.i2<=.04;
+   rec.checks.millerCharge=near(qn,qr,.5e-9,.15)&&Math.abs(qn)>1e-10;
+  }
   if(b.coupled){
    if(!data.commute)throw Error('Missing drain commutation');
    const rb={...b,end:b.tOn-.2e-6},map=r=>({...r,drive:r.sup});
@@ -175,9 +194,10 @@ try{
  await context.route('**/*',r=>new URL(r.request().url()).origin===origin||/^(data:|blob:|about:)/.test(r.request().url())?r.continue():r.abort());
  if(coupledOnly){
   for(const {part} of models){
-   const b=makePowerCoupledRecoveryBench(part),r=await switching(context,b);rows.push(r);console.log(JSON.stringify(r));
+   const make=millerOnly?makeCoupledMillerBench:makePowerCoupledRecoveryBench;
+   const b=make(part),r=await switching(context,b);rows.push(r);console.log(JSON.stringify(r));
    if(b.tt>0){
-    const z=await switching(context,makePowerCoupledRecoveryBench(part,'zero-tt'));rows.push(z);console.log(JSON.stringify(z));
+    const z=await switching(context,make(part,'zero-tt'));rows.push(z);console.log(JSON.stringify(z));
     const nativeDeltaC=r.commutation?.native.terminalReverseC-z.commutation?.native.terminalReverseC,referenceDeltaC=r.commutation?.reference.terminalReverseC-z.commutation?.reference.terminalReverseC;
     controls.push({part,nativeDeltaC,referenceDeltaC,pass:r.pass&&z.pass&&nativeDeltaC>0&&referenceDeltaC>0&&near(nativeDeltaC,referenceDeltaC,.5e-9,.15)});
    }
@@ -204,7 +224,7 @@ finally{
  const target=convergence.find(r=>r.part==='IRFZ44N');
  const convergencePass=coupledOnly?null:convergence.length===5&&convergence.every(r=>r.available)&&target?.improved===true;
  const expected=coupledOnly?8:26,expectedControls=coupledOnly?3:6,passed=rows.filter(r=>r.pass).length,pass=!fatal&&rows.length===expected&&passed===expected&&controls.length===expectedControls&&controls.every(r=>r.pass)&&(coupledOnly||convergencePass);
- await writeFile(root+'/report.json',JSON.stringify({pass,scope:coupledOnly?'Coupled source-TT diode commutation and subsequent channel switching; illustrative mean-power thermal reference':'50 ns finite-edge profile: switching 0.5/1 ns, diode commutation 1/2 ns; prior abrupt and 2 ns switching profiles not fully accepted; not vendor dynamic equivalence',version,expected,observed:rows.length,passed,expectedControls,controls,convergence,convergencePass,fatal,rows},null,2));
+ await writeFile(root+'/report.json',JSON.stringify({pass,scope:millerOnly?'Coupled nine-element Miller auxiliary network with channel, overlap and source-TT diode; synthetic thermal postprocessing':coupledOnly?'Coupled source-TT diode commutation and subsequent channel switching; illustrative mean-power thermal reference':'50 ns finite-edge profile: switching 0.5/1 ns, diode commutation 1/2 ns; prior abrupt and 2 ns switching profiles not fully accepted; not vendor dynamic equivalence',version,expected,observed:rows.length,passed,expectedControls,controls,convergence,convergencePass,fatal,rows},null,2));
  console.log(JSON.stringify({dynamicPass:pass,expected,observed:rows.length,passed,failed:rows.length-passed,controlPass:controls.filter(r=>r.pass).length,expectedControls,convergencePass,convergence,fatal}));
  if(!pass)process.exitCode=1;
 }

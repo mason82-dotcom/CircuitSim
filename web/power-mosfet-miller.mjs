@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {powerModels} from './power-mosfet.mjs';
 import {spiceNumber} from './transistor-library.mjs';
-import {depletionC,depletionQ} from './power-mosfet-dynamics.mjs';
+import {depletionC,depletionQ,makePowerCoupledRecoveryBench,switchingReferenceDeck} from './power-mosfet-dynamics.mjs';
 import {createCapacitanceLaw} from './nonlinear-capacitance.mjs';
 const need=(v,msg)=>{if(!v)throw Error(msg);};
 const names=['D2','D3','RL','FI2','EV16','CAP','FI1','RCAP','D4'];
@@ -65,3 +65,33 @@ export function millerReferenceDeck(b,{on=b.tOn,off=b.tOff,file='trace.dat'}={})
  '.control','set numdgt=15','set wr_singlescale','set wr_vecnames','tran '+b.dt/4+' '+b.end+' 0 '+b.dt/4,'wrdata '+file+' v(drive) v(gi) v(di) v(n4) v(n5) v(n6) v(n10) v(n11) i(VFI2) i(VFI1)','quit','.endc','.end'].join('\n')+'\n';
 }
 export const millerCharge=(b,v)=>depletionQ(b.c,v);
+
+// Reuse the exact accepted auxiliary topology, placing it on a separate
+// drawing grid and joining only its three external named nodes.
+export function makeCoupledMillerBench(part,profile='source'){
+ const base=makePowerCoupledRecoveryBench(part,profile),aux=makeMillerBench(part);
+ const lines=aux.circuit.trim().split('\n'),first=lines.findIndex(l=>l.startsWith('<VCVS '));
+ need(first>0&&lines.at(-1)==='</cir>','Auxiliary layout changed');
+ const definitions=lines.filter(l=>l.startsWith('<dm ')), elements=lines.slice(first,-1).map(l=>
+  l.replace(/x="(-?\d+) (-?\d+) (-?\d+) (-?\d+)"/,(_,x,y,z,t)=>'x="'+(Number(x)+800)+' '+y+' '+(Number(z)+800)+' '+t+'"')
+   .replace(/te="ML_(GI|DI|0)"/g,(_,n)=>'te="SW_'+(n==='0'?'S':n)+'"'));
+ need(definitions.length===3&&elements.filter(l=>l.startsWith('<CCCS ')).length===2,'Auxiliary topology changed');
+ const circuit=base.circuit.replace('</cir>',[...definitions,...elements,'</cir>'].join('\n'));
+ const auxLaws={D2:aux.law,CAP:createCapacitanceLaw([[-20,aux.CAP],[0,aux.CAP],[20,aux.CAP]])};
+ return {...base,circuit,miller:true,aux,auxLaws,laws:{...base.laws,...auxLaws},sr:[...base.sr,0,0],quality:'COUPLED_MILLER_UNVALIDATED',omissions:base.omissions.filter(x=>!x.startsWith('Qucs auxiliary'))};
+}
+export function coupledMillerReferenceDeck(b,options={}){
+ need(b.miller,'Missing coupled Miller network');
+ const lines=switchingReferenceDeck(b,options).trim().split('\n');
+ const aux=millerReferenceDeck(b.aux).trim().split('\n');
+ const first=aux.findIndex(l=>l.startsWith('D2 ')),stop=aux.indexOf('.control'),control=lines.indexOf('.control');
+ need(first>0&&stop>first&&control>0,'Reference topology changed');
+ // Controlled-source lines share a line array with drive resistor in the
+ // generator but are serialized separately. Preserve all original names.
+ const controlled=aux.filter(l=>/^(EV16|VFI2|FFI2|VFI1|FFI1) /.test(l));
+ need(controlled.length===5,'Missing reference controlled sources');
+ lines.splice(control,0,...controlled,...aux.slice(first,stop));
+ const index=lines.findIndex(l=>l.startsWith('wrdata '));need(index>0,'Missing reference output');
+ lines[index]+=' v(n4) v(n5) v(n6) v(n10) v(n11) i(VFI2) i(VFI1)';
+ return lines.join('\n')+'\n';
+}
