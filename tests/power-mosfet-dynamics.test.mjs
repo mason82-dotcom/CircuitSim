@@ -79,9 +79,16 @@ test('editor demos contain a native periodic excitation rather than an inaccessi
  }
 });
 
-test('finite excitation ramp is exactly 50 ns with 25 or 50 requested steps',()=>{
+test('finite excitation ramp is exactly 50 ns with resolved switching and recovery grids',()=>{
  assert.equal(excitationEdgeS,50e-9);
- assert.deepEqual(switchingSteps,[1e-9,2e-9]);assert.deepEqual(recoverySteps,[1e-9,2e-9]);
+ assert.deepEqual(switchingSteps,[0.5e-9,1e-9]);assert.deepEqual(recoverySteps,[1e-9,2e-9]);
  assert.equal(rampFraction(0,1e-6),0);assert.ok(Math.abs(rampFraction(1.025e-6,1e-6)-.5)<1e-12);assert.equal(rampFraction(2e-6,1e-6),1);
  for(const mode of ['switching','source','zero-tt'])assert.match(makePowerDynamicsDemo('IRFZ44N',mode).circuit,/riseTime="5e-8"/);
+});
+
+test('coupled switching demo uses the finer 0.5 ns step; recovery profile remains 1 ns',()=>{
+ assert.equal(makePowerSwitchingBench('IRFZ44N').dt,0.5e-9);
+ assert.equal(makePowerDynamicsDemo('IRFZ44N','switching').dt,0.5e-9);
+ assert.equal(makePowerRecoveryBench('IRFZ44N','source').dt,1e-9);
+ assert.throws(()=>makePowerSwitchingBench('IRFZ44N',2e-9));
 });

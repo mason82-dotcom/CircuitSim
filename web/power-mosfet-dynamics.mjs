@@ -7,7 +7,7 @@ import {createCapacitanceLaw} from './nonlinear-capacitance.mjs';
 
 const need=(v,msg)=>{if(!v)throw Error(msg);};
 const finite=Number.isFinite;
-export const switchingSteps=Object.freeze([1e-9,2e-9]);
+export const switchingSteps=Object.freeze([0.5e-9,1e-9]);
 export const recoverySteps=Object.freeze([1e-9,2e-9]);
 export const excitationEdgeS=50e-9;
 export const rampFraction=(t,start,edge=excitationEdgeS)=>Math.min(1,Math.max(0,(t-start)/edge));
@@ -70,7 +70,7 @@ function drawing(dt,defs=[]){
  const diode=(name,a,b)=>{const [x,y]=slot();add('d',[x,y,x+64,y],{mo:name});label(x,y,a,-1);label(x+64,y,b);};
  return {add,label,slot,resistor,cap,diode,finish:()=>[...lines,'</cir>'].join('\n')+'\n'};
 }
-export function makePowerSwitchingBench(part,dt=1e-9){
+export function makePowerSwitchingBench(part,dt=0.5e-9){
  need(switchingSteps.includes(dt),'Unsupported switching timestep');
  const m=switchingModel(part),p=m.model,def=nativeDefinition('nmos',p.channel,{bodyDiode:false,bodyTerminal:false},'Qucs_'+part+'_SW');
  const diode='cs_switch_diode_'+part,supply=5,driveOhm=100,load=10,gate=10,tOn=1e-6,tOff=3e-6,end=5e-6,sr=[.1,.1,0];

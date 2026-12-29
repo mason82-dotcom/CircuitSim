@@ -44,7 +44,7 @@ async function acquire(context,b,kind){
     if(q.length!==cs.length)throw Error('Missing native charge state');
     const r={t,d:v('D'),a:v('A'),drive:v('DRIVE'),ground:v('S'),res:rs.map(e=>e.getCurrent()),body:ds[0].getCurrent(),cap:cs.map(e=>e.getCurrent()),cv:q.map(x=>x.voltage),q:q.map(x=>x.charge),sr:q.map(x=>x.seriesResistance)};
     if(sw)Object.assign(r,{sup:v('SUP'),g:v('G'),gi:v('GI'),di:v('DI'),si:v('SI'),channel:ms[0].getCurrent()});
-    if(!Object.values(r).flat().every(Number.isFinite)||st.rows.length>=10000)throw Error('Invalid native sample');
+    if(!Object.values(r).flat().every(Number.isFinite)||st.rows.length>=20000)throw Error('Invalid native sample');
     st.rows.push(r);
     // Finite edge, evaluated at the next requested accepted sample.
     // The acquired source is independently verified against the ramp.
@@ -160,8 +160,17 @@ try{
 }catch(e){fatal=String(e.message??e);console.error(e);}
 finally{
  if(browser)await browser.close();
- const expected=26,expectedControls=6,passed=rows.filter(r=>r.pass).length,pass=!fatal&&rows.length===expected&&passed===expected&&controls.length===expectedControls&&controls.every(r=>r.pass);
- await writeFile(root+'/report.json',JSON.stringify({pass,scope:'50 ns finite-edge reduced coupled switching and quasi-static diode diffusion commutation; original abrupt profile failed; not vendor dynamic equivalence',version,expected,observed:rows.length,passed,expectedControls,controls,fatal,rows},null,2));
- console.log(JSON.stringify({dynamicPass:pass,expected,observed:rows.length,passed,failed:rows.length-passed,controlPass:controls.filter(r=>r.pass).length,expectedControls,fatal}));
+ const convergence=models.map(({part})=>{
+  const fine=rows.find(r=>r.part===part&&r.kind==='switching'&&r.dt===switchingSteps[0]),coarse=rows.find(r=>r.part===part&&r.kind==='switching'&&r.dt===switchingSteps[1]);
+  const error=r=>Math.abs(r.native.channelOnWindowJ-r.reference.channelOnWindowJ);
+  if(!fine?.native||!fine?.reference||!coarse?.native||!coarse?.reference)return {part,available:false,improved:false};
+  const fineErrorJ=error(fine),coarseErrorJ=error(coarse);
+  return {part,available:Number.isFinite(fineErrorJ)&&Number.isFinite(coarseErrorJ),fineErrorJ,coarseErrorJ,improved:fineErrorJ<coarseErrorJ,fineResidualJ:fine.evidence?.numericalResidualJ,coarseResidualJ:coarse.evidence?.numericalResidualJ};
+ });
+ const target=convergence.find(r=>r.part==='IRFZ44N');
+ const convergencePass=convergence.length===5&&convergence.every(r=>r.available)&&target?.improved===true;
+ const expected=26,expectedControls=6,passed=rows.filter(r=>r.pass).length,pass=!fatal&&rows.length===expected&&passed===expected&&controls.length===expectedControls&&controls.every(r=>r.pass)&&convergencePass;
+ await writeFile(root+'/report.json',JSON.stringify({pass,scope:'50 ns finite-edge profile: switching 0.5/1 ns, diode commutation 1/2 ns; prior abrupt and 2 ns switching profiles not fully accepted; not vendor dynamic equivalence',version,expected,observed:rows.length,passed,expectedControls,controls,convergence,convergencePass,fatal,rows},null,2));
+ console.log(JSON.stringify({dynamicPass:pass,expected,observed:rows.length,passed,failed:rows.length-passed,controlPass:controls.filter(r=>r.pass).length,expectedControls,convergencePass,convergence,fatal}));
  if(!pass)process.exitCode=1;
 }
