@@ -30,3 +30,9 @@ Automatische Sicherung der bearbeiteten Schaltung in zwei Speicherplätzen (lauf
 Projektbackup: Gesamtgrenze 32 MiB statt 2 MiB (zwei Projekte mit je 1,2 MB ließen sich vorher nicht exportieren), Favoriten der Galerie enthalten, ältere Backups ohne Favoriten lesbar. Drei neue Unit-Tests. Android liest Backups über einen eigenen Vorgang bis 32 MiB; Schaltungsimport bleibt bei 2 MiB.
 
 Android: `configChanges` um `uiMode`, `fontScale`, `density`, `locale`, `layoutDirection`, `keyboard` und `navigation` erweitert. Nicht auf Emulator oder Gerät geprüft; CI-Ergebnis abwarten.
+
+## Handy-Ansicht (0.2.32-dev)
+
+Kompakte Ansicht bis 850 px Breite oder 500 px Höhe (`web/mobile-ui.mjs`): einzeilige Kopfleiste mit Menü, Reiterleiste, Bereiche als Panel über dem Editor. `tests/mobile-ui-browser.mjs` prüft mit der echten Engine und Touch-Kontext bei 375 × 812 und 412 × 915 px: kein Seitenüberlauf, Kopfleiste 56 px (vorher 289 bis 314 px bei 412 px Breite), Editorhöhe 703 bzw. 806 px, alle sichtbaren Bedienelemente der Leisten mindestens 44 px, fünf Reiter mit ihren Bereichen, Menü, RMS-Messung im Panel (7,07107 V), Projekt speichern und laden, Beispiel laden, Bauteil platzieren, Meldungen außerhalb des Panels, Querformat 812 × 375 px, breite Ansicht bei 1280 px unverändert. Lokal 10/10 bestanden; Teil des Teillaufs core (76 Browser-Gruppen).
+
+`tests/browser.mjs` prüft ab der Messgeräte-Abnahme wieder bei 1280 px statt bei 412 px, weil die Bereiche in der Handy-Ansicht in Reitern liegen. Die Handy-Abdeckung dieser Folgeprüfungen (Oszilloskop, Katalog, VSP-Import) entfällt damit; Messung, Projekte, Galerie und Bauteile deckt der neue Test ab. Android: nur über die CI-Emulatortests, kein Gerätetest.

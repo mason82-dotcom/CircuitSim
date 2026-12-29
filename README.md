@@ -27,9 +27,13 @@ GPL-2.0-or-later; siehe COPYING. CircuitJS1 von Paul Falstad, Iain Sharp und wei
 
 ## Status
 
-Entwicklerversion 0.2.31-dev, keine veröffentlichte Version. Stand `main` ef0fc08 ([CI-Lauf 52555704103](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52555704103)): Web-Build, 74 Browser-Abnahmegruppen in vier Teilläufen, Beispielkatalog, Android-Debug-APK mit Signatur- und Lint-Prüfung sowie Emulatortests auf API 36 und 37 bestanden. Halbleitermodelle werden in eigenen Workflows gegen ngspice verglichen.
+Entwicklerversion 0.2.32-dev, keine veröffentlichte Version. Stand `main` ef0fc08 ([CI-Lauf 52555704103](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52555704103)): Web-Build, 74 Browser-Abnahmegruppen (inzwischen 76) in vier Teilläufen, Beispielkatalog, Android-Debug-APK mit Signatur- und Lint-Prüfung sowie Emulatortests auf API 36 und 37 bestanden. Halbleitermodelle werden in eigenen Workflows gegen ngspice verglichen.
 
 Offen: Abnahme auf einem echten Android-Gerät (Touch, Dateidialog des Herstellers, Drehung), signierte Release-APK, Audio und Sensoren. Touch-Viewport-Tests im Browser ersetzen keinen Gerätetest. Keine Freigabe für sicherheitskritische elektrische Auslegung. Einzelheiten: `docs/acceptance.md` und `docs/android-acceptance.md`.
+
+## Handy-Ansicht
+
+Bis 850 px Breite oder 500 px Höhe gilt die kompakte Ansicht: Kopfleiste in einer Zeile (ein Start/Stopp-Knopf, Status, „Menü“ mit Export, Import, Messwerte-CSV und Referenzschaltungen), der Editor füllt den Bildschirm, unten liegt eine Reiterleiste mit Messen, Bauteile, Beispiele, Projekte und Labor. Ein Reiter klappt seinen Bereich als Panel über dem Editor auf; erneutes Antippen, „Schließen“ oder Escape klappt es zu. Nach dem Laden eines Beispiels oder Projekts und beim Platzieren eines Bauteils schließt das Panel von selbst. „Labor“ fasst Modellwerkbank und Originaldaten-Archiv zusammen. Im Querformat steht das Panel rechts. Fehler- und Dateimeldungen erscheinen unter der Kopfleiste. Die breite Ansicht ist unverändert. Am echten Gerät nicht geprüft.
 
 ## Referenzschaltungen
 
