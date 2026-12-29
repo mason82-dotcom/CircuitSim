@@ -9,6 +9,7 @@ on:
       - test/power-mosfet-dc
       - test/power-mosfet-switching
       - test/power-mosfet-coupled
+      - test/power-mosfet-miller
   pull_request:
   workflow_dispatch:
     inputs:

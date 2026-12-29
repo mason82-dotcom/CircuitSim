@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import {powerModels} from './power-mosfet.mjs';
+import {spiceNumber} from './transistor-library.mjs';
+import {depletionC,depletionQ} from './power-mosfet-dynamics.mjs';
+import {createCapacitanceLaw} from './nonlinear-capacitance.mjs';
+const need=(v,msg)=>{if(!v)throw Error(msg);};
+const names=['D2','D3','RL','FI2','EV16','CAP','FI1','RCAP','D4'];
+// Pin mapping follows cccs.cpp/vcvs.cpp MNA stamps at the pinned Qucs
+// revision, not the drawing orientation. D2 has K,A source ordering.
+export function millerSource(part){
+ const source=powerModels().find(m=>m.part===part);need(source,'Unknown power MOSFET');
+ const p=source.parts,get=(n,k)=>spiceNumber(p[n].properties[k].replace(/mA$/,'m'));
+ need(get('FI1','G')===-1&&get('FI2','G')===-1&&get('EV16','G')===1,'Unsupported controlled-source gain');
+ const diode=n=>Object.fromEntries(['Is','N','Rs','Cj0','Vj','M','Tt','Bv'].filter(k=>p[n].properties[k]!==undefined).map(k=>[k,get(n,k)]));
+ const d2=diode('D2'),d3=diode('D3'),d4=diode('D4');
+ need(d2.Is===1e-32&&d2.N===50&&d2.Rs===0&&d2.Tt===0&&d2.Bv===0&&d3.Cj0===0&&d4.Cj0===0&&d3.Tt===0&&d4.Tt===0&&d3.Bv===0&&d4.Bv===0,'Unsupported auxiliary diode physics');
+ const c={CJO:d2.Cj0,VJ:d2.Vj,M:d2.M,FC:get('D2','Fc')},CAP=get('CAP','C'),RL=get('RL','R'),RCAP=get('RCAP','R');
+ need(CAP>0&&RL>0&&RCAP>0&&c.FC>0&&c.FC<1,'Invalid auxiliary parameters');
+ const voltages=[...Array.from({length:64},(_,i)=>-1+i/64),-c.FC*c.VJ,0,...Array.from({length:190},(_,i)=>10*(i+1)/190)];
+ const law=createCapacitanceLaw([...new Set(voltages)].sort((a,b)=>a-b).map(v=>[v,depletionC(c,v)]));
+ return {part,sourceRevision:source.sourceRevision,sourceUrl:source.sourceUrl,sourceElements:Object.fromEntries(names.map(n=>[n,p[n]])),d2,d3,d4,c,CAP,RL,RCAP,law,quality:'ISOLATED_MILLER_AUXILIARY_UNVALIDATED',omissions:['Full MOSFET channel, body diode and intrinsic overlaps','Temperature dependence','Independent vendor calibration']};
+}
+const attrs=o=>Object.entries(o).map(([k,v])=>k+'="'+v+'"').join(' ');
+export function makeMillerBench(part,dt=1e-9){
+ need([1e-9,2e-9].includes(dt),'Invalid timestep');
+ const m=millerSource(part),end=6e-6,tOn=1e-6,tOff=3e-6,edge=1e-6,driveOhm=10,drain=5,gate=10;
+ const lines=['<cir f="1" ts="'+dt+'" ic="10" cb="50" pb="50" vr="5">'];
+ const add=(tag,x,a={})=>lines.push('<'+tag+' '+attrs({x:x.join(' '),f:0,...a})+'/>'),label=(x,y,n,dir=1)=>add('ln',[x,y,x+32*dir,y],{te:n});
+ let i=0;
+ const slot=()=>{const j=i++;return [96+j%3*224,160+Math.floor(j/3)*112];};
+ const two=(tag,a,b,props)=>{const [x,y]=slot();add(tag,[x,y,x+64,y],props);label(x,y,a,-1);label(x+64,y,b);};
+ const controlled=(tag,ip,im,op,om,ex)=>{const [x,y]=slot();add(tag,[x,y,x+48,y],{f:1,ic:2,ex});label(x,y,ip,-1);label(x,y+16,im,-1);label(x+48,y,op);label(x+48,y+16,om);};
+ const modelNames=['D2','D3','D4'].map(n=>'cs_miller_'+part+'_'+n);
+ for(const [j,d] of [m.d2,m.d3,m.d4].entries())lines.push('<dm '+attrs({nm:modelNames[j],f:0,is:d.Is,rs:d.Rs,n:d.N,bv:0})+'/>');
+ add('R',[96,64,96,32],{wf:0,maxv:drain,bias:0});label(96,64,'ML_DI');
+ add('ExtVoltage',[320,64,320,32],{wf:1,maxv:0,nm:'MILLER_GATE'});label(320,64,'ML_DRIVE');
+ add('g',[544,64,544,80]);label(544,64,'ML_0');
+ two('r','ML_DRIVE','ML_GI',{r:driveOhm});
+ // Qucs VCVS input nodes 1/4, output 2/3: V10=VDI-VGI.
+ controlled('VCVS','ML_DI','ML_GI','ML_10','ML_0','a-b');
+ // Qucs CCCS sense nodes 1/4, output 2/3: I(GI->DI)=-I(sense).
+ // CircuitJS current-source expression sign is inverted vs SPICE.
+ controlled('CCCS','ML_4','ML_0','ML_GI','ML_DI','a');
+ controlled('CCCS','ML_11','ML_6','ML_GI','ML_DI','a');
+ two('d','ML_4','ML_5',{mo:modelNames[0]});
+ two('d','ML_0','ML_5',{mo:modelNames[1]});
+ two('d','ML_0','ML_6',{mo:modelNames[2]});
+ two('r','ML_5','ML_10',{r:m.RL});
+ two('r','ML_6','ML_10',{r:m.RCAP});
+ // D2 split into a native conduction branch and charge-conserving C(V).
+ const cap=(a,b,law)=>two('c',a,b,{f:2,c:law.capacitance(0),iv:0,vd:0,sr:0,csCv:law.points.map(p=>p.join(',')).join(';')});
+ cap('ML_5','ML_4',m.law);
+ cap('ML_11','ML_10',createCapacitanceLaw([[-20,m.CAP],[0,m.CAP],[20,m.CAP]]));
+ lines.push('</cir>');
+ return {...m,dt,end,tOn,tOff,edge,driveOhm,drain,gate,modelNames,circuit:lines.join('\n')+'\n'};
+}
+export function millerReferenceDeck(b,{on=b.tOn,off=b.tOff,file='trace.dat'}={}){
+ need(/^[a-zA-Z0-9_./-]+$/.test(file)&&on>0&&off>on+b.edge&&off+b.edge<b.end,'Invalid reference plan');
+ const card=(n,d,extra='')=>'.model '+n+' D (IS='+d.Is+' N='+d.N+' RS='+d.Rs+extra+')';
+ return ['Isolated Qucs auxiliary Miller network, nominal temperature','.temp 26.85','.options method=gear maxord=1 reltol=1e-5 abstol=1e-12',
+ 'Vdrain di 0 '+b.drain,'Vdrive drive 0 PWL(0 0 '+on+' 0 '+(on+b.edge)+' '+b.gate+' '+off+' '+b.gate+' '+(off+b.edge)+' 0 '+b.end+' 0)',
+ 'Rdrive drive gi '+b.driveOhm,'EV16 n10 0 di gi 1','VFI2 n4 0 0','FFI2 gi di VFI2 -1','VFI1 n11 n6 0','FFI1 gi di VFI1 -1',
+ 'D2 n4 n5 AUX2','D3 0 n5 AUX3','D4 0 n6 AUX4','RL n5 n10 '+b.RL,'RCAP n6 n10 '+b.RCAP,'CAP n11 n10 '+b.CAP,
+ card('AUX2',b.d2,' CJO='+b.c.CJO+' VJ='+b.c.VJ+' M='+b.c.M+' FC='+b.c.FC+' TT=0'),card('AUX3',b.d3),card('AUX4',b.d4),
+ '.control','set numdgt=15','set wr_singlescale','set wr_vecnames','tran '+b.dt/4+' '+b.end+' 0 '+b.dt/4,'wrdata '+file+' v(drive) v(gi) v(di) v(n4) v(n5) v(n6) v(n10) v(n11) i(VFI2) i(VFI1)','quit','.endc','.end'].join('\n')+'\n';
+}
+export const millerCharge=(b,v)=>depletionQ(b.c,v);
