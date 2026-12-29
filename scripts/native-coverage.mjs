@@ -9,6 +9,7 @@ const spec=(file,id,count,scope,filter=r=>r.id===id,key=null)=>({file,id,count,s
 const direct=(file,entries)=>entries.map(([id,count,scope])=>spec(file,id,count,scope));
 const all=()=>true;
 const cases=[
+ ...direct('native-amplifier-variants.json',[['OpAmpSwapElm',4,'original swapped input placement and finite DC closed-loop gain'],['OpAmpRealElm',6,'741 and LM324-v2 settled follower/noninverting gain and rail current balance'],['NortonAmpElm',3,'unity current mirror with feedback at three input currents'],['OTAElm',6,'two bias currents and three differential inputs, approximate tanh transfer']]),
  ...direct('native-analog-routing-electrical.json',[['AnalogSwitch2Elm',16,'loaded SPDT normal/inverted and pulldown/finite leakage, threshold and repeated selection'],['AnalogMuxElm',12,'four-channel signed analog selection, pulldown/finite leakage and threshold'],['TriStateElm',16,'single-bit output enable, resistive high-Z, optional pulldown and threshold']]),
  ...direct('native-timing-electrical.json',[['SchmittElm',8,'noninverting threshold hysteresis'],['InvertingSchmittElm',8,'inverting threshold hysteresis'],['MonostableElm',2,'non-retriggerable and retriggerable pulse width'],['TimerElm',11,'555 comparator/reset/discharge and astable RC timing at two timesteps']]),
  ...direct('native-reference-ics.json',[['SubcircuitElm:~LM317-v2',3,'original regulator composite at three input supplies'],['SubcircuitElm:~TL431',3,'original shunt reference composite at three currents']]),
