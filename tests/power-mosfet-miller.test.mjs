@@ -36,7 +36,9 @@ test('Miller ideal-source power is not counted as physical loss',()=>{
  const z={di:0,gi:5,ground:0,n4:0,n5:-.5,n6:-.5,n10:-5,n11:-.5,
   i1:0,i2:0,res:[0,0,0,0,0,0,0,4.5,4.5],cap:[0,0,0,0,0],sr:[.1,.1,0,0,0],auxDiode:[0,4.5,4.5]};
  const p=millerPowerTerms(z,1,1);
- assert.equal(p.portW,0);assert.equal(p.mirrorW,-45);assert.equal(p.senseW,0);
+ // IEEE-754 signed zero is still exactly zero physical power.
+ // Do not change any nonzero numerical or electrical tolerance.
+ assert.ok(p.portW===0);assert.equal(p.mirrorW,-45);assert.ok(p.senseW===0);
  assert.equal(p.resistorW,40.5);assert.equal(p.diodeW,4.5);assert.equal(p.esrW,0);
  assert.equal(p.mirrorW+p.resistorW+p.diodeW+p.esrW,0);
  const q=millerPowerTerms({...z,di:5,gi:0,n10:5,i1:-.002,i2:-.001},1,1);
