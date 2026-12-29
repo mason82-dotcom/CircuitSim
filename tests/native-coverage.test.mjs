@@ -6,11 +6,11 @@ function reports(ids){
  return {'native-catalog.json':{pass:true,coverage:{placeable:ids.length},placement:rows},'native-construction.json':{pass:true,expected:ids.length,rows}};
 }
 test('exact variant evidence does not transfer to unrelated native variants',()=>{
- const r=reports(['CC2Elm','CC2NegElm','WireElm']);
+ const r=reports(['CC2Elm','CC2NegElm','TextElm']);
  r['native-ccii-electrical.json']={pass:true,rows:[{gain:1,y:2,pass:true},{gain:1,y:-2,pass:true},{gain:-1,y:2,pass:true},{gain:-1,y:-2,pass:true}]};
  const x=buildCoverage(r);
  assert.equal(x.structuralPass,3);assert.equal(x.counts.PASS_SCOPED,2);assert.equal(x.counts.NO_DEDICATED_EVIDENCE,1);
- assert.equal(x.rows.find(a=>a.id==='WireElm').evidence.length,0);
+ assert.equal(x.rows.find(a=>a.id==='TextElm').evidence.length,0);
  assert.equal(x.inventoryComplete,false);
 });
 test('failed or incomplete suite cannot be represented as scoped PASS',()=>{
