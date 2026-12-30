@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Phone width inside the engine frame: toolbar scrolls, panel handle clears it, docked scopes get room.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdir,writeFile} from 'node:fs/promises';
+const require=createRequire(new URL('../.engine/ts/package.json',import.meta.url));
+const {chromium}=require('playwright');
+const base=process.env.CIRCUITSIM_URL||'http://127.0.0.1:8080';
+const b=await chromium.launch({headless:true}),errors=[],done=[],evidence={};let pass=false;
+const ok=name=>{done.push(name);console.log('PASS',name);};
+// Diode clipper with two docked scopes, as on the phone that showed the problem.
+const clipper=`<cir f="1" ts="0.000005" ic="10.2" cb="50" pb="50" vr="5" mts="5e-11">
+  <v x="96 320 96 160" f="0" wf="1" fr="40" maxv="5"/>
+  <r x="96 160 240 160" f="0" r="110"/>
+  <d x="192 224 192 320" f="2" model="default"/>
+  <d x="288 320 288 224" f="2" model="default"/>
+  <w x="240 160 240 224" f="0"/>
+  <w x="192 224 240 224" f="0"/>
+  <w x="240 224 288 224" f="0"/>
+  <w x="96 320 192 320" f="0"/>
+  <w x="192 320 288 320" f="0"/>
+  <O x="240 160 336 160" f="0"/>
+  <o en="0" sp="64" f="x3" p="0"><p v="0"/></o>
+  <o en="9" sp="64" f="x3" p="1"><p v="0"/></o>
+</cir>
+`;
+try{
+ const ctx=await b.newContext({viewport:{width:450,height:900},deviceScaleFactor:2,hasTouch:true,isMobile:true});
+ const p=await ctx.newPage();
+ p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ const ready=()=>p.waitForFunction(()=>!document.querySelector('#run').disabled&&document.querySelector('#frame').contentWindow.CircuitJS1.getElements().length>0);
+ await p.goto(base+'/');await ready();
+ const frame=p.frame({url:/circuitjs\.html/});
+ const el=await p.locator('#frame').boundingBox();
+ const cdp=await ctx.newCDPSession(p);
+ const touch=async(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x:el.x+x,y:el.y+y}]});
+ const swipe=async(x0,y0,x1,y1)=>{await touch('touchStart',x0,y0);for(let i=1;i<=8;i++){await touch('touchMove',x0+(x1-x0)*i/8,y0+(y1-y0)*i/8);await p.waitForTimeout(16);}await touch('touchEnd');await p.waitForTimeout(150);};
+ const bar=()=>frame.evaluate(()=>{const t=document.querySelector('.mainToolbar'),r=t.getBoundingClientRect(),h=document.querySelector('.triggerLabel').getBoundingClientRect();
+  const kids=[...t.children].filter(k=>k.getBoundingClientRect().width>0),last=kids.filter(k=>k.title).at(-1).getBoundingClientRect();
+  return {width:innerWidth,client:t.clientWidth,scroll:t.scrollWidth,left:t.scrollLeft,top:r.top,bottom:r.bottom,handleTop:h.top,handleLeft:h.left,lastRight:last.right,buttons:kids.length};});
+ const count=()=>frame.evaluate(()=>CircuitJS1.getElements().length);
+
+ const before=await bar();evidence.toolbar=before;
+ assert.ok(before.scroll>before.client,'the toolbar needs more room than the phone has');
+ assert.ok(before.lastRight>before.width,'last button starts outside the screen');
+ assert.ok(before.handleTop>=before.bottom,`handle ${before.handleTop} must sit below the toolbar ${before.bottom}`);
+ ok('side panel handle no longer covers the toolbar');
+
+ const elements=await count(),y=(before.top+before.bottom)/2;
+ await swipe(380,y,60,y+3);
+ const mid=await bar();
+ assert.ok(mid.left>250,`swipe scrolls the toolbar, got ${mid.left}`);
+ assert.equal(await count(),elements,'scrolling must not place a component');
+ for(let i=0;i<5&&(await bar()).left<(await bar()).scroll-(await bar()).client-1;i++)await swipe(380,y,60,y-3);
+ const end=await bar();evidence.scrolled=end;
+ assert.ok(end.lastRight<=end.width+1&&end.lastRight>40,`last button reachable, right edge ${end.lastRight}`);
+ assert.equal(end.scroll,before.scroll,'bar keeps its length while scrolling');
+ assert.equal(await count(),elements);
+ await swipe(60,y,380,y+2);await swipe(60,y,380,y);await swipe(60,y,380,y);await swipe(60,y,380,y);
+ assert.equal((await bar()).left,0,'swiping back returns to the start');
+ ok('sideways swipe scrolls the toolbar to the last button and back without placing anything');
+
+ // Pulling a component button down onto the canvas still creates it (resistor is on the first screen).
+ const res=await frame.evaluate(()=>{const k=[...document.querySelector('.mainToolbar').children].find(k=>/Widerstand|Resistor/.test(k.title));if(!k)return null;const r=k.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,visible:r.right<=innerWidth};});
+ evidence.resistor=res;
+ if(res&&!res.visible){await swipe(380,y,380-(res.x-200),y);}
+ const res2=await frame.evaluate(()=>{const r=[...document.querySelector('.mainToolbar').children].find(k=>/Widerstand|Resistor/.test(k.title)).getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};});
+ await swipe(res2.x,res2.y,res2.x+4,res2.y+330);
+ evidence.afterDrag=await count();
+ assert.equal(evidence.afterDrag,elements+1,'vertical drag from the toolbar places one component');
+ ok('pulling a button down onto the canvas still places the component');
+
+ await p.locator('#file').setInputFiles({name:'clipper.xml',mimeType:'text/xml',buffer:Buffer.from(clipper)});await ready();
+ await p.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.csScopeLayout().scopes.filter(s=>s.width>20).length===2);
+ const lay=await frame.evaluate(()=>CircuitJS1.csScopeLayout());evidence.scopes=lay;
+ assert.equal(lay.canvasWidth,450);
+ for(const s of lay.scopes)assert.ok(s.width>=140,`scope ${s.width} px wide, expected at least 140`);
+ const right=Math.max(...lay.scopes.map(s=>s.x+s.width));
+ assert.ok(lay.canvasWidth-right-20>=110,`info text keeps ${lay.canvasWidth-right-20} px`);
+ ok('two docked scopes are at least 140 px wide and leave room for the info text');
+
+ const wide=await (await b.newContext({viewport:{width:1280,height:900}})).newPage();
+ wide.on('pageerror',e=>errors.push(e.message));
+ await wide.goto(base+'/');await wide.waitForFunction(()=>!document.querySelector('#run').disabled&&document.querySelector('#frame').contentWindow.CircuitJS1.getElements().length>0);
+ await wide.locator('#file').setInputFiles({name:'clipper.xml',mimeType:'text/xml',buffer:Buffer.from(clipper)});
+ await wide.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.csScopeLayout().scopes.filter(s=>s.width>20).length===2);
+ const w=await wide.frame({url:/circuitjs\.html/}).evaluate(()=>CircuitJS1.csScopeLayout());evidence.desktop=w;
+ assert.equal(w.scopes[0].width,Math.trunc((w.canvasWidth-240)/2)-10,'desktop layout unchanged');
+ ok('desktop scope layout is unchanged');
+ assert.deepEqual(errors,[]);pass=true;
+}catch(e){evidence.failure=String(e&&e.stack||e);console.error(e);process.exitCode=1;}
+finally{await mkdir('test-results',{recursive:true});await writeFile('test-results/mobile-engine-browser.json',JSON.stringify({pass,done,errors,evidence},null,1));await b.close();}
