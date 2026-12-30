@@ -47,8 +47,15 @@ try{
  ok('side panel handle no longer covers the toolbar');
 
  const elements=await count(),y=(before.top+before.bottom)/2;
+ const floating=()=>frame.evaluate(()=>[...document.body.children].filter(e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return c.position==='absolute'&&c.display!=='none'&&r.width>0&&r.height>0&&!e.classList.contains('layoutPanel');}).length);
+ const stuck=()=>frame.evaluate(()=>[...document.querySelectorAll('.mainToolbar *')].filter(e=>e.style.color==='rgb(0, 123, 255)').length);
+ const calm=[await floating(),await stuck()];
  await swipe(380,y,60,y+3);
  const mid=await bar();
+ // a swipe that starts on a button set must not leave its variant popup or highlight behind
+ await swipe(300,y,200,y+2);await swipe(250,y,150,y+2);await swipe(350,y,250,y-2);
+ evidence.afterSwipes=[await floating(),await stuck()];
+ assert.deepEqual(evidence.afterSwipes,calm,'no popup or highlight left after scrolling');
  assert.ok(mid.left>250,`swipe scrolls the toolbar, got ${mid.left}`);
  assert.equal(await count(),elements,'scrolling must not place a component');
  for(let i=0;i<5&&(await bar()).left<(await bar()).scroll-(await bar()).client-1;i++)await swipe(380,y,60,y-3);

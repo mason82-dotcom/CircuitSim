@@ -30,19 +30,26 @@ if 'addSwipeScroll' not in s:
         const THRESHOLD = 6;
         let startX = 0, startY = 0, startScroll = 0;
         let scroll: boolean | null = null;
+        let target: EventTarget | null = null;
+        // the buttons open their variant popup and highlight on touchstart; undo that
+        const unhover = () => target?.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, cancelable: true }));
         const scrollable = () => bar.scrollWidth > bar.clientWidth;
         bar.addEventListener('touchstart', (e: TouchEvent) => {
             scroll = e.touches.length === 1 ? null : false;
             startX = e.touches[0].clientX;
             startY = e.touches[0].clientY;
             startScroll = bar.scrollLeft;
+            target = e.target;
         }, { capture: true, passive: true });
         bar.addEventListener('touchmove', (e: TouchEvent) => {
             if (scroll === false || !scrollable())
                 return;
             const dx = e.touches[0].clientX - startX, dy = e.touches[0].clientY - startY;
-            if (scroll === null && dx*dx + dy*dy > THRESHOLD*THRESHOLD)
+            if (scroll === null && dx*dx + dy*dy > THRESHOLD*THRESHOLD) {
                 scroll = Math.abs(dx) > Math.abs(dy);
+                if (scroll)
+                    unhover();
+            }
             if (scroll === false)
                 return;
             // undecided or scrolling: keep the move away from the button
@@ -61,6 +68,7 @@ if 'addSwipeScroll' not in s:
             e.stopPropagation();
             const t = e.changedTouches[0];
             document.dispatchEvent(new MouseEvent('mouseup', { clientX: t.clientX, clientY: t.clientY, bubbles: true, cancelable: true }));
+            unhover();
             UIManager.theUI.updateToolbar();
         };
         bar.addEventListener('touchend', end, { capture: true, passive: false });
