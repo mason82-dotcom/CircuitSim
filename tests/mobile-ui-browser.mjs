@@ -55,12 +55,13 @@ try{
  await p.locator('#example').selectOption('ac-rms');
  await p.waitForFunction(()=>!document.querySelector('#example').disabled&&document.querySelector('#frame').contentWindow.CircuitJS1.getElements().some(e=>e.getType()==='ResistorElm'));
  assert.equal(await p.locator('#more').isVisible(),false);
- await p.locator('#more-toggle').click();await p.locator('#frame').tap({position:{x:40,y:300}}).catch(()=>{});
  await p.locator('#more-toggle').click();await p.keyboard.press('Escape');assert.equal(await p.locator('#more').isVisible(),false);ok('header menu');
 
- // Measure in the sheet with the real engine.
+ // Measure in the sheet with the real engine, directly after loading: the list of
+ // measuring points must already show the new circuit, not the previous one.
  await tab('messen').click();
- await p.waitForFunction(()=>!document.querySelector('#capture-start').disabled);
+ assert.deepEqual(await p.locator('#probe option').allTextContents(),['1 · Spannungsquelle','2 · Leitung','3 · Widerstand','4 · Leitung']);
+ assert.equal(await p.locator('#scope-ch1 option').count()>=4,true);
  await p.locator('#probe').selectOption({label:await p.locator('#probe option').filter({hasText:'Widerstand'}).first().textContent()});
  await p.locator('#capture-start').click();
  await p.waitForFunction(()=>document.querySelector('#capture-status').textContent==='Messung abgeschlossen',null,{timeout:65000});
@@ -91,6 +92,11 @@ try{
  assert.equal(await p.locator('#error').isVisible(),true);assert.ok(await noOverflow());
  await p.evaluate(()=>{document.querySelector('#error').textContent='';});ok('messages outside the sheet');
 
+ // A tap in the editor closes the menu. Kept after the measurement: editor input may
+ // re-analyze the circuit, which discards a running capture by design.
+ await p.locator('#more-toggle').click();await p.locator('#more').waitFor({state:'visible'});
+ await p.locator('#frame').tap({position:{x:40,y:300}});await p.locator('#more').waitFor({state:'hidden'});ok('editor tap closes the menu');
+
  // Phone in landscape: sheet at the side, still no overflow.
  await p.setViewportSize({width:812,height:375});await tab('messen').click();
  const land=await p.evaluate(()=>{const r=document.querySelector('#panel').getBoundingClientRect();return {left:r.left,width:r.width,top:r.top,inner:innerWidth};});
@@ -103,5 +109,9 @@ try{
  for(const id of ['run','pause','save','load','csv','example','focus','gallery-jump','native-catalog-jump'])assert.equal(await p.locator('#'+id).isVisible(),true,id);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));ok('wide layout unchanged at 1280 px');
  assert.deepEqual(errors,[]);pass=true;
-}catch(e){console.error(e);process.exitCode=1;}
+}catch(e){
+ console.error(e);process.exitCode=1;
+ // Evidence for a failed run: visible state instead of a bare timeout.
+ try{const p=b.contexts()[0]?.pages()[0];if(p){evidence.failure=await p.evaluate(()=>{const t=id=>document.getElementById(id)?.textContent,s=document.querySelector('#frame').contentWindow.CircuitJS1;return {capture:t('capture-status'),error:t('error'),status:t('status'),project:t('project-status'),catalog:t('catalog-status'),time:s?.getTime(),running:s?.isRunning(),sheet:document.body.className};});await p.screenshot({path:'test-results/mobile-ui-failure.png'});}}catch{/* page already gone */}
+}
 finally{await mkdir('test-results',{recursive:true});await writeFile('test-results/mobile-ui-browser.json',JSON.stringify({pass,done,evidence,errors},null,2));await b.close();}

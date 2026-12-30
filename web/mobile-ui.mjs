@@ -37,6 +37,8 @@ export function setupMobile(){
  $('more').addEventListener('click',e=>{if(e.target.closest('button'))menu(false);});
  $('more').addEventListener('change',()=>menu(false));
  document.addEventListener('pointerdown',e=>{if(document.body.classList.contains('menu-open')&&!e.target.closest('#more,#more-toggle'))menu(false);});
+ // A tap in the editor frame never reaches this document; the window loses focus instead.
+ window.addEventListener('blur',()=>menu(false));
  document.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
   if(document.body.classList.contains('menu-open')){menu(false);$('more-toggle').focus();}

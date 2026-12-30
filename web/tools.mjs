@@ -88,5 +88,5 @@ export function setupTools({getSim,report,download,replaceCircuit,requestBackup}
  $('backup-load').onclick=requestBackup;
  $('backup-file').onchange=async()=>{const f=$('backup-file').files[0];$('backup-file').value='';if(!f)return;try{if(f.size>MAX_BACKUP)throw Error('Backup größer als 32 MiB');restoreBackup(await f.text());}catch(e){report(e);}};
  $('project-list').onchange=refresh;projects();setInterval(refresh,500);refresh();
- return {restoreBackup,configureScope:scope.configure,stopCapture:()=>{stop('Schaltung gewechselt; Messung abgebrochen');scope.stop();}};
+ return {restoreBackup,refreshProbes:()=>{refresh();scope.refresh();},configureScope:scope.configure,stopCapture:()=>{stop('Schaltung gewechselt; Messung abgebrochen');scope.stop();}};
 }
