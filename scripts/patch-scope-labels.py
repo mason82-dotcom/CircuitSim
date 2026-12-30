@@ -31,7 +31,7 @@ if 'headerHeight' not in s:
     private static readonly LABEL_SIZE = 12;
     private static readonly LABEL_MIN = 10;
     private wrapLabel(g: Graphics, text: string): string[] {
-        const room = this.scope.rect.width - 1;
+        const room = this.scope.rect.width - 4;
         const shrink = ScopeOverlays.LABEL_MIN / ScopeOverlays.LABEL_SIZE;
         if (g.measureWidth(text) * shrink <= room)
             return [text];
@@ -52,7 +52,7 @@ if 'headerHeight' not in s:
         this.lines++;
         if (this.textLimit() <= this.textY + 5)
             return;
-        const room = this.scope.rect.width - 1;
+        const room = this.scope.rect.width - 4;
         const w = g.measureWidth(text);
         if (w > room) {
             const size = Math.max(ScopeOverlays.LABEL_MIN, Math.floor(ScopeOverlays.LABEL_SIZE * room / w));
@@ -138,14 +138,17 @@ s=p.read_text()
 if 'headerHeight' not in s:
     s=once(s,"            const r = new Rectangle(pos * w, ui.canvasHeight - h + colh * row, w - marg, colh);",
 """            // CircuitSim: label band, shared with the scopes beside this one
-            const band = s.plot2d.enabled ? 0 : (sharedBand.get(this.scopeColCount[pos] + ":" + row) ?? 0);
+            const band = s.plot2d.enabled ? 0 : sharedBand.get(bandKey(this.scopeColCount[pos], row));
             s.headerHeight = band >= 18 ? band : 0;
             const r = new Rectangle(pos * w, ui.canvasHeight - h + colh * row + s.headerHeight, w - marg, colh - s.headerHeight);""")
     s=once(s,"        pos = -1;\n        let colh = 0;",
 """        // CircuitSim: band for as many label lines as the last frame asked for, at most 45 % of
-        // the scope. Scopes side by side (same row, equally divided columns) share the tallest
-        // band, so their plots are equally high.
-        const sharedBand = new Map<string, number>();
+        // the scope. Scopes side by side share the tallest band wanted among them, limited to
+        // what the lowest of them allows, so their plots start at the same height: the top row
+        // across all columns, further rows across columns that are divided equally often.
+        const bandKey = (n: number, r: number) => r === 0 ? "top" : n + ":" + r;
+        const bandWant = new Map<string, number>(), bandCap = new Map<string, number>();
+        const sharedBand = { get: (key: string) => Math.min(bandWant.get(key) ?? 0, bandCap.get(key) ?? 0) };
         {
             let p = -1, r = 0;
             for (i = 0; i !== this.scopeCount; i++) {
@@ -155,11 +158,11 @@ if 'headerHeight' not in s:
                     r = 0;
                 }
                 const n = this.scopeColCount[p];
-                const ch = Math.trunc(h / n);
-                const want = s.plot2d.enabled || s.overlays.lines === 0 ? 0 :
-                    Math.min(s.overlays.lines * 15 + 3, Math.trunc(ch * 0.45 / 15) * 15 + 3);
-                const key = n + ":" + r;
-                sharedBand.set(key, Math.max(sharedBand.get(key) ?? 0, want));
+                const key = bandKey(n, r);
+                const cap = Math.trunc(Math.trunc(h / n) * 0.45 / 15) * 15 + 3;
+                const want = s.plot2d.enabled ? 0 : s.overlays.lines * 15 + 3;
+                bandWant.set(key, Math.max(bandWant.get(key) ?? 0, s.overlays.lines === 0 ? 0 : want));
+                bandCap.set(key, Math.min(bandCap.get(key) ?? cap, cap));
                 r++;
             }
         }

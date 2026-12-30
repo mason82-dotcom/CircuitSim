@@ -140,6 +140,36 @@ try{
  }
  ok('with three and four docked scopes every label fits and the plots are equally high');
 
+ // Columns stacked differently: the top row starts its plots at the same height in every column.
+ {
+  const tall=await (await b.newContext({viewport:{width:450,height:1400},deviceScaleFactor:2,hasTouch:true,isMobile:true})).newPage();
+  tall.on('pageerror',e=>errors.push(e.message));tall.on('dialog',d=>d.accept());
+  const stacked=clipper.replace(/  <o [^]*<\/o>\n/,'')
+   .replace('</cir>',[['0','0'],['9','1'],['1','1'],['2','2'],['3','3']].map(([e,c])=>`  <o en="${e}" sp="64" f="x3" p="${c}"><p v="0"/></o>\n`).join('')+'</cir>');
+  const live=()=>tall.waitForFunction(()=>!document.querySelector('#run').disabled&&document.querySelector('#frame').contentWindow.CircuitJS1.getElements().length>0);
+  await tall.goto(base+'/');await live();
+  await tall.locator('#file').setInputFiles({name:'stacked.xml',mimeType:'text/xml',buffer:Buffer.from(stacked)});await live();
+  const tf=tall.frame({url:/circuitjs\.html/});
+  await tf.evaluate(()=>CircuitJS1.setSimRunning(true));
+  await tall.waitForFunction(()=>{const l=document.querySelector('#frame').contentWindow.CircuitJS1.csScopeLayout();return l.scopes.length===5&&l.scopes.every(s=>s.width>20&&s.header>0);});
+  await tall.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>0.06);
+  await tall.waitForTimeout(300);
+  const st=await tf.evaluate(()=>CircuitJS1.csScopeLayout().scopes.map(s=>({x:s.x,y:s.y,height:s.height,header:s.header,lines:s.lines})));
+  evidence.stacked=st;
+  const cols=[...new Set(st.map(s=>s.x))].map(x=>st.filter(s=>s.x===x));
+  assert.deepEqual(cols.map(c=>c.length),[1,2,1,1],'second column holds two stacked scopes');
+  const tops=cols.map(c=>c[0]);
+  assert.ok(new Set(tops.map(s=>s.lines)).size>1,'top row needs different numbers of lines: '+tops.map(s=>s.lines));
+  assert.equal(new Set(tops.map(s=>s.header)).size,1,'one band height in the top row: '+tops.map(s=>s.header));
+  assert.equal(new Set(tops.map(s=>s.y)).size,1,'plots of the top row start at the same height');
+  // four lines are wanted (63 px); the half-height scope in the stacked column allows three
+  assert.equal(Math.max(...tops.map(s=>s.lines)),4);assert.equal(tops[0].header,48);
+  assert.ok(cols[1].every(s=>s.height>=60),'stacked plots keep '+cols[1].map(s=>s.height));
+  assert.equal(new Set([tops[0],cols[1][1],tops[2],tops[3]].map(s=>s.y+s.height)).size,1,'all columns end at the bottom edge');
+  await tall.close();
+  ok('differently stacked columns start the plots of their top row at the same height');
+ }
+
  const wide=await (await b.newContext({viewport:{width:1280,height:900}})).newPage();
  wide.on('pageerror',e=>errors.push(e.message));
  await wide.goto(base+'/');await wide.waitForFunction(()=>!document.querySelector('#run').disabled&&document.querySelector('#frame').contentWindow.CircuitJS1.getElements().length>0);
