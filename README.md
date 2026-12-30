@@ -27,7 +27,7 @@ GPL-2.0-or-later; siehe COPYING. CircuitJS1 von Paul Falstad, Iain Sharp und wei
 
 ## Status
 
-Entwicklerversion 0.2.32-dev, keine veröffentlichte Version. Stand `main` ef0fc08 ([CI-Lauf 52555704103](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52555704103)): Web-Build, 74 Browser-Abnahmegruppen (inzwischen 76) in vier Teilläufen, Beispielkatalog, Android-Debug-APK mit Signatur- und Lint-Prüfung sowie Emulatortests auf API 36 und 37 bestanden. Halbleitermodelle werden in eigenen Workflows gegen ngspice verglichen.
+Entwicklerversion 0.2.33-dev, keine veröffentlichte Version. Stand `main` ef0fc08 ([CI-Lauf 52555704103](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52555704103)): Web-Build, 74 Browser-Abnahmegruppen (inzwischen 76) in vier Teilläufen, Beispielkatalog, Android-Debug-APK mit Signatur- und Lint-Prüfung sowie Emulatortests auf API 36 und 37 bestanden. Halbleitermodelle werden in eigenen Workflows gegen ngspice verglichen.
 
 Offen: Abnahme auf einem echten Android-Gerät (Touch, Dateidialog des Herstellers, Drehung), signierte Release-APK, Audio und Sensoren. Touch-Viewport-Tests im Browser ersetzen keinen Gerätetest. Keine Freigabe für sicherheitskritische elektrische Auslegung. Einzelheiten: `docs/acceptance.md` und `docs/android-acceptance.md`.
 
@@ -59,7 +59,7 @@ Automatische Sicherung: Die bearbeitete Schaltung wird alle 5 s sowie beim Verla
 
 Projektbackup: versioniertes JSON mit allen Projekten und den Galerie-Favoriten, max. 32 MiB, Merge ohne Überschreiben; Namenskonflikte werden vor dem Schreiben abgelehnt. Ältere Backups ohne Favoriten bleiben lesbar. Android verwendet dieselbe native Dateischnittstelle.
 
-Vierkanal-Oszilloskop: synchrone Spannungsdifferenzen an 1–4 Zweipolen, 1–1000 ms, Einzelaufnahme mit Sofortstart oder CH1-Flankentrigger (steigend/fallend, einstellbarer Pegel), lineare Interpolation an Trigger und Fensterende, gemeinsamer Maßstab und CSV. Kein Pretrigger, keine kontinuierliche Aufnahme, keine automatische Knotenspannungsmessung. Einzelmessgerät und Mehrkanaloszilloskop dürfen nicht gleichzeitig aufnehmen. Unit- und Browserabnahme vorbereitet.
+Vierkanal-Oszilloskop: synchrone Spannungsdifferenzen an 1–4 Zweipolen, 1–1000 ms, Einzelaufnahme oder Dauerlauf mit Sofortstart oder CH1-Flankentrigger (steigend/fallend, einstellbarer Pegel), Vortrigger 0–90 % des Fensters, lineare Interpolation an Fensteranfang, Trigger und Fensterende, gemeinsamer Maßstab und CSV (Zeit ab Trigger). Zwei Messcursor A/B mit Zeit, Δt, 1/Δt sowie Wert und Differenz je Kanal. Dauerlauf nimmt Bild um Bild auf und endet bei „Stopp“, Schaltungsänderung oder ausbleibendem Trigger; keine Mittelung, kein Rollmodus, keine automatische Knotenspannungsmessung. Einzelmessgerät und Mehrkanaloszilloskop dürfen nicht gleichzeitig aufnehmen. Unit- und Browserabnahme vorbereitet.
 
 ## Vollständiger Beispielkatalog
 
