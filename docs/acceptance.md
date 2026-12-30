@@ -31,6 +31,20 @@ Projektbackup: Gesamtgrenze 32 MiB statt 2 MiB (zwei Projekte mit je 1,2 MB lie�
 
 Android: `configChanges` um `uiMode`, `fontScale`, `density`, `locale`, `layoutDirection`, `keyboard` und `navigation` erweitert. Nicht auf Emulator oder Gerät geprüft; CI-Ergebnis abwarten.
 
+## Oszilloskop: Dauerlauf, Vortrigger, Messcursor (0.2.33-dev)
+
+`web/scope.mjs`: Der Trigger wird erst scharf, wenn die Vorgeschichte gefüllt ist (wie am echten Gerät); die Wartezeit auf den Trigger zählt ab diesem Zeitpunkt. Das Fenster beginnt `Vortrigger × Fensterdauer` vor der Flanke, sein Anfang wird linear interpoliert. `sampleAt` und `cursorReadout` liefern interpolierte Werte, Differenzen B − A und 1/|Δt|. Sechs neue Unit-Tests in `tests/scope.test.mjs`.
+
+`tests/scope-tools-browser.mjs` prüft mit der echten Engine an der Referenzschaltung `ac-rms` (50 Hz, 10 V, 1 kΩ), Fenster 40 ms, steigende Flanke bei 0 V, Vortrigger 25 %:
+
+- CSV von −10 ms bis +30 ms, Abtastwert bei t = 0 mit 0 V, Scheitelwerte −10 V bei −5 ms und +10 V bei +5 ms (Toleranz 0,02 V).
+- Cursor per Schieber: A −5 ms, B +5 ms, Δt 10 ms, 1/Δt 100 Hz, Werte −10 V und +10 V.
+- Cursor per Tippen und Ziehen im Bild: der nähere Cursor folgt; eine Periode zwischen den Cursorn ergibt 50 Hz (Toleranz 1,5 Hz wegen der Pixelauflösung).
+- Dauerlauf: mindestens drei Bilder, Anzeige während des Laufs, „Stopp“ friert das letzte Bild ein; Laden einer anderen Schaltung beendet den Lauf.
+- Handy 375 × 812 px: neue Bedienelemente mindestens 44 px, kein Seitenüberlauf.
+
+Nicht geprüft: Dauerlauf über längere Zeit, Bedienung der Cursor mit dem Finger am echten Gerät, Android-App.
+
 ## Handy-Ansicht (0.2.32-dev)
 
 Kompakte Ansicht bis 850 px Breite oder 500 px Höhe (`web/mobile-ui.mjs`): einzeilige Kopfleiste mit Menü, Reiterleiste, Bereiche als Panel über dem Editor. `tests/mobile-ui-browser.mjs` prüft mit der echten Engine und Touch-Kontext bei 375 × 812 und 412 × 915 px: kein Seitenüberlauf, Kopfleiste 56 px (vorher 289 bis 314 px bei 412 px Breite), Editorhöhe 703 bzw. 806 px, alle sichtbaren Bedienelemente der Leisten mindestens 44 px, fünf Reiter mit ihren Bereichen, Menü, RMS-Messung im Panel (7,07107 V), Projekt speichern und laden, Beispiel laden, Bauteil platzieren, Meldungen außerhalb des Panels, Querformat 812 × 375 px, breite Ansicht bei 1280 px unverändert. Teil des Teillaufs core (76 Browser-Gruppen).
