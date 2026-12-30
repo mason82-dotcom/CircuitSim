@@ -30,6 +30,7 @@ export const shards=Object.freeze({
     "tests/mobile-ui-browser.mjs",
     "tests/scope-tools-browser.mjs",
     "tests/sweep-browser.mjs",
+    "tests/tool-settings-browser.mjs",
     "tests/offline.mjs",
     "tests/catalog-electrical.mjs"
   ],

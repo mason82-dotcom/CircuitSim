@@ -4,13 +4,19 @@ import {summarize} from './instruments.mjs';
 import {frequency} from './spectrum.mjs';
 import {scopePlan} from './vsp-scope-plan.mjs';
 import {analyzeAC,relativePhases} from './ac-analysis.mjs';
+import {readSettings,writeSettings,fieldValues,applyFields,browserStorage} from './settings.mjs';
+// Remembered across restarts. Channels are not: they belong to the circuit.
+const KEY='circuitsim.scope.v1',SPEC={'scope-ms':{type:'number',min:1,max:1000},'scope-mode':{type:'enum',values:['immediate','rising','falling']},'scope-level':{type:'number'},'scope-pre':{type:'number',min:0,max:90},
+ 'scope-cursor-on':{type:'boolean'},'scope-cursor-a':{type:'number',min:0,max:1000},'scope-cursor-b':{type:'number',min:0,max:1000}};
 const colors=['#4ce0c4','#f3be58','#83acff','#ec8abd'];
-export function setupScope({getSim,canStart,report,download}){
+export function setupScope({getSim,canStart,report,download,storage=browserStorage()}){
  const $=id=>document.getElementById(id);
  const selects=Array.from({length:4},(_,i)=>$('scope-ch'+(i+1)));
  const quantities=Array.from({length:4},(_,i)=>$('scope-q'+(i+1)));
  let current=null,last=null,choices=[],lastSim=null,timer,base=null,pending=false,rendered=0;
  const cursors=[.25,.75];
+ const save=()=>{if(storage)writeSettings(storage,KEY,SPEC,fieldValues(SPEC,$));};
+ if(storage){applyFields(readSettings(storage,KEY,SPEC),SPEC,$);['a','b'].forEach((k,i)=>cursors[i]=Number($('scope-cursor-'+k).value)/1000);}
  const fmt=v=>Number.isFinite(v)?v.toPrecision(5):'—';
  function stop(reason,keep=false){
    if(!current)return;
@@ -112,8 +118,9 @@ export function setupScope({getSim,canStart,report,download}){
    out.dataset.dt=String(r.dt);out.dataset.hz=r.hz===null?'':String(r.hz);
    out.dataset.a=JSON.stringify(r.a);out.dataset.b=JSON.stringify(r.b);out.dataset.ta=String(tA-origin);out.dataset.tb=String(tB-origin);
  }
- $('scope-cursor-on').onchange=overlay;
- ['a','b'].forEach((k,i)=>$('scope-cursor-'+k).oninput=e=>{cursors[i]=Number(e.target.value)/1000;overlay();});
+ $('scope-cursor-on').onchange=()=>{overlay();save();};
+ ['a','b'].forEach((k,i)=>{$('scope-cursor-'+k).oninput=e=>{cursors[i]=Number(e.target.value)/1000;overlay();};$('scope-cursor-'+k).onchange=save;});
+ for(const id of ['scope-ms','scope-mode','scope-level','scope-pre'])$(id).addEventListener('change',save);
  {
    // Tap or drag on the picture moves the nearer cursor.
    const canvas=$('scope-plot');let drag=-1;
@@ -124,7 +131,7 @@ export function setupScope({getSim,canStart,report,download}){
      canvas.setPointerCapture?.(e.pointerId);e.preventDefault();overlay();
    };
    canvas.onpointermove=e=>{if(drag<0)return;cursors[drag]=pos(e);overlay();};
-   canvas.onpointerup=canvas.onpointercancel=()=>{drag=-1;};
+   canvas.onpointerup=canvas.onpointercancel=()=>{if(drag>=0)save();drag=-1;};
  }
  function renderPhases(){
    const out=$('scope-phase');

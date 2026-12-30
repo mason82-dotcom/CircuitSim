@@ -3,6 +3,12 @@
 // of the circuit; the original is restored afterwards.
 import {scanCircuit,sweepTargets,withValues,sweepValues,stats,transfer,settled,unwrap,corners,sweepCSV,bodeCSV} from './sweep.mjs';
 const STEPS=200,WINDOW=2,MAX_WINDOWS=100,SPEED=400,POINT_LIMIT=60000;
+import {readSettings,writeSettings,fieldValues,applyFields,browserStorage} from './settings.mjs';
+// Remembered across restarts. The range belongs to one kind of parameter (rangeFor) and is
+// only reused for the same kind; target and measuring point belong to the circuit.
+const KEY='circuitsim.sweep.v1',SPEC={'sweep-kind':{type:'enum',values:['param','bode']},'sweep-from':{type:'number'},'sweep-to':{type:'number'},'sweep-points':{type:'number',min:2,max:201,integer:true},
+ 'sweep-scale':{type:'enum',values:['lin','log']},'sweep-quantity':{type:'enum',values:['voltage','current']},'sweep-settle':{type:'number',min:0,max:10000},'sweep-window':{type:'number',min:.1,max:10000},
+ 'sweep-stat':{type:'enum',values:['mean','rms','pp','min','max']},rangeFor:{type:'string',max:24}};
 const STAT={mean:'Mittelwert',rms:'Effektivwert',pp:'Spitze-Spitze',min:'Minimum',max:'Maximum'};
 export function si(v,unit=''){
  if(!Number.isFinite(v))return '—';
@@ -11,11 +17,15 @@ export function si(v,unit=''){
  const p=[[1e9,'G'],[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'µ'],[1e-9,'n'],[1e-12,'p']],a=Number(Math.abs(v).toPrecision(4)),k=p.find(x=>a>=x[0])||p.at(-1);
  return String(Number((v/k[0]).toPrecision(4)))+(unit||k[1]?' '+k[1]+unit:'');
 }
-export function setupSweep({getSim,canStart,loadVariant,report,download,changed}){
+export function setupSweep({getSim,canStart,loadVariant,report,download,changed,storage=browserStorage()}){
  const $=id=>document.getElementById(id);
- let job=null,last=null,targets=[],choices=[],seen=null,seenSim=null,internal=false;
+ let job=null,last=null,targets=[],choices=[],seen=null,seenSim=null,internal=false,pendingRange=null;
  const kind=()=>$('sweep-kind').value;
  const shown=()=>targets.filter(t=>kind()==='bode'?t.bode:true);
+ const rangeKey=()=>{const t=shown()[Number($('sweep-target').value)];return t?kind()+':'+t.attr:null;};
+ if(storage){const s=readSettings(storage,KEY,SPEC);applyFields(s,SPEC,$);pendingRange=s.rangeFor??null;}
+ // Until the first circuit is known the stored range stays tagged as it was.
+ const save=()=>{if(!storage)return;const v=fieldValues(SPEC,$),k=pendingRange??rangeKey();if(k)v.rangeFor=k;writeSettings(storage,KEY,SPEC,v);};
  const name=(e,i)=>(i+1)+' · '+(e.getDisplayName?.()||e.getType())+(e.getLabelName?' · '+e.getLabelName():'');
  function rebuild(sim){
   const elements=sim.getElements(),xml=sim.exportCircuit(),scan=scanCircuit(xml);
@@ -32,7 +42,13 @@ export function setupSweep({getSim,canStart,loadVariant,report,download,changed}
   const list=shown(),prior=$('sweep-target').selectedOptions[0]?.textContent;
   $('sweep-target').replaceChildren(...list.map((t,k)=>new Option(t.name+' · '+t.label+' '+si(t.value,t.unit),String(k))));
   const k=[...$('sweep-target').options].findIndex(o=>o.textContent===prior);
-  if(k>=0)$('sweep-target').value=String(k);else range();
+  if(k>=0)$('sweep-target').value=String(k);
+  // First list after a restart: keep the remembered range if it was made for this kind of parameter.
+  // Nothing to sweep in this circuit: the remembered range waits for the next one.
+  else if(pendingRange&&!list.length);
+  else if(pendingRange!==rangeKey())range();
+  if(list.length)pendingRange=null;
+  save();
   rows();
  }
  function range(){
@@ -51,7 +67,8 @@ export function setupSweep({getSim,canStart,loadVariant,report,download,changed}
   $('sweep-from-label').textContent='Von'+(unit?' / '+unit:'');$('sweep-to-label').textContent='Bis'+(unit?' / '+unit:'');
   $('sweep-scale').disabled=bode;if(bode)$('sweep-scale').value='log';
   const probe=choices[Number($('sweep-probe').value)],two=probe?.e.getPostCount()===2;
-  $('sweep-quantity').disabled=!two;if(!two)$('sweep-quantity').value='voltage';
+  // Without a circuit there is nothing to correct yet; the remembered choice stays.
+  $('sweep-quantity').disabled=!two;if(probe&&!two)$('sweep-quantity').value='voltage';
   // Stays clickable: a click explains what is missing instead of a silent grey button.
   $('sweep-start').disabled=!getSim()||!!job;$('sweep-stop').disabled=!job;
   for(const id of ['sweep-kind','sweep-target','sweep-probe'])$(id).disabled=!!job;
@@ -224,9 +241,10 @@ export function setupSweep({getSim,canStart,loadVariant,report,download,changed}
  $('sweep-start').onclick=()=>start();
  $('sweep-stop').onclick=()=>stop('Abgebrochen');
  $('sweep-csv').onclick=()=>{if(!last?.points.length)return;if(last.bode)download('bode.csv',bodeCSV(last.points),'text/csv');else download('sweep.csv',sweepCSV(last.points,{parameter:last.parameter,unit:last.unit}),'text/csv');};
- $('sweep-kind').onchange=()=>{fill();range();rows();};
- $('sweep-target').onchange=()=>{range();rows();};
+ $('sweep-kind').onchange=()=>{pendingRange=null;fill();range();rows();save();};
+ $('sweep-target').onchange=()=>{pendingRange=null;range();rows();save();};
  $('sweep-probe').onchange=rows;
+ for(const id of Object.keys(SPEC))$(id)?.addEventListener('change',save);
  // Range fields: check when leaving the field, forgive as soon as it is touched again.
  const fields=['sweep-from','sweep-to','sweep-points'].map($);
  const check=()=>{

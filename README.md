@@ -27,7 +27,7 @@ GPL-2.0-or-later; siehe COPYING. CircuitJS1 von Paul Falstad, Iain Sharp und wei
 
 ## Status
 
-Entwicklerversion 0.2.36-dev, keine veröffentlichte Version. Stand `main` ef0fc08 ([CI-Lauf 52555704103](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52555704103)): Web-Build, 74 Browser-Abnahmegruppen (inzwischen 76) in vier Teilläufen, Beispielkatalog, Android-Debug-APK mit Signatur- und Lint-Prüfung sowie Emulatortests auf API 36 und 37 bestanden. Halbleitermodelle werden in eigenen Workflows gegen ngspice verglichen.
+Entwicklerversion 0.2.37-dev, keine veröffentlichte Version. Stand `main` ef0fc08 ([CI-Lauf 52555704103](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52555704103)): Web-Build, 74 Browser-Abnahmegruppen (inzwischen 76) in vier Teilläufen, Beispielkatalog, Android-Debug-APK mit Signatur- und Lint-Prüfung sowie Emulatortests auf API 36 und 37 bestanden. Halbleitermodelle werden in eigenen Workflows gegen ngspice verglichen.
 
 Offen: Abnahme auf einem echten Android-Gerät (Touch, Dateidialog des Herstellers, Drehung), Audio und Sensoren. Touch-Viewport-Tests im Browser ersetzen keinen Gerätetest. Keine Freigabe für sicherheitskritische elektrische Auslegung. Einzelheiten: `docs/acceptance.md` und `docs/android-acceptance.md`.
 
@@ -64,6 +64,8 @@ Projektbackup: versioniertes JSON mit allen Projekten und den Galerie-Favoriten,
 Vierkanal-Oszilloskop: synchrone Spannungsdifferenzen an 1–4 Zweipolen, 1–1000 ms, Einzelaufnahme oder Dauerlauf mit Sofortstart oder CH1-Flankentrigger (steigend/fallend, einstellbarer Pegel), Vortrigger 0–90 % des Fensters, lineare Interpolation an Fensteranfang, Trigger und Fensterende, gemeinsamer Maßstab und CSV (Zeit ab Trigger). Zwei Messcursor A/B mit Zeit, Δt, 1/Δt sowie Wert und Differenz je Kanal. Dauerlauf nimmt Bild um Bild auf und endet bei „Stopp“, Schaltungsänderung oder ausbleibendem Trigger; keine Mittelung, kein Rollmodus, keine automatische Knotenspannungsmessung. Einzelmessgerät und Mehrkanaloszilloskop dürfen nicht gleichzeitig aufnehmen. Unit- und Browserabnahme vorbereitet.
 
 Sweep & Bode-Diagramm: Parameter-Sweep über Widerstand, Kapazität, Induktivität, Quellenwerte (Spannung, Strom, Frequenz, Gleichanteil) oder Potentiometerstellung, 2–201 Punkte linear oder logarithmisch, je Punkt Mittelwert, Effektivwert, Minimum, Maximum und Spitze-Spitze von Spannung oder Strom an einer Messstelle. Bode-Diagramm: Frequenz einer Sinusquelle wird durchgestimmt, Betrag in dB und Phase der Messstelle bezogen auf die Quellenspannung, −3-dB-Frequenzen interpoliert. Beides rechnet im Zeitbereich (je Punkt ein neuer Lauf, 200 Schritte je Periode, Einschwingprüfung über aufeinanderfolgende Fenster), keine Kleinsignalanalyse; bei nichtlinearen Schaltungen zählt die Grundschwingung. Die Schaltung wird danach wiederhergestellt. CSV-Export.
+
+Gemerkte Einstellungen: Fenster, Trigger, Pegel, Vortrigger und Messcursor des Oszilloskops sowie Art, Bereich, Punkte, Teilung, Messgröße, Zeiten und Kurve des Sweeps bleiben im lokalen Speicher des Geräts erhalten. Kanäle, Parameter und Messstelle gehören zur Schaltung und werden nicht gemerkt; ein gemerkter Sweep-Bereich gilt nur wieder für dieselbe Art von Parameter. Nicht Teil des Projektbackups.
 
 ## Vollständiger Beispielkatalog
 
