@@ -31,6 +31,14 @@ Projektbackup: Gesamtgrenze 32 MiB statt 2 MiB (zwei Projekte mit je 1,2 MB lie�
 
 Android: `configChanges` um `uiMode`, `fontScale`, `density`, `locale`, `layoutDirection`, `keyboard` und `navigation` erweitert. Nicht auf Emulator oder Gerät geprüft; CI-Ergebnis abwarten.
 
+## Gemerkte Einstellungen (0.2.37-dev)
+
+`web/settings.mjs` liest und schreibt die Einstellungen von Oszilloskop (`circuitsim.scope.v1`) und Sweep (`circuitsim.sweep.v1`) im lokalen Speicher. Jeder Wert wird beim Lesen gegen Typ und Grenzen geprüft; was nicht passt, fällt einzeln auf den Standard zurück. Drei Unit-Tests in `tests/settings.test.mjs`.
+
+`tests/tool-settings-browser.mjs` prüft mit der echten Engine: alle sieben Oszilloskop- und neun Sweep-Felder nach Neuladen wieder da; gemerkter Bereich bleibt für dieselbe Art von Parameter (Widerstand) und wird für eine andere (Kapazität) neu vorgeschlagen; Bode-Bereich übersteht den Neustart auch, wenn die Startschaltung keine Sinusquelle hat; beschädigte und unzulässige Einträge führen zu Standardwerten ohne Fehlermeldung.
+
+Nicht geprüft: Android-App, voller oder gesperrter Speicher im Browser (dann wird stillschweigend nichts gemerkt).
+
 ## Nachprüfung Code und Bedienung (0.2.36-dev)
 
 Code-Prüfung der Änderungen seit 0e69c72 und Bedien-Audit der neuen Bereiche (375 und 1280 px). Behoben:
@@ -42,7 +50,7 @@ Code-Prüfung der Änderungen seit 0e69c72 und Bedien-Audit der neuen Bereiche (
 - Bereichsfelder werden beim Verlassen geprüft; der Hinweis verschwindet, sobald das Feld wieder angefasst wird. Meldungen nennen den nächsten Schritt.
 - Die Messgröße im Sweep hat eine sichtbare Beschriftung; die Kurvenbeschriftung liegt über dem Diagramm statt auf der Kurve.
 
-Offen aus dem Audit: Die Einstellungen von Oszilloskop und Sweep gehen beim Neuladen verloren. Ältere Schaltflächen außerhalb der neuen Bereiche („Kanäle CSV“, „Messwerte CSV“, „Einzelaufnahme“) sind unverändert.
+Offen aus dem Audit: Ältere Schaltflächen außerhalb der neuen Bereiche („Kanäle CSV“, „Messwerte CSV“, „Einzelaufnahme“) sind unverändert.
 
 ## Sweep und Bode-Diagramm (0.2.34-dev)
 
