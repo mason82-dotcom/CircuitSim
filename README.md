@@ -27,9 +27,9 @@ GPL-2.0-or-later; siehe COPYING. CircuitJS1 von Paul Falstad, Iain Sharp und wei
 
 ## Status
 
-Entwicklerversion 0.2.34-dev, keine veröffentlichte Version. Stand `main` ef0fc08 ([CI-Lauf 52555704103](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52555704103)): Web-Build, 74 Browser-Abnahmegruppen (inzwischen 76) in vier Teilläufen, Beispielkatalog, Android-Debug-APK mit Signatur- und Lint-Prüfung sowie Emulatortests auf API 36 und 37 bestanden. Halbleitermodelle werden in eigenen Workflows gegen ngspice verglichen.
+Entwicklerversion 0.2.35-dev, keine veröffentlichte Version. Stand `main` ef0fc08 ([CI-Lauf 52555704103](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52555704103)): Web-Build, 74 Browser-Abnahmegruppen (inzwischen 76) in vier Teilläufen, Beispielkatalog, Android-Debug-APK mit Signatur- und Lint-Prüfung sowie Emulatortests auf API 36 und 37 bestanden. Halbleitermodelle werden in eigenen Workflows gegen ngspice verglichen.
 
-Offen: Abnahme auf einem echten Android-Gerät (Touch, Dateidialog des Herstellers, Drehung), signierte Release-APK, Audio und Sensoren. Touch-Viewport-Tests im Browser ersetzen keinen Gerätetest. Keine Freigabe für sicherheitskritische elektrische Auslegung. Einzelheiten: `docs/acceptance.md` und `docs/android-acceptance.md`.
+Offen: Abnahme auf einem echten Android-Gerät (Touch, Dateidialog des Herstellers, Drehung), Audio und Sensoren. Touch-Viewport-Tests im Browser ersetzen keinen Gerätetest. Keine Freigabe für sicherheitskritische elektrische Auslegung. Einzelheiten: `docs/acceptance.md` und `docs/android-acceptance.md`.
 
 ## Handy-Ansicht
 
@@ -52,6 +52,8 @@ cd android
 gradle :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 APK: `android/app/build/outputs/apk/debug/app-debug.apk`. CI baut und prüft Debug-Signatur; Emulator-Tests auf API 36 und 37, optional API 38 via workflow_dispatch. kein veröffentlichter Release-Key. Dateiimport und Export im Zusatzpanel über Android Storage Access Framework mit asynchronem ContentResolver-Zugriff, 2 MiB Importlimit, striktem UTF-8 und 32 MiB Exportlimit. Instrumentation prüft echte Provider-Dateiinhalte mit simuliertem Picker-Ergebnis; der OEM-Dateidialog bleibt separat zu testen. Upstream-interne Download-/Audio-Funktionen noch nicht auf Android validiert. Der Instrumentationstest wird in CI ausgeführt und kann auf einem angeschlossenen Gerät mit `gradle :app:connectedDebugAndroidTest` ausgeführt.
+
+Release-APK: Der Schlüssel liegt außerhalb des Repositorys und kommt nur über die Umgebung (`CIRCUITSIM_KEYSTORE`, `CIRCUITSIM_KEYSTORE_PASSWORD`, optional `CIRCUITSIM_KEY_ALIAS`, `CIRCUITSIM_KEY_PASSWORD`). `gradle :app:assembleRelease` erzeugt `android/app/build/outputs/apk/release/app-release.apk`; ohne Schlüssel bricht der Build ab. `-PcircuitsimTestBuildType=release` mit `:app:assembleReleaseAndroidTest` baut die Instrumentierungstests gegen die Release-Variante (der Dokument-Test braucht den Debug-Provider und läuft dort nicht). Die CI baut weiterhin nur die Debug-Variante. Updates über eine installierte App gehen nur mit demselben Schlüssel.
 
 Lokale Projekte sind nicht für Cloud-Backup oder Geräteübertragung vorgesehen. Unabhängige Projektdateien exportieren.
 

@@ -18,6 +18,16 @@ Ziel: OnePlus 13R und aktuelle Android System WebView. Vorab: Debug-APK aus CI, 
 
 Die Android-App verwendet WebViewAssetLoader und eine originbeschränkte Nachrichtenbrücke für Text-/CSV-Export. Keine generische native JavaScript-Schnittstelle. Android System WebView muss aktuelle ECMAScript-Module unterstützen. Nicht für sicherheitskritische Auslegung freigegeben.
 
+## Release-Variante und Systemleisten (0.2.35-dev, 30.12.2026)
+
+Lokal gebaut mit Gradle 9.9.4 (CI: 9.6.0), JDK 21, SDK 37.0, Build-Tools 37.0.0. `apksigner verify`: Signaturschema v2 gültig (v1 entfällt bei minSdk 26), eigenes Release-Zertifikat. `aapt2 dump badging`: nicht debugfähig, targetSdk 37, keine INTERNET-Berechtigung. `scripts/verify-apk.py`: Assets inhaltsgleich mit `dist`.
+
+Emulator „OnePlus 13R“ (AOSP Android 17, API 37, 1264 × 2780 px, WebView 149): Installation der Release-APK, drei Instrumentierungstests gegen die Release-Variante bestanden (`packagedEngineAndDC`, `instrumentsAndProjectPersistence`, `nativeCatalogAndModelLibraryOffline`). `nativeDocumentRoundTrip` braucht den nur im Debug-Manifest vorhandenen Provider und lief dort nicht; er bleibt Teil der CI gegen die Debug-Variante. Von Hand: Start mit Reiterleiste, Bereich „Sweep & Bode-Diagramm“, Parameter-Sweep über 21 Punkte bis „Fertig“, kein Eintrag im Absturzpuffer.
+
+Befund dabei: Seit Android 15 zeichnet die App randlos; die Kopfleiste lag unter der Statusleiste, die Reiterleiste unter der Gestenleiste. Ursache: Die Abstände wurden als Padding auf die WebView gesetzt, die ihr eigenes Padding nicht auf den Inhalt anwendet. Jetzt trägt ein Rahmen um die WebView die Abstände für Systemleisten, Display-Aussparung und Bildschirmtastatur. Im Emulator am Bildschirmfoto geprüft.
+
+Nicht geprüft: echtes Gerät, Update über eine installierte Debug-Version (anderer Schlüssel, vorher deinstallieren), Bildschirmtastatur, Querformat.
+
 ## Android 17 / 18 compatibility (2026-12-28)
 
 Stable compile/target 37, AGP 9.5.3, Gradle 9.6.0, WebKit 1.18.0, AndroidX Test Runner 1.7.0, JUnit 1.3.0, Espresso 3.7.0, UI Automator 2.4.0. Android 18 API 38 is preview only; optional emulator test of the stable-target APK (no preview compilation). The CI installs SDK packages directly, avoiding the obsolete tools package requested by setup-android v3 in run 52294051878. Matrix API 36/37 is required; API 38 is explicitly selected on manual workflow dispatch. Missing image is a failure, not a pass. Evidence includes exact system image, SDK properties, WebView version, connectivity, instrumentation log and screenshot. No device or emulator run is marked PASS until CI actually succeeds.
