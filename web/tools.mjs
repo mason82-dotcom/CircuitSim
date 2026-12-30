@@ -3,11 +3,14 @@ import {Capture,summarize,traceCSV} from './instruments.mjs';
 import {readProjects,saveProject,deleteProject,exportProjects,restoreBackup as restoreStored,MAX_BACKUP} from './projects.mjs';
 import {frequency,spectrum} from './spectrum.mjs';
 import {setupScope} from './scope-ui.mjs';
-export function setupTools({getSim,report,download,replaceCircuit,requestBackup}){
+import {setupSweep} from './sweep-ui.mjs';
+export function setupTools({getSim,report,download,replaceCircuit,requestBackup,loadVariant}){
  const $=id=>document.getElementById(id);
  let current=null, last=null, lastSim=null, choices=[], captureTimer=null;
  const fmt=v=>Number.isFinite(v)?v.toPrecision(6):'—';
- const scope=setupScope({getSim,canStart:()=>!current,report,download});
+ // Single capture, oscilloscope and sweep share the engine's time-step hook: one at a time.
+ const scope=setupScope({getSim,canStart:()=>!current&&!sweep.isActive(),report,download});
+ const sweep=setupSweep({getSim,canStart:()=>!current&&!scope.isActive(),loadVariant,report,download,changed:()=>{refresh();scope.refresh();}});
  function stop(reason,keep=false){
    if(!current)return;
    const c=current;current=null;clearTimeout(captureTimer);
@@ -49,13 +52,13 @@ export function setupTools({getSim,report,download,replaceCircuit,requestBackup}
        $('probe').replaceChildren(...choices.map((x,i)=>new Option((x.i+1)+' · '+(x.e.getDisplayName?.()||x.e.getType()),String(i))));
        const idx=choices.findIndex(x=>x.e===prior);if(idx>=0)$('probe').value=String(idx);
      }
-     $('capture-start').disabled=!choices.length||scope.isActive();
+     $('capture-start').disabled=!choices.length||scope.isActive()||sweep.isActive();
    }catch(e){report(e);}
  }
  $('capture-start').onclick=()=>{
    try{
      const sim=getSim(),probe=choices[Number($('probe').value)];
-     if(!sim||!probe||current||scope.isActive())return;
+     if(!sim||!probe||current||scope.isActive()||sweep.isActive())return;
      const data=new Capture(Number($('capture-ms').value)/1000);
      const c={sim,data,oldStep:sim.ontimestep,oldAnalyze:sim.onanalyze};
      c.analyze=(s)=>{if(typeof c.oldAnalyze==='function')c.oldAnalyze(s);if(data.samples.length||sim.getElements()[probe.i]!==probe.e)stop('Schaltung verändert; Messung verworfen');};
@@ -88,5 +91,5 @@ export function setupTools({getSim,report,download,replaceCircuit,requestBackup}
  $('backup-load').onclick=requestBackup;
  $('backup-file').onchange=async()=>{const f=$('backup-file').files[0];$('backup-file').value='';if(!f)return;try{if(f.size>MAX_BACKUP)throw Error('Backup größer als 32 MiB');restoreBackup(await f.text());}catch(e){report(e);}};
  $('project-list').onchange=refresh;projects();setInterval(refresh,500);refresh();
- return {restoreBackup,refreshProbes:()=>{refresh();scope.refresh();},configureScope:scope.configure,stopCapture:()=>{stop('Schaltung gewechselt; Messung abgebrochen');scope.stop();}};
+ return {restoreBackup,refreshProbes:()=>{refresh();scope.refresh();sweep.refresh();},configureScope:scope.configure,isSweeping:()=>sweep.isActive(),stopCapture:()=>{stop('Schaltung gewechselt; Messung abgebrochen');scope.stop();sweep.circuitReplaced();}};
 }

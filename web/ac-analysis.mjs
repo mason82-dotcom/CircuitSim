@@ -14,7 +14,7 @@ function solve(a,b){
  }
  return m.map(r=>r[3]);
 }
-function fit(a,hz,field){
+export function fit(a,hz,field){
  const t0=a[0].t,duration=a.at(-1).t-t0,w=2*Math.PI*hz;
  const M=Array.from({length:3},()=>[0,0,0]),b=[0,0,0];
  const basis=t=>[1,Math.cos(w*(t-t0)),Math.sin(w*(t-t0))];

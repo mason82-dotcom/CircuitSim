@@ -2,9 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {shards,validateShardReports} from '../scripts/browser-acceptance-plan.mjs';
 const complete=()=>Object.fromEntries(Object.entries(shards).map(([shard,suites])=>[shard,{shard,results:suites.map(suite=>({suite,status:0,signal:null,error:null}))}]));
-test('all 77 browser suites assigned exactly once',()=>{
+test('all 78 browser suites assigned exactly once',()=>{
  const suites=Object.values(shards).flat();
- assert.equal(suites.length,77);assert.equal(new Set(suites).size,77);
+ assert.equal(suites.length,78);assert.equal(new Set(suites).size,78);
  assert.ok(suites.includes('tests/native-dynamic-trimmer-electrical.mjs'));
  assert.ok(suites.includes('tests/native-bjt-charge-electrical.mjs'));
  assert.ok(suites.includes('tests/native-analog-routing-electrical.mjs'));
@@ -43,7 +43,8 @@ test('all 77 browser suites assigned exactly once',()=>{
  assert.ok(suites.includes('tests/recovery-browser.mjs'));
  assert.ok(suites.includes('tests/mobile-ui-browser.mjs'));
  assert.ok(suites.includes('tests/scope-tools-browser.mjs'));
- const a=validateShardReports(complete());assert.equal(a.pass,true);assert.equal(a.passed,77);
+ assert.ok(suites.includes('tests/sweep-browser.mjs'));
+ const a=validateShardReports(complete());assert.equal(a.pass,true);assert.equal(a.passed,78);
 });
 test('failed suite, missing shard and duplicate cannot release',()=>{
  const a=complete();a.charge.results[0].status=124;assert.equal(validateShardReports(a).pass,false);

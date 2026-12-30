@@ -31,6 +31,21 @@ Projektbackup: Gesamtgrenze 32 MiB statt 2 MiB (zwei Projekte mit je 1,2 MB lie�
 
 Android: `configChanges` um `uiMode`, `fontScale`, `density`, `locale`, `layoutDirection`, `keyboard` und `navigation` erweitert. Nicht auf Emulator oder Gerät geprüft; CI-Ergebnis abwarten.
 
+## Sweep und Bode-Diagramm (0.2.34-dev)
+
+`web/sweep.mjs` ändert einen Wert direkt im exportierten Schaltungs-XML, `web/sweep-ui.mjs` lädt jede Variante in den Rechenkern, wartet das Einschwingen ab und wertet aus. Während des Laufs steht der Geschwindigkeitsregler der Variante auf Maximum; beim Bode-Diagramm beträgt der Zeitschritt 1/200 der Periode. Ein Bode-Punkt gilt als eingeschwungen, wenn zwei aufeinanderfolgende Fenster von je zwei Perioden in Betrag (0,2 %) und Phase (0,1°) übereinstimmen und die Abweichung von der Sinusform unter 0,5 % liegt oder sich nicht mehr ändert; nach 200 Perioden wird der Punkt als nicht eingeschwungen markiert. Neun Unit-Tests in `tests/sweep.test.mjs`.
+
+`tests/sweep-browser.mjs` prüft mit der echten Engine:
+
+- Bode-Diagramm eines RC-Tiefpasses (1 kΩ, 1 µF, 10 Hz bis 10 kHz, 13 Punkte) gegen die geschlossene Lösung: Betragsfehler unter 0,2 %, Phasenfehler unter 0,3° (gemessen 0,008 % und 0,11°), −3-dB-Frequenz innerhalb 5 % von 159,2 Hz (bei 13 Punkten interpoliert 154,7 Hz, bei 41 Punkten 159,3 Hz).
+- Widerstands-Sweep eines Spannungsteilers (10 V, 1 kΩ, 1 bis 9 kΩ): Spannung auf 1 µV, Strom auf 1 nA genau.
+- Die Ausgangsschaltung ist nach Ende und nach Abbruch zeichengleich wiederhergestellt; fertige Punkte bleiben stehen.
+- Lädt der Nutzer währenddessen eine andere Schaltung, endet der Sweep und überschreibt sie nicht.
+- Einzelmessung und Oszilloskop sind während des Laufs gesperrt; ungültiger Bereich wird gemeldet.
+- Handy 375 × 812 px: alle Bedienelemente mindestens 44 px, kein Seitenüberlauf.
+
+Nicht geprüft: nichtlineare und große Schaltungen, Laufzeiten bei sehr niedrigen Frequenzen, Bearbeiten der Schaltung während eines Laufs (wird nur an geänderter Bauteilliste erkannt; geänderte Werte gehen beim nächsten Punkt verloren), Android-App.
+
 ## Oszilloskop: Dauerlauf, Vortrigger, Messcursor (0.2.33-dev)
 
 `web/scope.mjs`: Der Trigger wird erst scharf, wenn die Vorgeschichte gefüllt ist (wie am echten Gerät); die Wartezeit auf den Trigger zählt ab diesem Zeitpunkt. Das Fenster beginnt `Vortrigger × Fensterdauer` vor der Flanke, sein Anfang wird linear interpoliert. `sampleAt` und `cursorReadout` liefern interpolierte Werte, Differenzen B − A und 1/|Δt|. Sechs neue Unit-Tests in `tests/scope.test.mjs`.
