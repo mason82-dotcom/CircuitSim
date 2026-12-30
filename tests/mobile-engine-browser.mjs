@@ -132,12 +132,13 @@ try{
   for(const s of fit){
    assert.ok(s.width<110,'narrow columns: '+s.width);
    assert.ok(s.text>100,'labels drawn');assert.equal(s.atEdge,0,'label ends before the right edge');assert.equal(s.beyond,0,'nothing between the scopes');
-   assert.equal(s.header,s.lines*15+3);assert.ok(s.height>=60,`plot keeps ${s.height} px`);
+   assert.equal(s.header,Math.max(...fit.map(x=>x.lines))*15+3,'band as tall as the longest label beside it');assert.ok(s.height>=60,`plot keeps ${s.height} px`);
   }
+  assert.equal(new Set(fit.map(s=>s.height)).size,1,'plots side by side are equally high');
   if(n===3)assert.ok(fit.every(s=>s.lines===2),'95 px: set smaller, still two lines');
-  else assert.ok(fit.filter(s=>s.lines===3).length>=2,'68 px: long labels take a further line');
+  else{assert.ok(fit.filter(s=>s.lines===3).length>=2,'68 px: long labels take a further line');assert.ok(fit.some(s=>s.lines===2),'one scope needs fewer lines than its neighbours');}
  }
- ok('with three and four docked scopes every label fits its scope');
+ ok('with three and four docked scopes every label fits and the plots are equally high');
 
  const wide=await (await b.newContext({viewport:{width:1280,height:900}})).newPage();
  wide.on('pageerror',e=>errors.push(e.message));

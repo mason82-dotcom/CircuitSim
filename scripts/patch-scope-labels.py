@@ -137,11 +137,34 @@ p=root/'ScopeManager.ts'
 s=p.read_text()
 if 'headerHeight' not in s:
     s=once(s,"            const r = new Rectangle(pos * w, ui.canvasHeight - h + colh * row, w - marg, colh);",
-"""            // CircuitSim: band for as many label lines as the last frame asked for, at most 45 % of the scope
-            const band = s.plot2d.enabled || s.overlays.lines === 0 ? 0 :
-                Math.min(s.overlays.lines * 15 + 3, Math.trunc(colh * 0.45 / 15) * 15 + 3);
+"""            // CircuitSim: label band, shared with the scopes beside this one
+            const band = s.plot2d.enabled ? 0 : (sharedBand.get(this.scopeColCount[pos] + ":" + row) ?? 0);
             s.headerHeight = band >= 18 ? band : 0;
             const r = new Rectangle(pos * w, ui.canvasHeight - h + colh * row + s.headerHeight, w - marg, colh - s.headerHeight);""")
+    s=once(s,"        pos = -1;\n        let colh = 0;",
+"""        // CircuitSim: band for as many label lines as the last frame asked for, at most 45 % of
+        // the scope. Scopes side by side (same row, equally divided columns) share the tallest
+        // band, so their plots are equally high.
+        const sharedBand = new Map<string, number>();
+        {
+            let p = -1, r = 0;
+            for (i = 0; i !== this.scopeCount; i++) {
+                const s = this.scopes[i];
+                if (s.position > p) {
+                    p = s.position;
+                    r = 0;
+                }
+                const n = this.scopeColCount[p];
+                const ch = Math.trunc(h / n);
+                const want = s.plot2d.enabled || s.overlays.lines === 0 ? 0 :
+                    Math.min(s.overlays.lines * 15 + 3, Math.trunc(ch * 0.45 / 15) * 15 + 3);
+                const key = n + ":" + r;
+                sharedBand.set(key, Math.max(sharedBand.get(key) ?? 0, want));
+                r++;
+            }
+        }
+        pos = -1;
+        let colh = 0;""")
     p.write_text(s)
 
 p=root/'JSInterface.ts'
