@@ -31,6 +31,19 @@ Projektbackup: Gesamtgrenze 32 MiB statt 2 MiB (zwei Projekte mit je 1,2 MB lie�
 
 Android: `configChanges` um `uiMode`, `fontScale`, `density`, `locale`, `layoutDirection`, `keyboard` und `navigation` erweitert. Nicht auf Emulator oder Gerät geprüft; CI-Ergebnis abwarten.
 
+## Nachprüfung Code und Bedienung (0.2.36-dev)
+
+Code-Prüfung der Änderungen seit 0e69c72 und Bedien-Audit der neuen Bereiche (375 und 1280 px). Behoben:
+
+- „Abbrechen“ während des Ladens einer Sweep-Variante wurde übergangen, der Lauf lief bis zum Ende weiter.
+- Das Oszilloskop fragte beim Einrichten nach dem Sweep, bevor es ihn gab; das blieb nur folgenlos, weil der Rechenkern zu dem Zeitpunkt noch lädt.
+- Schaltflächen der neuen Bereiche beginnen mit dem Vorgang („Sweep starten“, „Sweep abbrechen“, „CSV exportieren“, „Dauerlauf starten“, „Aufnahme stoppen“).
+- „Sweep starten“ bleibt anklickbar und nennt den Grund, wenn nichts läuft (Bereich, fehlendes Bauteil, laufende andere Messung).
+- Bereichsfelder werden beim Verlassen geprüft; der Hinweis verschwindet, sobald das Feld wieder angefasst wird. Meldungen nennen den nächsten Schritt.
+- Die Messgröße im Sweep hat eine sichtbare Beschriftung; die Kurvenbeschriftung liegt über dem Diagramm statt auf der Kurve.
+
+Offen aus dem Audit: Die Einstellungen von Oszilloskop und Sweep gehen beim Neuladen verloren. Ältere Schaltflächen außerhalb der neuen Bereiche („Kanäle CSV“, „Messwerte CSV“, „Einzelaufnahme“) sind unverändert.
+
 ## Sweep und Bode-Diagramm (0.2.34-dev)
 
 `web/sweep.mjs` ändert einen Wert direkt im exportierten Schaltungs-XML, `web/sweep-ui.mjs` lädt jede Variante in den Rechenkern, wartet das Einschwingen ab und wertet aus. Während des Laufs steht der Geschwindigkeitsregler der Variante auf Maximum; beim Bode-Diagramm beträgt der Zeitschritt 1/200 der Periode. Ein Bode-Punkt gilt als eingeschwungen, wenn zwei aufeinanderfolgende Fenster von je zwei Perioden in Betrag (0,2 %) und Phase (0,1°) übereinstimmen und die Abweichung von der Sinusform unter 0,5 % liegt oder sich nicht mehr ändert; nach 200 Perioden wird der Punkt als nicht eingeschwungen markiert. Neun Unit-Tests in `tests/sweep.test.mjs`.
@@ -55,7 +68,7 @@ Nicht geprüft: nichtlineare und große Schaltungen, Laufzeiten bei sehr niedrig
 - CSV von −10 ms bis +30 ms, Abtastwert bei t = 0 mit 0 V, Scheitelwerte −10 V bei −5 ms und +10 V bei +5 ms (Toleranz 0,02 V).
 - Cursor per Schieber: A −5 ms, B +5 ms, Δt 10 ms, 1/Δt 100 Hz, Werte −10 V und +10 V.
 - Cursor per Tippen und Ziehen im Bild: der nähere Cursor folgt; eine Periode zwischen den Cursorn ergibt 50 Hz (Toleranz 1,5 Hz wegen der Pixelauflösung).
-- Dauerlauf: mindestens drei Bilder, Anzeige während des Laufs, „Stopp“ friert das letzte Bild ein; Laden einer anderen Schaltung beendet den Lauf.
+- Dauerlauf: mindestens drei Bilder, Anzeige während des Laufs, „Aufnahme stoppen“ friert das letzte Bild ein; Laden einer anderen Schaltung beendet den Lauf.
 - Handy 375 × 812 px: neue Bedienelemente mindestens 44 px, kein Seitenüberlauf.
 
 Nicht geprüft: Dauerlauf über längere Zeit, Bedienung der Cursor mit dem Finger am echten Gerät, Android-App.

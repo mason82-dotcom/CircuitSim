@@ -9,8 +9,10 @@ export function setupTools({getSim,report,download,replaceCircuit,requestBackup,
  let current=null, last=null, lastSim=null, choices=[], captureTimer=null;
  const fmt=v=>Number.isFinite(v)?v.toPrecision(6):'—';
  // Single capture, oscilloscope and sweep share the engine's time-step hook: one at a time.
- const scope=setupScope({getSim,canStart:()=>!current&&!sweep.isActive(),report,download});
- const sweep=setupSweep({getSim,canStart:()=>!current&&!scope.isActive(),loadVariant,report,download,changed:()=>{refresh();scope.refresh();}});
+ // The scope asks during its own setup, before the sweep exists.
+ let sweep=null;
+ const scope=setupScope({getSim,canStart:()=>!current&&!sweep?.isActive(),report,download});
+ sweep=setupSweep({getSim,canStart:()=>!current&&!scope.isActive(),loadVariant,report,download,changed:()=>{refresh();scope.refresh();}});
  function stop(reason,keep=false){
    if(!current)return;
    const c=current;current=null;clearTimeout(captureTimer);
