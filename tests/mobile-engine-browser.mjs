@@ -101,6 +101,18 @@ try{
   assert.ok(s.traceInPlot>200,'trace is drawn in the plot');assert.ok(s.textInBand>100,'labels are drawn in the band');
  }
  ok('labels of docked scopes sit in a band above the plot, clear of the traces');
+ // Pointing at the band selects the scope, as pointing at the plot does.
+ const point=async(x,y)=>{await p.mouse.move(el.x+x,el.y+y);await p.mouse.move(el.x+x+1,el.y+y);await p.waitForTimeout(120);return frame.evaluate(()=>CircuitJS1.csScopeLayout().selected);};
+ const top=await frame.evaluate(()=>document.querySelector('.canvasWrapper').getBoundingClientRect().top);
+ const s2=band.scopes[1],sel={};
+ sel.circuit=await point(300,top+40);
+ sel.band=await point(s2.x+s2.width/2,top+s2.y-s2.header/2);
+ sel.plot=await point(s2.x+s2.width/2,top+s2.y+s2.height/2);
+ sel.firstBand=await point(band.scopes[0].x+20,top+band.scopes[0].y-10);
+ sel.info=await point(400,top+s2.y-s2.header/2);
+ evidence.selected=sel;
+ assert.deepEqual(sel,{circuit:-1,band:1,plot:1,firstBand:0,info:-1});
+ ok('pointing at the label band selects that scope');
 
  const wide=await (await b.newContext({viewport:{width:1280,height:900}})).newPage();
  wide.on('pageerror',e=>errors.push(e.message));

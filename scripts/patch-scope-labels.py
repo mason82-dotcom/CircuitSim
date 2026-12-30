@@ -65,6 +65,23 @@ if 'headerHeight' not in s:
 
         g.restore();""")
     p.write_text(s)
+if 'containsWithBand' not in s:
+    s=once(s,"    selectScope(mouseX: number, mouseY: number): void {",
+"""    // CircuitSim: plot or its label band; pointing at the band selects the scope like the plot does
+    containsWithBand(x: number, y: number): boolean {
+        return this.rect.contains(x, y) || (this.headerHeight > 0 &&
+            x >= this.rect.x && x < this.rect.x + this.rect.width &&
+            y >= this.rect.y - this.headerHeight && y < this.rect.y);
+    }
+
+    selectScope(mouseX: number, mouseY: number): void {""")
+    p.write_text(s)
+
+p=root/'MouseManager.ts'
+s=p.read_text()
+if 'containsWithBand' not in s:
+    s=once(s,"\t\tif (s.rect.contains(sx, sy)) {\n\t\t    newMouseElm = s.getElm();","\t\tif (s.containsWithBand(sx, sy)) {\n\t\t    newMouseElm = s.getElm();")
+    p.write_text(s)
 
 p=root/'ScopeManager.ts'
 s=p.read_text()
@@ -79,6 +96,9 @@ if 'headerHeight' not in s:
 
 p=root/'JSInterface.ts'
 s=p.read_text()
+if 'selected: that.app.scopeManager.scopeSelected' not in s:
+    s=once(s,"                canvasWidth: that.app.ui.canvasWidth,\n","                canvasWidth: that.app.ui.canvasWidth,\n                selected: that.app.scopeManager.scopeSelected,\n")
+    p.write_text(s)
 if 'header: s.headerHeight' not in s:
     s=once(s,".map((s: any) => ({ x: s.rect.x, y: s.rect.y, width: s.rect.width, height: s.rect.height }))",
              ".map((s: any) => ({ x: s.rect.x, y: s.rect.y, width: s.rect.width, height: s.rect.height, header: s.headerHeight, lines: s.overlays.lines }))")
