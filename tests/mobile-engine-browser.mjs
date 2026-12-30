@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Phone width inside the engine frame: toolbar scrolls, panel handle clears it, docked scopes get room.
+// Phone width inside the engine frame: toolbar scrolls, panel handle clears it, docked scopes get room and a label band.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -85,6 +85,22 @@ try{
  const right=Math.max(...lay.scopes.map(s=>s.x+s.width));
  assert.ok(lay.canvasWidth-right-20>=110,`info text keeps ${lay.canvasWidth-right-20} px`);
  ok('two docked scopes are at least 140 px wide and leave room for the info text');
+ // Labels sit in their own band above the plot; no trace runs under them.
+ await p.locator('#run').click();
+ await p.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>0.06);
+ const band=await frame.evaluate(()=>{const l=CircuitJS1.csScopeLayout(),cv=document.querySelector('.canvasWrapper canvas'),k=cv.width/cv.getBoundingClientRect().width,g=cv.getContext('2d');
+  const green=(x,y,w,h)=>{const d=g.getImageData(Math.round(x*k),Math.round(y*k),Math.round(w*k),Math.round(h*k)).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i+1]>180&&d[i]<110&&d[i+2]<110)n++;return n;};
+  const lit=(x,y,w,h)=>{const d=g.getImageData(Math.round(x*k),Math.round(y*k),Math.round(w*k),Math.round(h*k)).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>200&&d[i+1]>200&&d[i+2]>200)n++;return n;};
+  return {canvasHeight:cv.getBoundingClientRect().height,scopes:l.scopes.map(s=>({...s,traceInBand:green(s.x,s.y-s.header,s.width,s.header),traceInPlot:green(s.x,s.y,s.width,s.height),textInBand:lit(s.x,s.y-s.header,s.width,s.header)}))};});
+ evidence.band=band;
+ for(const s of band.scopes){
+  assert.equal(s.lines,2,'maximum and name');assert.equal(s.header,33);
+  assert.equal(s.y+s.height,band.canvasHeight,'plot ends at the bottom edge');
+  assert.ok(s.height>=100,`plot keeps ${s.height} px`);
+  assert.equal(s.traceInBand,0,'no trace under the labels');
+  assert.ok(s.traceInPlot>200,'trace is drawn in the plot');assert.ok(s.textInBand>100,'labels are drawn in the band');
+ }
+ ok('labels of docked scopes sit in a band above the plot, clear of the traces');
 
  const wide=await (await b.newContext({viewport:{width:1280,height:900}})).newPage();
  wide.on('pageerror',e=>errors.push(e.message));
