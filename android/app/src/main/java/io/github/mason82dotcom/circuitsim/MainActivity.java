@@ -55,17 +55,22 @@ public final class MainActivity extends ComponentActivity {
         super.onCreate(state);
         web = new WebView(this);
         web.setBackgroundColor(0xff0b1119);
-        // Keep content clear of mandatory Android 15 system bars.
-        web.setOnApplyWindowInsetsListener((v, insets) -> {
+        // Keep content clear of the mandatory system bars (edge-to-edge since Android 15).
+        // A WebView ignores its own padding, so the insets go to a container around it.
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(0xff0b1119);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                // With edge-to-edge the window no longer resizes for the keyboard by itself.
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
             } else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
                 insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
             return insets;
         });
-        setContentView(web);
-        web.requestApplyInsets();
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        root.requestApplyInsets();
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);

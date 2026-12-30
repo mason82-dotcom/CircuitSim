@@ -1,4 +1,5 @@
 plugins { id 'com.android.application' }
+def releaseStore = System.getenv('CIRCUITSIM_KEYSTORE')
 android {
     namespace 'io.github.mason82dotcom.circuitsim'
     compileSdk 37
@@ -7,10 +8,34 @@ android {
         applicationId 'io.github.mason82dotcom.circuitsim'
         minSdk 26
         targetSdk 37
-        versionCode 36
-        versionName '0.2.34-dev'
+        versionCode 37
+        versionName '0.2.35-dev'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
+    // Release signing comes from the environment only; the key never belongs in the repository.
+    //   CIRCUITSIM_KEYSTORE            path of the keystore
+    //   CIRCUITSIM_KEYSTORE_PASSWORD   store password
+    //   CIRCUITSIM_KEY_ALIAS           optional, default "circuitsim"
+    //   CIRCUITSIM_KEY_PASSWORD        optional, default: store password
+    signingConfigs {
+        if (releaseStore) {
+            release {
+                storeFile file(releaseStore)
+                storePassword System.getenv('CIRCUITSIM_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('CIRCUITSIM_KEY_ALIAS') ?: 'circuitsim'
+                keyPassword System.getenv('CIRCUITSIM_KEY_PASSWORD') ?: System.getenv('CIRCUITSIM_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            // WebView wrapper around bundled assets: nothing worth shrinking, and no rules to get wrong.
+            minifyEnabled false
+            if (releaseStore) signingConfig signingConfigs.release
+        }
+    }
+    // -PcircuitsimTestBuildType=release runs the instrumentation tests against the release build.
+    testBuildType project.findProperty('circuitsimTestBuildType') ?: 'debug'
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -37,4 +62,10 @@ dependencies {
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
     androidTestImplementation 'androidx.test.espresso:espresso-intents:3.7.0'
     androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.4.0'
+}
+// An unsigned release APK cannot be installed; fail early instead of producing one.
+gradle.taskGraph.whenReady { graph ->
+    if (!releaseStore && graph.allTasks.any { it.project == project && it.name in ['packageRelease', 'packageReleaseAndroidTest'] }) {
+        throw new GradleException('Release build needs CIRCUITSIM_KEYSTORE and CIRCUITSIM_KEYSTORE_PASSWORD (see app/build.gradle).')
+    }
 }
