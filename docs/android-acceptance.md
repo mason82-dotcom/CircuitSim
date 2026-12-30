@@ -26,6 +26,8 @@ Emulator „OnePlus 13R“ (AOSP Android 17, API 37, 1264 × 2780 px, WebView 14
 
 Befund dabei: Seit Android 15 zeichnet die App randlos; die Kopfleiste lag unter der Statusleiste, die Reiterleiste unter der Gestenleiste. Ursache: Die Abstände wurden als Padding auf die WebView gesetzt, die ihr eigenes Padding nicht auf den Inhalt anwendet. Jetzt trägt ein Rahmen um die WebView die Abstände für Systemleisten, Display-Aussparung und Bildschirmtastatur. Im Emulator am Bildschirmfoto geprüft.
 
+Nachtrag 0.2.38-dev (30.12.2026), Befund vom echten OnePlus 13R mit Drei-Tasten-Navigation: Unter der Reiterleiste blieb ein leerer Streifen in Höhe der Navigationsleiste. Ursache: Der Rahmen setzte den Abstand, reichte die Insets aber unverbraucht an die WebView weiter, sodass die Seite `env(safe-area-inset-bottom)` zusätzlich anwandte. Der Rahmen verbraucht die Insets jetzt. Im Emulator mit Drei-Tasten-Navigation am Bildschirmfoto geprüft; die drei Instrumentierungstests gegen die Release-Variante bestehen.
+
 Nicht geprüft: echtes Gerät, Update über eine installierte Debug-Version (anderer Schlüssel, vorher deinstallieren), Bildschirmtastatur, Querformat.
 
 ## Android 17 / 18 compatibility (2026-12-28)

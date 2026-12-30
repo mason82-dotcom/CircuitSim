@@ -64,6 +64,8 @@ public final class MainActivity extends ComponentActivity {
                 // With edge-to-edge the window no longer resizes for the keyboard by itself.
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+                // Consumed: otherwise the page adds env(safe-area-inset-bottom) on top of this padding.
+                return WindowInsets.CONSUMED;
             } else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
                 insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
             return insets;
