@@ -85,15 +85,20 @@ try {
   const rms=Math.sqrt(integral/duration);near(rms,10/Math.sqrt(2),.08,'AC RMS');report('AC RMS (time weighted)',rms,10/Math.sqrt(2),.08);
   await page.setViewportSize({width:412,height:915});
   await page.waitForFunction(()=>document.documentElement.scrollWidth<=window.innerWidth);
-  await page.locator('#focus').click();
   assert.equal(await page.locator('#panel').isVisible(),false);
-  await page.locator('#focus').click();
+  await page.locator('#tabs button[data-tab="messen"]').click();
   assert.equal(await page.locator('#panel').isVisible(),true);
+  await page.locator('#tabs button[data-tab="messen"]').click();
+  assert.equal(await page.locator('#panel').isVisible(),false);
   page.once('dialog',d=>d.accept());
+  await page.locator('#more-toggle').click();
   await page.locator('#example').selectOption('dc-divider');
   await page.waitForFunction(()=>!document.querySelector('#example').disabled);
   assert.equal(await child().evaluate(()=>window.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length),2);
   report('Mobile layout and example import',true,true,0);
+  // The phone layout has its own suite (tests/mobile-ui-browser.mjs); the
+  // remaining checks use the side panel of the wide layout.
+  await page.setViewportSize({width:1280,height:900});
   await fresh('ac-rms');
   await page.waitForFunction(()=>!document.querySelector('#capture-start').disabled);
   await page.locator('#probe').selectOption({label:await page.locator('#probe option').filter({hasText:'Widerstand'}).first().textContent()});

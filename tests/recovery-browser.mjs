@@ -20,7 +20,7 @@ try{
  assert.equal(await p.locator('#recovery').isHidden(),true);ok('untouched start circuit is not offered');
 
  // Real editor change: drag a new resistor into the native editor.
- await p.locator('#pause').click();
+ // The reloaded editor starts stopped.
  const f=p.locator('#frame');await f.evaluate(async e=>{await e.contentWindow.CircuitJS1.csPrepareComponent('ResistorElm');});
  const box=await f.boundingBox();
  await p.mouse.move(box.x+150,box.y+430);await p.mouse.down();await p.mouse.move(box.x+230,box.y+430,{steps:5});await p.mouse.up();
@@ -34,7 +34,7 @@ try{
  assert.equal(await types(),edited);assert.ok(await stored());ok('restore after reload');
 
  // Closing right after an import: no timer, only the page lifecycle events.
- await p.locator('#example').selectOption('rc-charge');
+ await p.locator('#more-toggle').click();await p.locator('#example').selectOption('rc-charge');
  await p.waitForFunction(()=>!document.querySelector('#example').disabled&&document.querySelector('#frame').contentWindow.CircuitJS1.getElements().some(e=>e.getType()==='CapacitorElm'));
  const rc=await types();await p.reload();await ready();
  await p.locator('#recovery-restore').click();await p.locator('#recovery').waitFor({state:'hidden'});
@@ -45,7 +45,7 @@ try{
 
  // Storage full: visible message instead of silent loss.
  await p.evaluate(()=>{Storage.prototype.setItem=()=>{throw new DOMException('voll','QuotaExceededError');};});
- await p.locator('#example').selectOption('dc-divider');
+ await p.locator('#more-toggle').click();await p.locator('#example').selectOption('dc-divider');
  await p.waitForFunction(()=>document.querySelector('#recovery-status').textContent.startsWith('Automatische Sicherung nicht möglich'),null,{timeout:12000});ok('storage failure is reported');
  assert.deepEqual(errors,[]);pass=true;
 }catch(e){console.error(e);process.exitCode=1;}

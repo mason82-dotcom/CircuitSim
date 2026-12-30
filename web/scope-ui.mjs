@@ -137,5 +137,5 @@ export function setupScope({getSim,canStart,report,download}){
    if(plan.channels.length)$('scope-section').open=true;
    refresh();return plan;
  }
- return {configure,isActive:()=>!!current,stop:()=>stop('Schaltung gewechselt; Messung abgebrochen')};
+ return {configure,refresh,isActive:()=>!!current,stop:()=>stop('Schaltung gewechselt; Messung abgebrochen')};
 }
