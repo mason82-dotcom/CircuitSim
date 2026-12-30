@@ -54,8 +54,8 @@ export function withValues(xml,scan,changes){
  return xml;
 }
 export function sweepValues({from,to,points,scale='lin'}){
- if(!Number.isFinite(from)||!Number.isFinite(to)||!Number.isInteger(points)||points<2||points>201||from===to||!['lin','log'].includes(scale))throw Error('Ungültiger Sweep-Bereich');
- if(scale==='log'&&!(from>0&&to>0))throw Error('Logarithmische Teilung nur für positive Werte');
+ if(!Number.isFinite(from)||!Number.isFinite(to)||!Number.isInteger(points)||points<2||points>201||from===to||!['lin','log'].includes(scale))throw Error('Bereich nicht nutzbar: Von und Bis müssen verschiedene Zahlen sein, Punkte 2 bis 201.');
+ if(scale==='log'&&!(from>0&&to>0))throw Error('Logarithmische Teilung braucht Werte über 0: Von und Bis anpassen oder Teilung „linear“ wählen.');
  return Array.from({length:points},(_,i)=>{
   if(i===0)return from;if(i===points-1)return to;
   const f=i/(points-1);return scale==='log'?from*Math.pow(to/from,f):from+(to-from)*f;

@@ -124,10 +124,25 @@ try{
 
  // Bad range is reported, nothing runs.
  await p.locator('#sweep-kind').selectOption('param');await p.locator('#sweep-from').fill('5');await p.locator('#sweep-to').fill('5');
+ // Told when leaving the field, forgiven when it is touched again, and once more on start.
+ await p.locator('#sweep-to').blur();
+ assert.match(await p.locator('#sweep-hint').textContent(),/Von und Bis müssen verschiedene Zahlen sein/);
+ assert.equal(await p.locator('#sweep-to').getAttribute('aria-invalid'),'true');
+ await p.locator('#sweep-to').focus();
+ assert.equal(await p.locator('#sweep-hint').textContent(),'');assert.equal(await p.locator('#sweep-to').getAttribute('aria-invalid'),null);
  await p.locator('#sweep-start').click();
- await p.waitForFunction(()=>/Ungültiger Sweep-Bereich/.test(document.querySelector('#sweep-status').textContent));
+ await p.waitForFunction(()=>/Bereich nicht nutzbar/.test(document.querySelector('#sweep-status').textContent));
  assert.equal(await p.locator('#sweep-start').isDisabled(),false);
- ok('invalid range is rejected');
+ // The start button stays clickable and says why nothing runs.
+ await p.locator('#sweep-to').fill('50');await p.locator('#scope-section').evaluate(e=>e.open=true);
+ await p.waitForFunction(()=>!document.querySelector('#scope-run').disabled);
+ await p.locator('#scope-run').click();assert.equal(await p.locator('#sweep-start').isDisabled(),false);
+ await p.locator('#sweep-start').click();
+ assert.equal(await status(),'Erst die laufende Messung oder Oszilloskopaufnahme beenden.');
+ await p.locator('#scope-stop').click();
+ for(const [id,text] of [['sweep-start','Sweep starten'],['sweep-stop','Sweep abbrechen'],['sweep-csv','CSV exportieren'],['scope-run','Dauerlauf starten'],['scope-stop','Aufnahme stoppen']])assert.equal(await p.locator('#'+id).textContent(),text);
+ assert.equal(await p.locator('label[for="sweep-quantity"]').isVisible(),true);
+ ok('invalid range and blocked start are explained');
 
  await p.setViewportSize({width:375,height:812});
  await p.locator('#tabs button[data-tab="messen"]').click();

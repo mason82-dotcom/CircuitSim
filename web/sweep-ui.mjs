@@ -52,8 +52,8 @@ export function setupSweep({getSim,canStart,loadVariant,report,download,changed}
   $('sweep-scale').disabled=bode;if(bode)$('sweep-scale').value='log';
   const probe=choices[Number($('sweep-probe').value)],two=probe?.e.getPostCount()===2;
   $('sweep-quantity').disabled=!two;if(!two)$('sweep-quantity').value='voltage';
-  const ready=!!getSim()&&!job&&canStart()&&shown().length>0&&choices.length>0;
-  $('sweep-start').disabled=!ready;$('sweep-stop').disabled=!job;
+  // Stays clickable: a click explains what is missing instead of a silent grey button.
+  $('sweep-start').disabled=!getSim()||!!job;$('sweep-stop').disabled=!job;
   for(const id of ['sweep-kind','sweep-target','sweep-probe'])$(id).disabled=!!job;
   // Only the idle hint is replaced; the outcome of the last run stays readable.
   const idle=/^(Bereit$|Kein)/.test($('sweep-status').textContent);
@@ -76,7 +76,7 @@ export function setupSweep({getSim,canStart,loadVariant,report,download,changed}
    const old=sim.ontimestep;let started=false;
    const done=(f,v)=>{clearTimeout(timer);clearInterval(watch);if(sim.ontimestep===step)sim.ontimestep=old;job.cancel=null;try{sim.setSimRunning(false);}catch{/* engine gone */}f(v);};
    const step=s=>{if(typeof old==='function')old(s);try{const r=collect(sim.getTime());if(r!==undefined)done(resolve,r);}catch(e){done(reject,e);}};
-   const timer=setTimeout(()=>done(reject,Error('Zeitlimit je Punkt erreicht')),POINT_LIMIT);
+   const timer=setTimeout(()=>done(reject,Error('Ein Punkt brauchte länger als 60 s. Kürzere Zeiten oder höhere Frequenzen wählen.')),POINT_LIMIT);
    const watch=setInterval(()=>{if(started&&!sim.isRunning())done(reject,Error('Simulation wurde angehalten'));},250);
    job.cancel=e=>done(reject,e);
    sim.ontimestep=step;sim.setSimRunning(true);started=true;
@@ -89,7 +89,8 @@ export function setupSweep({getSim,canStart,loadVariant,report,download,changed}
  }
  const reader=(sim,index,quantity)=>{const e=sim.getElements()[index];if(!e)throw Error('Messstelle nicht mehr vorhanden');return quantity==='current'?()=>e.getCurrent():()=>e.getVoltageDiff();};
  async function start(){
-  const sim=getSim();if(!sim||job||!canStart())return;
+  const sim=getSim();if(!sim||job)return;
+  if(!canStart()){$('sweep-status').textContent='Erst die laufende Messung oder Oszilloskopaufnahme beenden.';return;}
   let original=null;const mine=job={cancel:null,stopped:null,keep:false};
   try{
    rebuild(sim);
@@ -99,11 +100,11 @@ export function setupSweep({getSim,canStart,loadVariant,report,download,changed}
    const quantity=$('sweep-quantity').value,unit=quantity==='current'?'A':'V';
    const values=sweepValues({from:Number($('sweep-from').value),to:Number($('sweep-to').value),points:Number($('sweep-points').value),scale:bode?'log':$('sweep-scale').value});
    const settle=Number($('sweep-settle').value)/1000,window=Number($('sweep-window').value)/1000;
-   if(!bode&&(!(settle>=0)||settle>10||!(window>=.0001)||window>10))throw Error('Einschwingzeit 0–10000 ms, Messfenster 0,1–10000 ms');
-   if(bode&&values.some(v=>!(v>0)))throw Error('Frequenzen müssen positiv sein');
+   if(!bode&&(!(settle>=0)||settle>10||!(window>=.0001)||window>10))throw Error('Zeiten nicht nutzbar: Einschwingen 0 bis 10000 ms, Messfenster 0,1 bis 10000 ms.');
+   if(bode&&values.some(v=>!(v>0)))throw Error('Frequenzen über 0 Hz eintragen.');
    original=sim.exportCircuit();
    const scan=scanCircuit(original),base=shape(original),minStep=Number(scan.root.attrs.mts?.value)||0;
-   if(bode&&Math.max(...values)*STEPS*minStep*10>1)throw Error('Frequenz zu hoch für den kleinsten Zeitschritt der Schaltung');
+   if(bode&&Math.max(...values)*STEPS*minStep*10>1)throw Error('Obere Frequenz zu hoch für den kleinsten Zeitschritt der Schaltung. Bis-Wert senken.');
    const result={bode,points:[],target,unit,parameter:target.attr,probe:name(probe.e,probe.i),scale:bode?'log':$('sweep-scale').value,stat:$('sweep-stat').value,total:values.length};
    last=result;$('sweep-csv').disabled=true;rows();changed();
    for(let n=0;n<values.length;n++){
@@ -117,6 +118,8 @@ export function setupSweep({getSim,canStart,loadVariant,report,download,changed}
     if(bode)changes.push({element:'root',attr:'ts',value:1/(x*STEPS)});
     const s=await load(withValues(original,scan,changes));
     if(job!==mine)return;
+    // "Abbrechen" while the variant was loading: there was nothing to cancel yet.
+    if(mine.stopped)throw Error(mine.stopped);
     const out=reader(s,probe.i,quantity);
     if(bode){
      const input=reader(s,target.element,'voltage'),period=1/x;let samples=[],prev=null,count=0;
@@ -161,7 +164,7 @@ export function setupSweep({getSim,canStart,loadVariant,report,download,changed}
   const canvas=$('sweep-plot'),ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,out=$('sweep-result');
   ctx.clearRect(0,0,w,h);
   if(!last||!last.points.length){out.textContent='';delete out.dataset.points;return;}
-  const {bode,points}=last,L=58,R=12,T=16,B=22;ctx.font='12px sans-serif';ctx.lineWidth=1;
+  const {bode,points}=last,L=58,R=12,T=20,B=22;ctx.font='12px sans-serif';ctx.lineWidth=1;
   const xs=points.map(p=>bode?p.hz:p.x),log=last.scale==='log';
   // The axis spans the whole requested range from the first point on.
   const lo=Math.min(...xs),hi=Math.max(...xs),ax=v=>log?Math.log10(v):v,span=ax(hi)-ax(lo)||1;
@@ -179,7 +182,7 @@ export function setupSweep({getSim,canStart,loadVariant,report,download,changed}
    ctx.stroke();
    if(a<0&&b>0){ctx.strokeStyle='#637888';ctx.beginPath();ctx.moveTo(L,Y(0));ctx.lineTo(w-R,Y(0));ctx.stroke();}
    ctx.fillStyle='#b9c9d7';ctx.textAlign='right';ctx.fillText(fmt(b),L-5,top+10);ctx.fillText(fmt(a),L-5,bottom);
-   ctx.textAlign='right';ctx.fillText(label,w-R-4,top+12);ctx.textAlign='left';
+   ctx.textAlign='right';ctx.fillText(label,w-R,top-5);ctx.textAlign='left';
    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.beginPath();let pen=false;
    ys.forEach((v,i)=>{if(!Number.isFinite(v)){pen=false;return;}const x=X(xs[i]),y=Y(v);if(pen)ctx.lineTo(x,y);else ctx.moveTo(x,y);pen=true;});ctx.stroke();
    ys.forEach((v,i)=>{if(Number.isFinite(v))ctx.fillRect(X(xs[i])-2,Y(v)-2,4,4);});
@@ -188,8 +191,8 @@ export function setupSweep({getSim,canStart,loadVariant,report,download,changed}
   ctx.fillStyle='#b9c9d7';
   if(bode){
    const mid=(h-B+T)/2,phase=unwrap(points.map(p=>p.phaseDeg));
-   panel(T,mid-8,points.map(p=>p.db),'#4ce0c4','Betrag / dB',10);
-   panel(mid+8,h-B,phase,'#f3be58','Phase / °',45);
+   panel(T,mid-11,points.map(p=>p.db),'#4ce0c4','Betrag / dB',10);
+   panel(mid+11,h-B,phase,'#f3be58','Phase / °',45);
   }else panel(T,h-B,points.map(p=>p[last.stat]),'#4ce0c4',STAT[last.stat]+' / '+last.unit,0);
   ctx.fillStyle='#b9c9d7';ctx.textAlign='left';ctx.fillText(si(lo,xunit),L,h-6);ctx.textAlign='right';ctx.fillText(si(hi,xunit),w-R,h-6);ctx.textAlign='left';
   const lines=[];
@@ -224,6 +227,15 @@ export function setupSweep({getSim,canStart,loadVariant,report,download,changed}
  $('sweep-kind').onchange=()=>{fill();range();rows();};
  $('sweep-target').onchange=()=>{range();rows();};
  $('sweep-probe').onchange=rows;
+ // Range fields: check when leaving the field, forgive as soon as it is touched again.
+ const fields=['sweep-from','sweep-to','sweep-points'].map($);
+ const check=()=>{
+  if(job)return;
+  try{sweepValues({from:Number($('sweep-from').value),to:Number($('sweep-to').value),points:Number($('sweep-points').value),scale:kind()==='bode'?'log':$('sweep-scale').value});$('sweep-hint').textContent='';fields.forEach(f=>f.removeAttribute('aria-invalid'));}
+  catch(e){$('sweep-hint').textContent=e.message;fields.forEach(f=>f.setAttribute('aria-invalid','true'));}
+ };
+ fields.forEach(f=>{f.onblur=check;f.onfocus=f.oninput=()=>{$('sweep-hint').textContent='';fields.forEach(x=>x.removeAttribute('aria-invalid'));};});
+ $('sweep-scale').addEventListener('change',()=>{if($('sweep-hint').textContent)check();});
  $('sweep-stat').onchange=()=>{if(last&&!last.bode){last.stat=$('sweep-stat').value;draw();}};
  $('sweep-section').addEventListener('toggle',()=>refresh(true));
  setInterval(()=>refresh(),1000);rows();
