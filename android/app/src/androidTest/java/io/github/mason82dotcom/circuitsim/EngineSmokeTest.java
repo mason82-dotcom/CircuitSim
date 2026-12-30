@@ -30,23 +30,37 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class EngineSmokeTest {
-    private String evaluate(MainActivity a,String js) throws Exception {
+    // The WebView answers only once its renderer is free. Right after the emulator has booted the
+    // first page load took about 14 s, so a single answer may take as long as a whole wait.
+    private static final long WAIT_MS=90000;
+    private static final String PROJECT="Android-AC-reference";
+    /** Result of the script, or null if the WebView did not answer in time. */
+    private String tryEvaluate(MainActivity a,String js,long timeoutMs) throws Exception {
         CountDownLatch latch=new CountDownLatch(1);
         AtomicReference<String> result=new AtomicReference<>();
         a.runOnUiThread(()->a.web.evaluateJavascript(js,v->{result.set(v);latch.countDown();}));
-        assertTrue("JS callback",latch.await(10,TimeUnit.SECONDS));
-        return result.get();
+        return latch.await(timeoutMs,TimeUnit.MILLISECONDS)?result.get():null;
+    }
+    private String evaluate(MainActivity a,String js) throws Exception {
+        String result=tryEvaluate(a,js,WAIT_MS);
+        assertNotNull("JS callback",result);
+        return result;
     }
     private void waitTrue(MainActivity a,String js) throws Exception {
-        long end=System.currentTimeMillis()+90000;
+        long end=System.currentTimeMillis()+WAIT_MS;
         while(System.currentTimeMillis()<end){
-            if("true".equals(evaluate(a,js)))return;
+            if("true".equals(tryEvaluate(a,js,Math.max(1000,end-System.currentTimeMillis()))))return;
             Thread.sleep(500);
         }
         String snapshot=evaluate(a,"JSON.stringify(document.querySelector('#frame')?.contentWindow.CircuitJS1?.getElements().slice(0,20).map(e=>({type:e.getType(),posts:e.getPostCount(),v:e.getVoltageDiff(),i:e.getCurrent()})))");
         String circuit=evaluate(a,"document.querySelector('#frame')?.contentWindow.CircuitJS1?.exportCircuit().slice(0,4096)");
         android.util.Log.w("CircuitSimTest","Timeout engine snapshot: "+snapshot);
         fail("Timeout: "+js+"; UI: "+evaluate(a,"JSON.stringify({capture:document.querySelector('#capture-status')?.textContent,file:document.querySelector('#native-file-status')?.textContent,error:document.querySelector('#error')?.textContent,project:document.querySelector('#project-status')?.textContent,engine:document.querySelector('#status')?.textContent,time:document.querySelector('#frame')?.contentWindow.CircuitJS1?.getTime()})")+"; elements: "+snapshot+"; circuit: "+circuit);
+    }
+    // Removes the project this test saves, so a rerun on the same app data does not stop at the
+    // native "overwrite?" confirmation. Other stored projects stay untouched.
+    private void forgetTestProject(MainActivity a) throws Exception {
+        assertEquals("Test project removed","true",evaluate(a,"(()=>{const k='circuitsim.projects.v1',raw=localStorage.getItem(k);if(raw===null)return true;const all=JSON.parse(raw),rest=all.filter(p=>p.name!=='"+PROJECT+"');if(rest.length!==all.length)localStorage.setItem(k,JSON.stringify(rest));return !JSON.parse(localStorage.getItem(k)).some(p=>p.name==='"+PROJECT+"');})()"));
     }
     private MainActivity launch() {
         var instr=InstrumentationRegistry.getInstrumentation();
@@ -90,6 +104,7 @@ public class EngineSmokeTest {
         MainActivity a=launch();
         try {
             ready(a);
+            forgetTestProject(a);
             loadExample(a,"ac-rms",true);
             waitTrue(a,"document.querySelector(\'#frame\').contentWindow.CircuitJS1.getTime()>=.002");
             evaluate(a,"document.querySelector(\'#frame\').contentWindow.CircuitJS1.setSimRunning(false);true");
@@ -119,6 +134,7 @@ public class EngineSmokeTest {
             confirm.click();
             waitTrue(restored,"document.querySelector('#project-status').textContent==='Geladen'");
             waitTrue(restored,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===1");
+            forgetTestProject(restored);
         } finally { restored.runOnUiThread(restored::finish); }
     }
     @Test public void nativeDocumentRoundTrip() throws Exception {

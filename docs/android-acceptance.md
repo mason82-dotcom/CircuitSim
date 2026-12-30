@@ -28,6 +28,13 @@ Befund dabei: Seit Android 15 zeichnet die App randlos; die Kopfleiste lag unter
 
 Nachtrag 0.2.38-dev (30.12.2026), Befund vom echten OnePlus 13R mit Drei-Tasten-Navigation: Unter der Reiterleiste blieb ein leerer Streifen in Höhe der Navigationsleiste. Ursache: Der Rahmen setzte den Abstand, reichte die Insets aber unverbraucht an die WebView weiter, sodass die Seite `env(safe-area-inset-bottom)` zusätzlich anwandte. Der Rahmen verbraucht die Insets jetzt. Im Emulator mit Drei-Tasten-Navigation am Bildschirmfoto geprüft; die drei Instrumentierungstests gegen die Release-Variante bestehen.
 
+Nachtrag 30.12.2026, zwei Mängel der Instrumentierungstests (`EngineSmokeTest`), beide nur lokal im Emulator aufgefallen, nicht in der CI:
+
+- `packagedEngineAndDC` schlug im ersten Lauf direkt nach dem Emulatorstart mit „JS callback“ fehl. Der Emulator ist dann stark ausgelastet; das erste Laden der Seite dauerte 13,8 s statt 0,7 bis 1,8 s, und jede einzelne JavaScript-Abfrage durfte höchstens 10 s dauern, obwohl die Warteschleife 90 s erlaubt. Eine Abfrage darf jetzt so lange dauern wie die Warteschleife. Gegenprobe vor der Korrektur: nach 150 s Wartezeit bestand der Test.
+- `instrumentsAndProjectPersistence` ließ sein Projekt „Android-AC-reference“ gespeichert zurück und blieb bei einer Wiederholung ohne gelöschte App-Daten an der Abfrage „Projekt überschreiben?“ hängen. Der Test entfernt sein Projekt jetzt vor dem Speichern und am Ende; andere Projekte bleiben erhalten.
+
+Geprüft mit der Release-Variante: direkt nach dem Booten (Last 22) drei Läufe hintereinander ohne Datenlöschung, jeweils drei von vier Tests bestanden (`nativeDocumentRoundTrip` nur Debug). Das erste Laden dauerte in diesem Lauf 7,6 s, die alte Grenze wurde also nicht erneut überschritten; die Korrektur der Zeitgrenze ist damit plausibel, aber nicht am Fehlerfall selbst nachgewiesen.
+
 Nicht geprüft: echtes Gerät, Update über eine installierte Debug-Version (anderer Schlüssel, vorher deinstallieren), Bildschirmtastatur, Querformat.
 
 ## Android 17 / 18 compatibility (2026-12-28)
