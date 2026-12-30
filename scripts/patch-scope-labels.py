@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Docked scopes: value and name labels get their own band above the plot instead of lying on the traces."""
+from pathlib import Path
+root=Path('.engine/ts')
+def once(s,old,new):
+    if s.count(old)!=1:
+        raise SystemExit('Scope label patch anchor mismatch: '+old[:100])
+    return s.replace(old,new,1)
+
+p=root/'ScopeOverlays.ts'
+s=p.read_text()
+if 'headerHeight' not in s:
+    s=once(s,"    textY: number = 0;\n",
+"""    textY: number = 0;
+    // CircuitSim: height of the label band above the plot while drawing (0 = labels on the plot)
+    headerHeight: number = 0;
+    // label lines the last frame asked for; the layout sizes the band from it
+    lines: number = 0;
+
+    // y below which no further label line is started
+    private textLimit(): number {
+        return this.headerHeight > 0 ? this.headerHeight + 3 : this.scope.rect.height;
+    }
+""")
+    s=once(s,"        return this.textY + 15 * (lines - 1) <= (this.scope.rect.height*3/4);",
+             "        if (this.headerHeight > 0)\n            return true;\n        return this.textY + 15 * (lines - 1) <= (this.scope.rect.height*3/4);")
+    s=once(s,"    drawInfoText(g: Graphics, text: string): void {\n        if (this.scope.rect.height <= this.textY + 5)",
+             "    drawInfoText(g: Graphics, text: string): void {\n        this.lines++;\n        if (this.textLimit() <= this.textY + 5)")
+    s=once(s,"    drawScale(g: Graphics): void {\n        if (this.scope.rect.height <= this.textY + 5)\n            return;",
+             "    drawScale(g: Graphics): void {\n        if (this.textLimit() <= this.textY + 5) {\n            this.lines++;\n            return;\n        }")
+    s=once(s,"        let x = 0;\n        g.drawString(hs, 0, this.textY);","        let x = 0;\n        this.lines++;\n        g.drawString(hs, 0, this.textY);")
+    s=once(s,"                this.textY += 15;\n                if (this.scope.rect.height <= this.textY + 5)\n                    return;",
+             "                this.textY += 15;\n                this.lines++;\n                if (this.textLimit() <= this.textY + 5)\n                    return;")
+    s=once(s,"        for (const i of order) {\n            if (this.scope.rect.height <= this.textY + 5)\n                return;",
+             "        for (const i of order) {\n            this.lines++;\n            if (this.textLimit() <= this.textY + 5)\n                continue;")
+    s=once(s,"        this.textY = 10;\n        if (this.scope.visiblePlots.length === 0) {",
+             "        this.textY = 10;\n        this.lines = 0;\n        if (this.scope.visiblePlots.length === 0) {")
+    s=once(s,"""            const ym = this.scope.rect.height - 5;
+            g.drawString("Min=" + plot.getUnitText(this.scope.minValue), 0, ym);""",
+"""            if (this.headerHeight > 0)
+                this.drawInfoText(g, "Min=" + plot.getUnitText(this.scope.minValue));
+            else {
+                const ym = this.scope.rect.height - 5;
+                g.drawString("Min=" + plot.getUnitText(this.scope.minValue), 0, ym);
+            }""")
+    p.write_text(s)
+
+p=root/'Scope.ts'
+s=p.read_text()
+if 'headerHeight' not in s:
+    s=once(s,"    overlays: ScopeOverlays;\n","    overlays: ScopeOverlays;\n    // CircuitSim: band above rect reserved for the labels of a docked scope\n    headerHeight: number = 0;\n")
+    s=once(s,"        this.overlays.draw(g);\n\n        g.restore();",
+"""        if (this.headerHeight > 0 && !forExport) {
+            // labels go into the band above the plot, outside the plot's clip
+            g.restore();
+            g.context.save();
+            g.context.translate(this.rect.x, this.rect.y - this.headerHeight);
+            g.clipRect(0, 0, this.rect.width, this.headerHeight);
+            this.overlays.headerHeight = this.headerHeight;
+            this.overlays.draw(g);
+            this.overlays.headerHeight = 0;
+        } else
+            this.overlays.draw(g);
+
+        g.restore();""")
+    p.write_text(s)
+
+p=root/'ScopeManager.ts'
+s=p.read_text()
+if 'headerHeight' not in s:
+    s=once(s,"            const r = new Rectangle(pos * w, ui.canvasHeight - h + colh * row, w - marg, colh);",
+"""            // CircuitSim: band for as many label lines as the last frame asked for, at most 45 % of the scope
+            const band = s.plot2d.enabled || s.overlays.lines === 0 ? 0 :
+                Math.min(s.overlays.lines * 15 + 3, Math.trunc(colh * 0.45 / 15) * 15 + 3);
+            s.headerHeight = band >= 18 ? band : 0;
+            const r = new Rectangle(pos * w, ui.canvasHeight - h + colh * row + s.headerHeight, w - marg, colh - s.headerHeight);""")
+    p.write_text(s)
+
+p=root/'JSInterface.ts'
+s=p.read_text()
+if 'header: s.headerHeight' not in s:
+    s=once(s,".map((s: any) => ({ x: s.rect.x, y: s.rect.y, width: s.rect.width, height: s.rect.height }))",
+             ".map((s: any) => ({ x: s.rect.x, y: s.rect.y, width: s.rect.width, height: s.rect.height, header: s.headerHeight, lines: s.overlays.lines }))")
+    p.write_text(s)
+print('Applied label band above docked scopes')

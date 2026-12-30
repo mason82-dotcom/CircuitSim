@@ -43,6 +43,7 @@ python3 scripts/patch-startup-order.py
 python3 scripts/patch-recovery-snapshot.py
 python3 scripts/patch-german-localization.py
 python3 scripts/patch-mobile-layout.py
+python3 scripts/patch-scope-labels.py
 (cd .engine/ts && npm ci && npm test && npm run build)
 test -f .engine/ts/dist/circuitjs.html
 # Avoid stale assets in the generated offline cache. dist is owned by this build.
