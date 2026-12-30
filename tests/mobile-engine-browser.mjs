@@ -114,6 +114,31 @@ try{
  assert.deepEqual(sel,{circuit:-1,band:1,plot:1,firstBand:0,info:-1});
  ok('pointing at the label band selects that scope');
 
+ // Three and four scopes side by side: every label fits its scope (set smaller, long ones wrapped), nothing is cut off at the edge.
+ const more=n=>clipper.replace('</cir>',[['1','2'],['2','3']].slice(0,n-2).map(([e,c])=>`  <o en="${e}" sp="64" f="x3" p="${c}"><p v="0"/></o>\n`).join('')+'</cir>');
+ const labels=async n=>{
+  await p.locator('#file').setInputFiles({name:'scopes.xml',mimeType:'text/xml',buffer:Buffer.from(more(n))});await ready();
+  await p.waitForFunction(n=>{const l=document.querySelector('#frame').contentWindow.CircuitJS1.csScopeLayout();return l.scopes.length===n&&l.scopes.every(s=>s.width>20&&s.header>0);},n);
+  await frame.evaluate(()=>CircuitJS1.setSimRunning(true));
+  await p.waitForFunction(()=>document.querySelector('#frame').contentWindow.CircuitJS1.getTime()>0.06);
+  await p.waitForTimeout(300);
+  return frame.evaluate(()=>{const l=CircuitJS1.csScopeLayout(),cv=document.querySelector('.canvasWrapper canvas'),k=cv.width/cv.getBoundingClientRect().width,g=cv.getContext('2d');
+   const lit=(x,y,w,h)=>{const d=g.getImageData(Math.round(x*k),Math.round(y*k),Math.max(1,Math.round(w*k)),Math.round(h*k)).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>150&&d[i+1]>150&&d[i+2]>150)n++;return n;};
+   return l.scopes.map(s=>({width:s.width,height:s.height,header:s.header,lines:s.lines,text:lit(s.x,s.y-s.header,s.width,s.header),atEdge:lit(s.x+s.width-1.5,s.y-s.header,1.5,s.header),beyond:lit(s.x+s.width,s.y-s.header,9,s.header)}));});
+ };
+ for(const n of [3,4]){
+  const fit=await labels(n);evidence['scopes'+n]=fit;
+  assert.equal(fit.length,n);
+  for(const s of fit){
+   assert.ok(s.width<110,'narrow columns: '+s.width);
+   assert.ok(s.text>100,'labels drawn');assert.equal(s.atEdge,0,'label ends before the right edge');assert.equal(s.beyond,0,'nothing between the scopes');
+   assert.equal(s.header,s.lines*15+3);assert.ok(s.height>=60,`plot keeps ${s.height} px`);
+  }
+  if(n===3)assert.ok(fit.every(s=>s.lines===2),'95 px: set smaller, still two lines');
+  else assert.ok(fit.filter(s=>s.lines===3).length>=2,'68 px: long labels take a further line');
+ }
+ ok('with three and four docked scopes every label fits its scope');
+
  const wide=await (await b.newContext({viewport:{width:1280,height:900}})).newPage();
  wide.on('pageerror',e=>errors.push(e.message));
  await wide.goto(base+'/');await wide.waitForFunction(()=>!document.querySelector('#run').disabled&&document.querySelector('#frame').contentWindow.CircuitJS1.getElements().length>0);

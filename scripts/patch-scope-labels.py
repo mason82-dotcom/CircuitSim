@@ -26,7 +26,57 @@ if 'headerHeight' not in s:
     s=once(s,"        return this.textY + 15 * (lines - 1) <= (this.scope.rect.height*3/4);",
              "        if (this.headerHeight > 0)\n            return true;\n        return this.textY + 15 * (lines - 1) <= (this.scope.rect.height*3/4);")
     s=once(s,"    drawInfoText(g: Graphics, text: string): void {\n        if (this.scope.rect.height <= this.textY + 5)",
-             "    drawInfoText(g: Graphics, text: string): void {\n        this.lines++;\n        if (this.textLimit() <= this.textY + 5)")
+"""    // CircuitSim: a label wider than the scope is first set smaller (down to 10 px), then
+    // wrapped at spaces; a single word that still does not fit ends in an ellipsis
+    private static readonly LABEL_SIZE = 12;
+    private static readonly LABEL_MIN = 10;
+    private wrapLabel(g: Graphics, text: string): string[] {
+        const room = this.scope.rect.width - 1;
+        const shrink = ScopeOverlays.LABEL_MIN / ScopeOverlays.LABEL_SIZE;
+        if (g.measureWidth(text) * shrink <= room)
+            return [text];
+        const out: string[] = [];
+        let line = "";
+        for (const word of text.split(" ")) {
+            const next = line === "" ? word : line + " " + word;
+            if (line !== "" && g.measureWidth(next) > room) {
+                out.push(line);
+                line = word;
+            } else
+                line = next;
+        }
+        out.push(line);
+        return out;
+    }
+    private drawLabelLine(g: Graphics, text: string): void {
+        this.lines++;
+        if (this.textLimit() <= this.textY + 5)
+            return;
+        const room = this.scope.rect.width - 1;
+        const w = g.measureWidth(text);
+        if (w > room) {
+            const size = Math.max(ScopeOverlays.LABEL_MIN, Math.floor(ScopeOverlays.LABEL_SIZE * room / w));
+            g.setFont(new Font("SansSerif", 0, size));
+            let t = text;
+            while (t.length > 2 && g.measureWidth(t) > room)
+                t = t.slice(0, -2) + "\\u2026";
+            g.drawString(t, 0, this.textY);
+            g.setFont(CircuitElm.unitsFont);
+        } else
+            g.drawString(text, 0, this.textY);
+        this.textY += 15;
+    }
+
+    drawInfoText(g: Graphics, text: string): void {
+        if (this.headerHeight > 0) {
+            for (const line of this.wrapLabel(g, text))
+                this.drawLabelLine(g, line);
+            return;
+        }
+        this.lines++;
+        if (this.scope.rect.height <= this.textY + 5)""")
+    if 'import { Font }' not in s:
+        s=once(s,'import type { Scope } from "./Scope";','import type { Scope } from "./Scope";\nimport { Font } from "./Font";')
     s=once(s,"    drawScale(g: Graphics): void {\n        if (this.scope.rect.height <= this.textY + 5)\n            return;",
              "    drawScale(g: Graphics): void {\n        if (this.textLimit() <= this.textY + 5) {\n            this.lines++;\n            return;\n        }")
     s=once(s,"        let x = 0;\n        g.drawString(hs, 0, this.textY);","        let x = 0;\n        this.lines++;\n        g.drawString(hs, 0, this.textY);")
