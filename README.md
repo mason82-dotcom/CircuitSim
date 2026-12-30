@@ -27,7 +27,7 @@ GPL-2.0-or-later; siehe COPYING. CircuitJS1 von Paul Falstad, Iain Sharp und wei
 
 ## Status
 
-Entwicklerversion 0.2.42-dev, keine veröffentlichte Version. Stand `main` ef0fc08 ([CI-Lauf 52555704103](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52555704103)): Web-Build, 74 Browser-Abnahmegruppen (inzwischen 76) in vier Teilläufen, Beispielkatalog, Android-Debug-APK mit Signatur- und Lint-Prüfung sowie Emulatortests auf API 36 und 37 bestanden. Halbleitermodelle werden in eigenen Workflows gegen ngspice verglichen.
+Entwicklerversion 0.2.43-dev, keine veröffentlichte Version. Stand `main` ef0fc08 ([CI-Lauf 52555704103](https://github.com/mason82-dotcom/CircuitSim/actions/runs/52555704103)): Web-Build, 74 Browser-Abnahmegruppen (inzwischen 76) in vier Teilläufen, Beispielkatalog, Android-Debug-APK mit Signatur- und Lint-Prüfung sowie Emulatortests auf API 36 und 37 bestanden. Halbleitermodelle werden in eigenen Workflows gegen ngspice verglichen.
 
 Offen: Abnahme auf einem echten Android-Gerät (Touch, Dateidialog des Herstellers, Drehung), Audio und Sensoren. Touch-Viewport-Tests im Browser ersetzen keinen Gerätetest. Keine Freigabe für sicherheitskritische elektrische Auslegung. Einzelheiten: `docs/acceptance.md` und `docs/android-acceptance.md`.
 

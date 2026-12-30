@@ -8,8 +8,8 @@ android {
         applicationId 'io.github.mason82dotcom.circuitsim'
         minSdk 26
         targetSdk 37
-        versionCode 44
-        versionName '0.2.42-dev'
+        versionCode 45
+        versionName '0.2.43-dev'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     // Release signing comes from the environment only; the key never belongs in the repository.
