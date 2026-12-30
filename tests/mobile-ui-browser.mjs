@@ -35,7 +35,7 @@ try{
  assert.equal(await p.locator('#run').isVisible(),false);
  await p.locator('#pause').click();await p.locator('#run').waitFor({state:'visible'});ok('single start/stop control');
 
- const expected={messen:['messen','scope-section','values-section'],bauteile:['native-catalog-section'],beispiele:['gallery-section'],projekte:['project-section'],labor:['transistor-section','original-section']};
+ const expected={messen:['messen','scope-section','sweep-section','values-section'],bauteile:['native-catalog-section'],beispiele:['gallery-section'],projekte:['project-section'],labor:['transistor-section','original-section']};
  for(const [name,ids] of Object.entries(expected)){
   await tab(name).click();
   assert.equal(await p.locator('#panel').isVisible(),true);assert.deepEqual(await shown(),ids);
@@ -105,7 +105,7 @@ try{
  // Wide layout unchanged: side panel with every section, no tab bar or menu button.
  await p.setViewportSize({width:1280,height:800});
  assert.equal(await p.locator('#tabs').isVisible(),false);assert.equal(await p.locator('#more-toggle').isVisible(),false);
- assert.equal(await p.locator('#panel').isVisible(),true);assert.equal((await shown()).length,8);
+ assert.equal(await p.locator('#panel').isVisible(),true);assert.equal((await shown()).length,9);
  for(const id of ['run','pause','save','load','csv','example','focus','gallery-jump','native-catalog-jump'])assert.equal(await p.locator('#'+id).isVisible(),true,id);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));ok('wide layout unchanged at 1280 px');
  assert.deepEqual(errors,[]);pass=true;
