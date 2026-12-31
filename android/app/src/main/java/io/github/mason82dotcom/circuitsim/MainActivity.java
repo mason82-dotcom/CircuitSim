@@ -129,40 +129,26 @@ public final class MainActivity extends ComponentActivity {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(web, "CircuitSimNative",
                 Collections.singleton(ORIGIN), (view,message,origin,isMainFrame,reply) -> {
-                    if (!isMainFrame || !ORIGIN.equals(origin.toString()) || !local(Uri.parse(view.getUrl()))) return;
+                    String url = view.getUrl();
+                    if (!isMainFrame || !ORIGIN.equals(origin.toString()) || url == null || !local(Uri.parse(url))) return;
+                    if (pendingReply != null || chooser != null) {
+                        send(reply,"error","Dateivorgang bereits aktiv",null); return;
+                    }
+                    final String raw = message.getData();
+                    if (raw == null) { send(reply,"error","Ungültige Anfrage",null); return; }
+                    // Reserve the slot now; an export message can carry tens of MiB, so it is parsed off the main thread.
+                    pendingReply = reply;
                     try {
-                        JSONObject json = new JSONObject(message.getData());
-                        String action = json.optString("action");
-                        if (pendingReply != null || chooser != null) {
-                            send(reply,"error","Dateivorgang bereits aktiv",null); return;
-                        }
-                        if ("import".equals(action) || "importOriginal".equals(action) || "importBackup".equals(action)) {
-                            pendingReply=reply;
-                            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                                .setType("*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                            try { startActivityForResult(i,"importOriginal".equals(action)?ORIGINAL:"importBackup".equals(action)?BACKUP:IMPORT); }
-                            catch(Exception e) { finishDocument("error","Dateiauswahl nicht verfügbar",null); }
-                            return;
-                        }
-                        boolean raw = "exportOriginal".equals(action);
-                        if (!raw && !"export".equals(action)) { send(reply,"error","Unbekannter Dateivorgang",null); return; }
-                        String name = json.getString("name");
-                        String mime = raw?"application/octet-stream":json.getString("mime");
-                        if (!name.matches("[A-Za-z0-9._-]{1,100}") || (!raw && !(mime.equals("text/plain") || mime.equals("text/csv")))) {
-                            send(reply,"error","Ungültiges Exportformat",null); return;
-                        }
-                        String data=json.getString("data");
-                        if(raw && data.length()>((MAX_IMPORT+2)/3)*4){send(reply,"error","Originaldatei größer als 2 MiB",null);return;}
-                        byte[] bytes = raw?android.util.Base64.decode(data,android.util.Base64.NO_WRAP):data.getBytes(StandardCharsets.UTF_8);
-                        if(raw && (bytes.length==0 || bytes.length>MAX_IMPORT)){send(reply,"error","Originaldatei leer oder zu groß",null);return;}
-                        if (bytes.length > MAX_EXPORT) { send(reply,"error","Export größer als 32 MiB",null); return; }
-                        pendingReply=reply;
-                        pendingExport = bytes;
-                        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                            .setType(mime).putExtra(Intent.EXTRA_TITLE,name).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                        try { startActivityForResult(i,SAVE); }
-                        catch(Exception e) { finishDocument("error","Speicherort nicht verfügbar",null); }
-                    } catch (Exception e) { if(pendingReply==reply)finishDocument("error","Dateivorgang fehlgeschlagen",null); else send(reply,"error","Ungültige Anfrage",null); }
+                        documentIO.execute(() -> {
+                            DocumentRequest parsed;
+                            try { parsed = DocumentRequest.parse(raw); }
+                            catch (Exception e) { parsed = DocumentRequest.error("Ungültige Anfrage"); }
+                            final DocumentRequest request = parsed;
+                            runOnUiThread(() -> startDocumentRequest(reply, request));
+                        });
+                    } catch (java.util.concurrent.RejectedExecutionException e) {
+                        finishDocument("error","Dateivorgang fehlgeschlagen",null);
+                    }
                 });
         }
         getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true) {
@@ -171,18 +157,73 @@ public final class MainActivity extends ComponentActivity {
         web.loadUrl(HOME);
     }
     private void toast(String text) { Toast.makeText(this,text,Toast.LENGTH_SHORT).show(); }
-    private void send(JavaScriptReplyProxy reply,String status,String message,String text) {
-        if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))return;
+    /** Parsed file request from the page. Built on the document thread, consumed on the main thread. */
+    static final class DocumentRequest {
+        final String error, mime, name; final int code; final byte[] bytes;
+        private DocumentRequest(String error,int code,String mime,String name,byte[] bytes) {
+            this.error=error;this.code=code;this.mime=mime;this.name=name;this.bytes=bytes;
+        }
+        static DocumentRequest error(String message) { return new DocumentRequest(message,0,null,null,null); }
+        static DocumentRequest parse(String raw) throws Exception {
+            JSONObject json = new JSONObject(raw);
+            String action = json.optString("action");
+            if ("import".equals(action)) return new DocumentRequest(null,IMPORT,null,null,null);
+            if ("importOriginal".equals(action)) return new DocumentRequest(null,ORIGINAL,null,null,null);
+            if ("importBackup".equals(action)) return new DocumentRequest(null,BACKUP,null,null,null);
+            boolean original = "exportOriginal".equals(action);
+            if (!original && !"export".equals(action)) return error("Unbekannter Dateivorgang");
+            String name = json.getString("name");
+            String mime = original?"application/octet-stream":json.getString("mime");
+            if (!name.matches("[A-Za-z0-9._-]{1,100}") || (!original && !(mime.equals("text/plain") || mime.equals("text/csv"))))
+                return error("Ungültiges Exportformat");
+            String data=json.getString("data");
+            if(original && data.length()>((MAX_IMPORT+2)/3)*4)return error("Originaldatei größer als 2 MiB");
+            byte[] bytes = original?android.util.Base64.decode(data,android.util.Base64.NO_WRAP):data.getBytes(StandardCharsets.UTF_8);
+            if(original && (bytes.length==0 || bytes.length>MAX_IMPORT))return error("Originaldatei leer oder zu groß");
+            if (bytes.length > MAX_EXPORT) return error("Export größer als 32 MiB");
+            return new DocumentRequest(null,SAVE,mime,name,bytes);
+        }
+    }
+    private void startDocumentRequest(JavaScriptReplyProxy reply,DocumentRequest request) {
+        // The slot may have been released meanwhile (renderer gone, activity destroyed).
+        if(pendingReply!=reply || isDestroyed() || web==null)return;
+        if(request.error!=null){finishDocument("error",request.error,null);return;}
+        if(request.code!=SAVE) {
+            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try { startActivityForResult(i,request.code); }
+            catch(Exception e) { finishDocument("error","Dateiauswahl nicht verfügbar",null); }
+            return;
+        }
+        pendingExport = request.bytes;
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(request.mime).putExtra(Intent.EXTRA_TITLE,request.name).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try { startActivityForResult(i,SAVE); }
+        catch(Exception e) { finishDocument("error","Speicherort nicht verfügbar",null); }
+    }
+    /** Reply payload for the page; an imported backup can be tens of MiB, so callers with large text encode off the main thread. */
+    static String encodeReply(String status,String message,String text) {
         try {
             JSONObject result=new JSONObject().put("status",status).put("message",message);
             if(text!=null)result.put("text",text);
-            reply.postMessage(result.toString());
-        } catch(Exception ignored) { /* Page may have been destroyed. */ }
+            return result.toString();
+        } catch(org.json.JSONException e) { return "{\"status\":\"error\",\"message\":\"Dateivorgang fehlgeschlagen\"}"; }
+    }
+    private void post(JavaScriptReplyProxy reply,String payload) {
+        if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))return;
+        try { reply.postMessage(payload); }
+        catch(Exception ignored) { /* Page may have been destroyed. */ }
+    }
+    private void send(JavaScriptReplyProxy reply,String status,String message,String text) {
+        post(reply,encodeReply(status,message,text));
     }
     private void finishDocument(String status,String message,String text) {
+        finishDocumentEncoded(encodeReply(status,message,text));
+    }
+    private void finishDocumentEncoded(String payload) {
         JavaScriptReplyProxy reply=pendingReply;
         pendingReply=null;pendingExport=null;
-        if(reply!=null && !isDestroyed())send(reply,status,message,text);
+        if(reply!=null && !isDestroyed())post(reply,payload);
     }
     private byte[] readDocumentBytes(Uri uri,int limit) throws Exception {
         try(InputStream in=getContentResolver().openInputStream(uri);
@@ -245,8 +286,8 @@ public final class MainActivity extends ComponentActivity {
                     android.util.Log.w("CircuitSimDocument","Document "+(reading?"read":"write")+" failed: "+e.getClass().getSimpleName());
                     status="error";message=e instanceof IllegalArgumentException?e.getMessage():"Datei konnte nicht "+(reading?"gelesen":"gespeichert")+" werden ("+e.getClass().getSimpleName()+")";
                 }
-                final String s=status,m=message,t=text;
-                runOnUiThread(()->finishDocument(s,m,t));
+                final String payload=encodeReply(status,message,text);
+                runOnUiThread(()->finishDocumentEncoded(payload));
             });
         }
     }

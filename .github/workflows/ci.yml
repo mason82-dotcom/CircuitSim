@@ -160,12 +160,11 @@ jobs:
           name: CircuitSim-Android-SDK-evidence
           path: android-sdk-results/
           if-no-files-found: warn
+      # Gradle comes from the checked-in wrapper (version and checksum pinned in gradle-wrapper.properties).
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.6.0'
       - name: Build debug APK and instrumentation APK
         working-directory: android
-        run: gradle --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Verify APK signature, manifest and offline assets
         run: |
           mkdir -p android-apk-results
@@ -192,7 +191,7 @@ jobs:
           if-no-files-found: error
       - name: Android lint (release gate)
         working-directory: android
-        run: gradle --no-daemon --stacktrace :app:lintDebug
+        run: ./gradlew --no-daemon --stacktrace :app:lintDebug
       - uses: actions/upload-artifact@v4
         if: always()
         with:
