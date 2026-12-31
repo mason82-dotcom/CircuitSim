@@ -34,6 +34,7 @@ public class EngineSmokeTest {
     // first page load took about 14 s, so a single answer may take as long as a whole wait.
     private static final long WAIT_MS=90000;
     private static final String PROJECT="Android-AC-reference";
+    private static final byte[] INVALID_UTF8={(byte)0xc3,0x28};
     /** Result of the script, or null if the WebView did not answer in time. */
     private String tryEvaluate(MainActivity a,String js,long timeoutMs) throws Exception {
         CountDownLatch latch=new CountDownLatch(1);
@@ -61,6 +62,18 @@ public class EngineSmokeTest {
     // native "overwrite?" confirmation. Other stored projects stay untouched.
     private void forgetTestProject(MainActivity a) throws Exception {
         assertEquals("Test project removed","true",evaluate(a,"(()=>{const k='circuitsim.projects.v1',raw=localStorage.getItem(k);if(raw===null)return true;const all=JSON.parse(raw),rest=all.filter(p=>p.name!=='"+PROJECT+"');if(rest.length!==all.length)localStorage.setItem(k,JSON.stringify(rest));return !JSON.parse(localStorage.getItem(k)).some(p=>p.name==='"+PROJECT+"');})()"));
+    }
+    // Removes the two-byte payload this test archives, so a rerun on the same app data is not
+    // rejected as an already archived file. The archive is keyed by SHA-256; other entries stay.
+    private void forgetTestOriginal(MainActivity a) throws Exception {
+        StringBuilder hash=new StringBuilder();
+        for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest(INVALID_UTF8))hash.append(String.format("%02x",b));
+        evaluate(a,"(()=>{window.__csTestForget='pending';const r=indexedDB.open('circuitsim-originals-v1',1);"
+            +"r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'hash'});"
+            +"r.onsuccess=()=>{const db=r.result,tx=db.transaction('files','readwrite');tx.objectStore('files').delete('"+hash+"');"
+            +"tx.oncomplete=()=>{db.close();window.__csTestForget='done'};tx.onabort=tx.onerror=()=>{db.close();window.__csTestForget='failed'}};"
+            +"r.onerror=r.onblocked=()=>{window.__csTestForget='failed'};return true})()");
+        waitTrue(a,"window.__csTestForget==='done'");
     }
     private MainActivity launch() {
         var instr=InstrumentationRegistry.getInstrumentation();
@@ -169,6 +182,7 @@ public class EngineSmokeTest {
         try {
             a=launch();ready(a);
             final MainActivity screen=a;
+            forgetTestOriginal(screen);
             Intent result=new Intent().setData(uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             intending(hasAction(Intent.ACTION_CREATE_DOCUMENT)).respondWith(new Instrumentation.ActivityResult(Activity.RESULT_OK,result));
@@ -197,7 +211,7 @@ public class EngineSmokeTest {
             evaluate(screen,"document.querySelector('#run').click();true");
             waitTrue(screen,"(()=>{const a=document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm');return a.length===2&&a.every(e=>Math.abs(Math.abs(e.getVoltageDiff())-5)<.005)})()");
             // A malformed UTF-8 payload must be rejected before reaching the engine.
-            try(OutputStream out=resolver.openOutputStream(uri,"wt")){assertNotNull(out);out.write(new byte[]{(byte)0xc3,0x28});}
+            try(OutputStream out=resolver.openOutputStream(uri,"wt")){assertNotNull(out);out.write(INVALID_UTF8);}
             evaluate(screen,"document.querySelector('#load').click();true");
             waitTrue(screen,"document.querySelector('#native-file-status').textContent==='Dateivorgang fehlgeschlagen'");
             waitTrue(screen,"document.querySelector('#frame').contentWindow.CircuitJS1.getElements().filter(e=>e.getType()==='ResistorElm').length===2");
@@ -211,8 +225,9 @@ public class EngineSmokeTest {
             assertEquals("Binary export status","\"Datei gespeichert\"",evaluate(screen,"document.querySelector('#native-file-status').textContent"));
             try(InputStream in=resolver.openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 assertNotNull(in);byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
-                assertArrayEquals(new byte[]{(byte)0xc3,0x28},out.toByteArray());
+                assertArrayEquals(INVALID_UTF8,out.toByteArray());
             }
+            forgetTestOriginal(screen);
         } finally {
             if(a!=null){final MainActivity screen=a;screen.runOnUiThread(screen::finish);}
             Intents.release();
